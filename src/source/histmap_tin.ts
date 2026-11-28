@@ -126,17 +126,24 @@ export class HistMap_tin extends HistMap {
       // （設計書 §7.2 OQ-3）。モード 2（"grid" / 未指定）は格子を作らずに紙の中心の
       // 十字 4 点（半径 150 px、ignoreBounds = true）で測り、モード 1（"constant"）は
       // その層の全体の値 s0 を使う。一様（相似）の図では、旧式（4 点の距離平均
-      // delta = 300 * s）と厳密に一致する
+      // delta = 300 * s）と厳密に一致する。モード 2 の計測が失敗したときは中心の
+      // 1 点の係数（getViewpointCoefficients）に落とし、それも失敗したときだけ
+      // 例外にする（中心の ±150 px で三角形が折り返す地図など）
       let s: number;
       try {
-        s =
-          this.mapTransform.viewpointMode === "constant"
-            ? this.mapTransform.getViewpointCoefficients(index, xy).s
-            : this.mapTransform.probeViewpointCoefficients(
-                index,
-                [xy[0], xy[1]],
-                150
-              ).s;
+        if (this.mapTransform.viewpointMode === "constant") {
+          s = this.mapTransform.getViewpointCoefficients(index, xy).s;
+        } else {
+          try {
+            s = this.mapTransform.probeViewpointCoefficients(
+              index,
+              [xy[0], xy[1]],
+              150
+            ).s;
+          } catch {
+            s = this.mapTransform.getViewpointCoefficients(index, xy).s;
+          }
+        }
       } catch (error) {
         throw new Error(
           `Map ${this.mapID}: 初期表示の範囲を投影できません`,

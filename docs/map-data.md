@@ -82,14 +82,19 @@ entries.
 | Value | Meaning |
 | --- | --- |
 | (omitted) | Same as `"grid"` |
-| `"grid"` | Dynamic grid: the map is split into cells and each point uses its own scale and rotation (default) |
-| `"constant"` | One fixed scale and rotation for the whole map |
+| `"grid"` | Grid: converts with a direction and scale per location (default) |
+| `"constant"` | Converts with one direction and scale fixed for the whole map |
 
-`"grid"` gives an exact round trip (a viewpoint returns to its original
-position, zoom and rotation) and moves smoothly across TIN boundaries. It suits
-maps with large distortion or changing projections. `"constant"` suits maps
-whose direction and scale are nearly uniform. Any value other than `"constant"`
-and `"grid"` is dropped on load and behaves like an omission.
+The difference between `"grid"` and `"constant"` is whether the direction and
+scale are held per location or fixed as one pair for the whole map. The round
+trip (a viewpoint returns to its original position, zoom and rotation) is exact
+in either mode on strict maps; loose maps fall outside that guarantee. To round
+trip exactly where insets overlap, pass `layerIndex` to the viewpoint conversion
+(`viewpoint2MercsAsync` / `mercs2ViewpointAsync`). `"grid"` moves smoothly
+across TIN boundaries and suits maps with large distortion or changing
+projections. `"constant"` suits maps whose direction and scale are nearly
+uniform. Any value other than `"constant"` and `"grid"` is dropped on load and
+behaves like an omission.
 
 ## CRS and distribution
 

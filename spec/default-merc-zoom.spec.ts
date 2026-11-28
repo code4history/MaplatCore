@@ -106,14 +106,29 @@ describe("setupMapParameter の既定ズーム（mercZoom が無い地図）", (
   it.each(modes)(
     "中心に副層が載る地図では選んだ層の縮尺を使う（viewpointMode: %s）",
     async viewpointMode => {
+      // 副層は 3857 の world file の層。縮尺は world file の係数から計算できる
+      // 既知の値 s = √|xScale * yScale − xSkew * ySkew| = 10 で、期待値はこの
+      // 既知の縮尺から作り、実装と同じ計測 API では作らない
+      const worldFile = {
+        xScale: 10,
+        xSkew: 0,
+        xOrigin: 0,
+        ySkew: 0,
+        yScale: -10,
+        yOrigin: 0
+      };
       const sub = {
-        ...structuredClone(b.sub_maps[0]),
+        tinEnabled: false,
+        crs: { epsg: 3857 },
+        worldFile,
         bounds: [
           [200, 200],
           [320, 200],
           [320, 320],
           [200, 320]
-        ]
+        ],
+        priority: 8,
+        importance: 8
       };
       const map = await createMap("default-zoom-sub", {
         ...b,
@@ -123,15 +138,83 @@ describe("setupMapParameter の既定ズーム（mercZoom が無い地図）", (
       const center = [map.width / 2, map.height / 2];
       const index = centerLayer(map);
       expect(index).toBe(1);
-      const s =
-        viewpointMode === "constant"
-          ? map.mapTransform.getViewpointCoefficients(index, center).s
-          : map.mapTransform.probeViewpointCoefficients(
-              index,
-              [center[0], center[1]],
-              150
-            ).s;
-      expect(map.mercZoom).toBeCloseTo(newZoom(s), 9);
+      const sKnown = Math.sqrt(
+        Math.abs(
+          worldFile.xScale * worldFile.yScale - worldFile.xSkew * worldFile.ySkew
+        )
+      );
+      expect(sKnown).toBe(10);
+      // 選んだ層（副層）の縮尺は層 0 の縮尺と違う
+      const s0 = map.mapTransform.probeViewpointCoefficients(
+        0,
+        [center[0], center[1]],
+        150
+      ).s;
+      const sChosen = map.mapTransform.probeViewpointCoefficients(
+        index,
+        [center[0], center[1]],
+        150
+      ).s;
+      expect(sChosen).not.toBeCloseTo(s0, 6);
+      expect(sChosen).toBeCloseTo(sKnown, 9);
+      expect(map.mercZoom).toBeCloseTo(newZoom(sKnown), 9);
     }
   );
+
+  // 中心の ±150 px で三角形が折り返す地図（strict_error の合成）。
+  // 紙の三角形 (−2000,−2000) (4000,−2000) (−2000,4000) に、地理側を同じ向きの
+  // (0,0) (6000,0) (0,6000) を対応させる。紙と地理の向きが揃うため変換の
+  // ヤコビ行列の行列式が正になり、十字 4 点（半径 150 px）の計測は det ≤ 0 で
+  // 失敗する。計測の失敗は中心 1 点の係数（getViewpointCoefficients）に落とし、
+  // 有限の既定ズームが出る
+  it("中心の ±150 px で三角形が折り返す地図でも有限の既定ズームが出る", async () => {
+    const folded = {
+      title: "fold",
+      compiled: {
+        version: 3.00001,
+        points: [
+          [
+            [-2000, -2000],
+            [0, 0]
+          ],
+          [
+            [4000, -2000],
+            [6000, 0]
+          ],
+          [
+            [-2000, 4000],
+            [0, 6000]
+          ]
+        ],
+        tins_points: [[[0, 1, 2]]],
+        vertices_points: [],
+        vertices_params: [[], []],
+        centroid_point: [
+          [0, 0],
+          [0, 0]
+        ],
+        edges: [],
+        edgeNodes: [],
+        weight_buffer: {},
+        wh: [512, 512],
+        yaxisMode: "invert",
+        vertexMode: "plain",
+        strictMode: "strict",
+        strict_status: "strict_error"
+      }
+    };
+    const map = await createMap("default-zoom-fold", {
+      ...folded,
+      viewpointMode: "grid"
+    });
+    const center = [map.width / 2, map.height / 2];
+    expect(() =>
+      map.mapTransform.probeViewpointCoefficients(
+        0,
+        [center[0], center[1]],
+        150
+      )
+    ).toThrow();
+    expect(Number.isFinite(map.mercZoom)).toBe(true);
+  });
 });
