@@ -10988,7 +10988,7 @@ function qC() {
         if (t || n.controller) return;
         if (g) {
           if (a ??= Kg.waitForController().catch(() => {
-          }), A = !g.installing && !g.waiting && g.active?.state === "activated" ? A + 1 : 0, A >= 2) return;
+          }), A = !g.installing && g.active?.state === "activated" ? A + 1 : 0, A >= 2) return;
         } else if (a || Date.now() >= o)
           return;
         await Promise.race(a ? [a, r()] : [r()]);

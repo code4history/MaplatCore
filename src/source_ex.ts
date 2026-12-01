@@ -352,10 +352,8 @@ function waitSwControl(): Promise<void> {
           controlled ??= Weiwudi.waitForController().catch(() => undefined);
           // activate の中で claim する Service Worker は、activated になる頃には制御を渡している。
           // 通知の前後を取り違えないよう、続けて 2 回見えたときだけ「来ない」と判断する
-          const idle =
-            !reg.installing &&
-            !reg.waiting &&
-            reg.active?.state === "activated";
+          // waiting の worker は自分では今のページの制御を取らないので、判定に入れない
+          const idle = !reg.installing && reg.active?.state === "activated";
           idleCount = idle ? idleCount + 1 : 0;
           if (idleCount >= 2) return;
         } else if (controlled || Date.now() >= graceEnd) {
