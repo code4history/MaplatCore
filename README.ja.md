@@ -280,6 +280,11 @@ Google の copyright は、利用条件が "in full as provided" で出すよう
 読み込まれ、`getMapCacheEnable(mapID)` は `false` を返します。キーが無いとき・
 `noCache: false` のときは従来どおりキャッシュされます。
 
+初めて開いたページでは、最初の地図を登録する前に、Service Worker がページを制御するのを
+待ちます（最大 5 秒。切れたらキャッシュなしで進みます）。Service Worker を登録しない
+ページでは `enableCache` を指定しないでください。指定すると、登録を確かめるために地図の
+準備が最大 0.3 秒遅れます。
+
 - JSON の真偽値で書きます。除外になるのは `true` だけで、`"true"` のような文字列は
   真とみなしません。
 - 書ける場所は、地図マスタ（`maps/<mapID>.json`）と、app 設定の `sources` の要素の

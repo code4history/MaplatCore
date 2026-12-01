@@ -329,6 +329,12 @@ whose setting has `noCache: true` is **not** registered, so its tiles are always
 fetched from the network and `getMapCacheEnable(mapID)` returns `false` for it.
 Without the key, or with `noCache: false`, the map is cached as before.
 
+On the first visit to a page, Maplat waits for the Service Worker to take control
+of the page before it registers the first map (up to 5 seconds; after that it
+continues without the cache). Do not set `enableCache` on a page that registers
+no Service Worker: checking for a registration delays the map setup by up to
+0.3 seconds.
+
 - Write it as a JSON boolean. Only `true` excludes the map; a string such as
   `"true"` is not treated as true.
 - It can be written in two places: the map master (`maps/<mapID>.json`) and the
