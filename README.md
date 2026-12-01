@@ -343,6 +343,12 @@ Without the key, or with `noCache: false`, the map is cached as before.
   has nothing to act on for it; clear the cache with
   `clearMapTileCacheAsync(mapID)` **before** turning `noCache` on.
 
+On the first visit to a page, Maplat waits for the Service Worker to take control
+of the page before it registers the first map (up to 5 seconds; after that it
+continues without the cache). Do not set `enableCache` on a page that registers
+no Service Worker: checking for a registration delays the map setup by about
+0.3 seconds.
+
 ### Serving a map image from a IIIF Image API service (`delivery`)
 
 An old map can be displayed straight from a [IIIF Image API](https://iiif.io/api/image/)

@@ -292,6 +292,11 @@ Google の copyright は、利用条件が "in full as provided" で出すよう
   ないため、`clearMapTileCacheAsync(mapID)` もその地図には働きません。消すときは
   `noCache` を付ける**前に** `clearMapTileCacheAsync(mapID)` で消してください。
 
+初めて開いたページでは、最初の地図を登録する前に、Service Worker がページを制御するのを
+待ちます（最大 5 秒。切れたらキャッシュなしで進みます）。Service Worker を登録しない
+ページでは `enableCache` を指定しないでください。指定すると、登録を確かめるために地図の
+準備が約 0.3 秒遅れます。
+
 ### IIIF の画像サービスから地図の画像を配る（`delivery`）
 
 古地図の画像を、切り出したタイルではなく [IIIF Image API](https://iiif.io/api/image/)
