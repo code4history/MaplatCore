@@ -5292,16 +5292,20 @@ function bg(n) {
       return (await this.getTileCacheStatsAsync()).size || 0;
     }
     async fetchAllTileCacheAsync(i) {
-      if (this.weiwudi)
-        try {
-          const r = (o) => {
-            i(o.type, o.detail);
-          }, s = (o) => {
-            this.weiwudi.removeEventListener("proceed", r), this.weiwudi.removeEventListener("finish", s), this.weiwudi.removeEventListener("stop", s), this.weiwudi.removeEventListener("canceled", s), r(o);
-          };
-          this.weiwudi.addEventListener("proceed", r), this.weiwudi.addEventListener("finish", s), this.weiwudi.addEventListener("stop", s), this.weiwudi.addEventListener("canceled", s), await this.weiwudi.fetchAll();
-        } catch {
-        }
+      if (!this.weiwudi) return;
+      const r = this.weiwudi, s = (A) => {
+        i(A.type, A.detail);
+      }, o = () => {
+        r.removeEventListener("proceed", s), r.removeEventListener("finish", a), r.removeEventListener("stop", a), r.removeEventListener("canceled", a);
+      }, a = (A) => {
+        o(), s(A);
+      };
+      r.addEventListener("proceed", s), r.addEventListener("finish", a), r.addEventListener("stop", a), r.addEventListener("canceled", a);
+      try {
+        await r.fetchAll();
+      } catch {
+        o(), i("stop", {});
+      }
     }
     async cancelTileCacheAsync() {
       if (this.weiwudi)
