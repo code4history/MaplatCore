@@ -2,7 +2,7 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
-## [Unreleased]
+## [1.3.0-rc.2] - 2026-12-02
 
 ### Fixed
 - タイルキャッシュの一括取得（`fetchAllMapTileCacheAsync`）を始められなかったとき（Service Worker で別の取得が走っている場合など）に、何も知らせずに終わり、登録した受け口も残していた問題を直した。始められなかったときは `stop` を 1 回知らせ、受け口を外す。例外は従来どおり出さない
