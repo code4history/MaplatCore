@@ -543,7 +543,7 @@ describe("sanitize-allowlist の IIIF の forbidContents は DOMPurify の既定
 });
 
 // ─────────────────────────────────────────────────────────────
-// slide の属性の「渡す側の守り」（SR-DEC26-B1-4）
+// slide の属性の「渡す側の守り」
 //
 // 受け手が属性の値をどう描くかに頼らず、渡す値そのものを決まった形にする。
 //   - caption: 何回読み戻してもタグにならない文字にする（media の経路・テンプレートの経路とも）
@@ -675,7 +675,7 @@ describe("slide の属性 — image-type・camera-*・show-texture は決まっ�
 });
 
 // ─────────────────────────────────────────────────────────────
-// target のあるリンクの rel（SR-DEC26-B2-2）
+// target のあるリンクの rel
 describe("sanitizeHtml — target のあるリンクには値を問わず rel を付ける", () => {
   it.each(["_blank", "_BLANK", "_Blank", "w", "named-window", "_self", "_top", "_parent"])(
     "target=%s", target => {
