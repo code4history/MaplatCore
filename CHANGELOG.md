@@ -2,7 +2,13 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
-## [Unreleased]
+## [1.3.0-rc.2] - 2026-12-02
+
+### Fixed
+- タイルキャッシュの一括取得（`fetchAllMapTileCacheAsync`）を始められなかったとき（Service Worker で別の取得が走っている場合など）に、何も知らせずに終わり、登録した受け口も残していた問題を直した。始められなかったときは `stop` を 1 回知らせ、受け口を外す。例外は従来どおり出さない
+- 初めて開いたページで、`enableCache`（`<maplat-app enable-cache>`）のタイルキャッシュが無効になることがあった問題を直した。Service Worker の登録が済んでいても、ページがその制御下に入る前に地図をキャッシュへ登録しようとして失敗し、そのページを開いている間はすべての地図で `getMapCacheEnable` が `false` になっていた（再読み込みすると有効になる）。最初の地図を登録する前に、Service Worker がページを制御するのを 1 回だけ待つ（上限 5 秒。切れたら従来どおりキャッシュなしで進む）。すでに制御されているページ・Service Worker が使えない環境・キャッシュを使わない地図では待たない。強制再読み込みのように、待っても制御されないと分かるときは、ほとんど待たない。Service Worker を登録しないページで `enableCache` を指定していると、登録を確かめるために地図の準備が約 0.3 秒遅れる
+
+## [1.3.0-rc.1] - 2026-11-26
 
 ### Added
 - Custom Element `<maplat-app>`（入口 `@maplat/core/element`）。要素そのものが地図の入れ物で、属性・プロパティ（`app-id`・`map-id`・`transparency`・`north-up` …）、`MaplatApp` の公開メソッド 46 個の委譲、同じ名前の DOM イベント、状態の読み取り（`ready`・`implementation`・`version`・`appData`・`initialRestore`・`state`・`currentMapId`・`viewpoint`・`gpsEnabled`）を持つ
