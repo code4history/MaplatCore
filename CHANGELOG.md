@@ -2,7 +2,17 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
-## [Unreleased]
+## [1.3.0] - 2026-12-07
+
+1.3.0-rc.2 と同じ内容の正式版です（版番号と、内部依存の指定を RC から正式版（^1.1.2・^1.2.0・^1.1.1）へ戻したことだけが違います）。変更点は 1.3.0-rc.2 までの各項を参照してください。
+
+## [1.3.0-rc.2] - 2026-12-02
+
+### Fixed
+- タイルキャッシュの一括取得（`fetchAllMapTileCacheAsync`）を始められなかったとき（Service Worker で別の取得が走っている場合など）に、何も知らせずに終わり、登録した受け口も残していた問題を直した。始められなかったときは `stop` を 1 回知らせ、受け口を外す。例外は従来どおり出さない
+- 初めて開いたページで、`enableCache`（`<maplat-app enable-cache>`）のタイルキャッシュが無効になることがあった問題を直した。Service Worker の登録が済んでいても、ページがその制御下に入る前に地図をキャッシュへ登録しようとして失敗し、そのページを開いている間はすべての地図で `getMapCacheEnable` が `false` になっていた（再読み込みすると有効になる）。最初の地図を登録する前に、Service Worker がページを制御するのを 1 回だけ待つ（上限 5 秒。切れたら従来どおりキャッシュなしで進む）。すでに制御されているページ・Service Worker が使えない環境・キャッシュを使わない地図では待たない。強制再読み込みのように、待っても制御されないと分かるときは、ほとんど待たない。Service Worker を登録しないページで `enableCache` を指定していると、登録を確かめるために地図の準備が約 0.3 秒遅れる
+
+## [1.3.0-rc.1] - 2026-11-26
 
 ### Added
 - `@maplat/core/common` にプラグイン manifest と context の型定義（`PluginManifest`・`PluginKind`・`PluginSlotName`・`PluginCommandPlace`・`PluginCommand`・`EditorContributions`・`EditorActionDeclaration`・`EditorSourceDeclaration`・`CorePluginContext`・`UiPluginContext`・`PluginContext`・`MaplatPluginElement`）を追加（型のみ。実行時のコードは変わらない）
