@@ -537,7 +537,11 @@ or a layer-B element on top of `<maplat-app>`:
   `propToAttributeName`, `attributeToPropName`, `unsupportedKeyMessage`.
 - Types: `MaplatAppElement`, `MaplatUiElement`, `Viewpoint`, `MapMeta`,
   `MapListItem`, `Restore` / `AppState`, `EnvelopeSpec`, `MaplatPoi`,
-  `PoiLayer`, `MaplatAppEventDetailMap`, … and type guards (`isViewpoint`,
+  `PoiLayer`, `MaplatAppEventDetailMap`, plugin manifest and context types
+  (`PluginManifest`, `PluginKind`, `PluginSlotName`, `PluginCommandPlace`,
+  `PluginCommand`, `EditorContributions`, `EditorActionDeclaration`,
+  `EditorSourceDeclaration`, `CorePluginContext`, `UiPluginContext`,
+  `PluginContext`, `MaplatPluginElement`), … and type guards (`isViewpoint`,
   `isMapMeta`, `isMapListItem`, `isMaplatPoi`, `isPoiLayer`,
   `isSourceLoadedDetail`, `isLifecycleDetail`, `isLngLat`).
 - The element shell: `MaplatAppElementBase` (abstract class),

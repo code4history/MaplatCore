@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- `@maplat/core/common` にプラグイン manifest と context の型定義（`PluginManifest`・`PluginKind`・`PluginSlotName`・`PluginCommandPlace`・`PluginCommand`・`EditorContributions`・`EditorActionDeclaration`・`EditorSourceDeclaration`・`CorePluginContext`・`UiPluginContext`・`PluginContext`・`MaplatPluginElement`）を追加（型のみ。実行時のコードは変わらない）
 - Custom Element `<maplat-app>`（入口 `@maplat/core/element`）。要素そのものが地図の入れ物で、属性・プロパティ（`app-id`・`map-id`・`transparency`・`north-up` …）、`MaplatApp` の公開メソッド 46 個の委譲、同じ名前の DOM イベント、状態の読み取り（`ready`・`implementation`・`version`・`appData`・`initialRestore`・`state`・`currentMapId`・`viewpoint`・`gpsEnabled`）を持つ
 - `<maplat-app>` の `map-id`・`transparency` は地図の側の変化を属性へ書き戻す。中心の目印は `no-center-marker`・`center-marker-src` で消す・差し替える。`uiHooks` の `context.core`・`context.mapDivDocument` は要素の経路では要素になる（`MaplatApp` の経路は従来どおり）
 - 要素の新設 API: `listMaps`・`getViewpoint`・`supports`・`setEnvelopes`・`getMapEnvelope`・`getViewExtent`・`zoomBy`・`getDefaultPinIcon`、イベント `gpsEnabledChanged`・`moveStart`・`moveEnd`

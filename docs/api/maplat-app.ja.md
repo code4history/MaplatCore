@@ -471,9 +471,12 @@ S      = テンプレートの文字列から {% raw %}…{% endraw %}・{% verb
 - 値の補助: `parseAttributeValue`・`formatAttributeValue`・`propToAttributeName`・
   `attributeToPropName`・`unsupportedKeyMessage`。
 - 型: `MaplatAppElement`・`MaplatUiElement`・`Viewpoint`・`MapMeta`・`MapListItem`・
-  `Restore` / `AppState`・`EnvelopeSpec`・`MaplatPoi`・`PoiLayer`・`MaplatAppEventDetailMap` …と
-  型ガード（`isViewpoint`・`isMapMeta`・`isMapListItem`・`isMaplatPoi`・`isPoiLayer`・
-  `isSourceLoadedDetail`・`isLifecycleDetail`・`isLngLat`）。
+  `Restore` / `AppState`・`EnvelopeSpec`・`MaplatPoi`・`PoiLayer`・`MaplatAppEventDetailMap`・
+  プラグイン宣言と context の型（`PluginManifest`・`PluginKind`・`PluginSlotName`・
+  `PluginCommandPlace`・`PluginCommand`・`EditorContributions`・`EditorActionDeclaration`・
+  `EditorSourceDeclaration`・`CorePluginContext`・`UiPluginContext`・`PluginContext`・
+  `MaplatPluginElement`）…と型ガード（`isViewpoint`・`isMapMeta`・`isMapListItem`・
+  `isMaplatPoi`・`isPoiLayer`・`isSourceLoadedDetail`・`isLifecycleDetail`・`isLngLat`）。
 - 要素の殻: `MaplatAppElementBase`（抽象クラス）・`defineMaplatAppElementOnce(ctor, tagName?, label?)`・
   `injectMaplatAppStyle(document)`、型 `LayerAImplementation`・`ElementStartupConfig`・
   `RuntimeValueResolver`・`MaplatAppElementProSettings`。
