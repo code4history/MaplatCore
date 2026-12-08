@@ -229,24 +229,32 @@ export function setCustomFunction<TBase extends SourceConstructor>(Base: TBase) 
 
     async fetchAllTileCacheAsync(callback: any) {
       if (!this.weiwudi) return;
+      const weiwudi = this.weiwudi;
+      const listner = (e: any) => {
+        callback(e.type, e.detail);
+      };
+      const removeListners = () => {
+        weiwudi.removeEventListener("proceed", listner);
+        weiwudi.removeEventListener("finish", deleteListner);
+        weiwudi.removeEventListener("stop", deleteListner);
+        weiwudi.removeEventListener("canceled", deleteListner);
+      };
+      const deleteListner = (e: any) => {
+        removeListners();
+        listner(e);
+      };
+      weiwudi.addEventListener("proceed", listner);
+      weiwudi.addEventListener("finish", deleteListner);
+      weiwudi.addEventListener("stop", deleteListner);
+      weiwudi.addEventListener("canceled", deleteListner);
       try {
-        const listner = (e: any) => {
-          callback(e.type, e.detail);
-        };
-        const deleteListner = (e: any) => {
-          this.weiwudi!.removeEventListener("proceed", listner);
-          this.weiwudi!.removeEventListener("finish", deleteListner);
-          this.weiwudi!.removeEventListener("stop", deleteListner);
-          this.weiwudi!.removeEventListener("canceled", deleteListner);
-          listner(e);
-        };
-        this.weiwudi.addEventListener("proceed", listner);
-        this.weiwudi.addEventListener("finish", deleteListner);
-        this.weiwudi.addEventListener("stop", deleteListner);
-        this.weiwudi.addEventListener("canceled", deleteListner);
-        await this.weiwudi.fetchAll();
+        await weiwudi.fetchAll();
       } catch (_e) {
-        // Tile cache errors are ignored
+        // The fetch did not start (for example, another fetch is running in the Service Worker).
+        // Tile cache errors are still not thrown, but the caller is told that this fetch ended,
+        // and the listeners added above are removed so that they do not pile up.
+        removeListners();
+        callback("stop", {});
       }
     }
 

@@ -36,7 +36,7 @@ MaplatCore is open-source under the Apache License 2.0 (from version 0.13.2).
 ## Quick Start
 
 <!-- release-pinned:start -->
-> **Current release: `1.2.0`**. This block is the only place in
+> **Current release: `1.3.0`**. This block is the only place in
 > this repository that carries a release version; everything outside it is
 > written against the 1.0 release.
 > npm: [`@maplat/core`](https://www.npmjs.com/package/@maplat/core)
@@ -105,7 +105,7 @@ before loading MaplatCore.
 <script src="https://cdn.jsdelivr.net/npm/ol@10/dist/ol.js"></script>
 
 <!-- MaplatCore -->
-<script src="https://cdn.jsdelivr.net/npm/@maplat/core@1.2.0/dist/maplat_core.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplat/core@1.3.0/dist/maplat_core.umd.js"></script>
 
 <div id="map_div"></div>
 <script>
@@ -349,6 +349,12 @@ World-file layers can be mixed with TIN layers in the same map. Core uses
 EPSG:3857 and EPSG:4326 directly and loads proj4js on demand in the ES build
 for other CRS definitions. The UMD build includes proj4js. See the
 [map data format](docs/map-data.md) for the pixel origin, CRS and inset settings.
+
+On the first visit to a page, Maplat waits for the Service Worker to take control
+of the page before it registers the first map (up to 5 seconds; after that it
+continues without the cache). Do not set `enableCache` on a page that registers
+no Service Worker: checking for a registration delays the map setup by about
+0.3 seconds.
 
 ### Serving a map image from a IIIF Image API service (`delivery`)
 
