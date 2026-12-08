@@ -72,3 +72,48 @@ together with `dist/`. The files in `assets/google-maps-logo/` are not.
 | `assets/google-maps-logo/GoogleMaps_Logo_WithLightOutline.svg` | `GoogleMaps_Logo_WithLightOutline/GoogleMaps_Logo_WithLightOutline.svg` in the assets above (not included in the npm package) |
 | `assets/google-maps-logo/GoogleMaps_Logo_WithDarkOutline.svg` | `GoogleMaps_Logo_WithDarkOutline/GoogleMaps_Logo_WithDarkOutline.svg` in the assets above (not included in the npm package) |
 | `src/google_maps_logo.ts` (bundled into `dist/`) | The two SVG files above as strings, with only the XML declaration, comments, `id` attributes and whitespace removed (`scripts/build-google-maps-logo.mjs`). `spec/google-maps-logo.spec.ts` checks that the shapes, colours and size are the same as the files |
+
+
+## Proj4js, wkt-parser, and mgrs
+
+Core bundles Proj4js and its dependencies wkt-parser and mgrs in its UMD
+distribution and ES projection chunk.
+
+Proj4js and wkt-parser: Copyright (c) 2014, Mike Adair, Richard Greenwood,
+Didier Richard, Stephen Irons, Olivier Terral and Calvin Metcalf
+
+mgrs: Copyright (c) 2012, Mike Adair, Richard Greenwood, Didier Richard,
+Stephen Irons, Olivier Terral, Calvin Metcalf
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+## Natural Earth
+
+The coastline of the transform-shape demo (`layered-map.html`) is cut from Natural Earth
+1:50m Land (`ne_50m_land`; <https://www.naturalearthdata.com/>) into
+`demo/layered-map/data/coast-lonlat.json` and `public/demo-data/`. It is not shipped in the
+npm package (`files`: `src/`, `dist/`, `parts/`).
+
+Natural Earth is in the public domain: "All versions of Natural Earth raster + vector map data
+found on this website are in the public domain. You may use the maps in any manner, including
+modifying the content and design, electronic dissemination, and offset printing. The primary
+authors, Tom Patterson and Nathaniel Vaughn Kelso, and all other contributors renounce all
+financial claim to the maps and invite you to use them for personal, educational, and
+commercial purposes. No permission is needed to use Natural Earth. Crediting the authors is
+unnecessary."

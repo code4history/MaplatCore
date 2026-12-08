@@ -145,6 +145,7 @@ export default defineConfig({
         }
       }
     },
+    // Vite は ES の動的 import を別チャンクに出し、UMD では同梱する。
     rollupOptions: {
       external: ["ol", "ol/proj", "ol/source", "ol/format", "ol/layer", "ol/Map", "ol/View", "ol/Feature", "ol/geom/Point", "ol/style"],
       output: {
@@ -169,15 +170,22 @@ export default defineConfig({
             return "maplat_core.css";
           }
           return assetInfo.name || "asset-[name].[ext]";
-        },
-        inlineDynamicImports: true
+        }
       }
     },
     sourcemap: true,
     copyPublicDir: false
   } : {
     outDir: "dist-demo",
-    emptyOutDir: true
+    emptyOutDir: true,
+    // デモは 3 ページ: 目次（index.html）・古地図のデモ（old-map.html）・変換の形のデモ（layered-map.html）
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, "index.html"),
+        "old-map": resolve(__dirname, "old-map.html"),
+        "layered-map": resolve(__dirname, "layered-map.html")
+      }
+    }
   },
   plugins: isElementBuild || isCommonBuild || isConformanceBuild || isTemplateBuild ? [] : [
     ...(isPackageBuild ? [] : [demoWeiwudiSw()]),
