@@ -36,7 +36,7 @@ MaplatCore は Apache License 2.0（バージョン 0.13.2 以降）のオープ
 ## クイックスタート
 
 <!-- release-pinned:start -->
-> **現在のリリース: `1.2.0`**。このブロックは本リポジトリで唯一
+> **現在のリリース: `1.3.0`**。このブロックは本リポジトリで唯一
 > リリース版数を持つ場所です。ブロックの外はすべて 1.0 正式版を前提に
 > 書かれています。
 > npm: [`@maplat/core`](https://www.npmjs.com/package/@maplat/core)
@@ -102,7 +102,7 @@ OpenLayers を読み込む必要があります。
 <script src="https://cdn.jsdelivr.net/npm/ol@10/dist/ol.js"></script>
 
 <!-- MaplatCore -->
-<script src="https://cdn.jsdelivr.net/npm/@maplat/core@1.2.0/dist/maplat_core.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplat/core@1.3.0/dist/maplat_core.umd.js"></script>
 
 <div id="map_div"></div>
 <script>
@@ -298,6 +298,12 @@ Google の copyright は、利用条件が "in full as provided" で出すよう
 EPSG:3857 と EPSG:4326 は内蔵式で変換し、ES 版では他の CRS を使うときに
 proj4js を取得します。UMD 版は proj4js を同梱します。画素の原点・CRS・
 副層の書き方は [地図データの仕様](docs/map-data.ja.md) を参照してください。
+
+
+初めて開いたページでは、最初の地図を登録する前に、Service Worker がページを制御するのを
+待ちます（最大 5 秒。切れたらキャッシュなしで進みます）。Service Worker を登録しない
+ページでは `enableCache` を指定しないでください。指定すると、登録を確かめるために地図の
+準備が約 0.3 秒遅れます。
 
 ### IIIF の画像サービスから地図の画像を配る（`delivery`）
 

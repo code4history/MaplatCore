@@ -225,9 +225,16 @@ const FETCH_ALLOW = [
   {
     files: /^maplat_core(?:\.umd)?\.js$/,
     shape: "fetch(`${$V}ping`)",
+    count: 2,
+    reason:
+      "Weiwudi の旧 API と v2 API の Service Worker 疎通確認。どちらも疑似ホスト経由でローカル SW に届く"
+  },
+  {
+    files: /^maplat_core(?:\.umd)?\.js$/,
+    shape: "fetch(`${$V}${$V}`)",
     count: 1,
     reason:
-      "Weiwudi の Service Worker への疎通確認。ローカルの SW への通信で外部ではない"
+      "Weiwudi v2 の操作要求。疑似ホスト経由でローカル Service Worker に届き、外部通信ではない"
   },
   {
     files: /^maplat_core(?:\.umd)?\.js$/,
