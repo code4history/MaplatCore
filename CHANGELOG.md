@@ -6,7 +6,6 @@
 
 ### Fixed
 - 未作成の副層を読み飛ばした後も、変換・境界・OpenLayers 投影の層番号を揃える。投影の extent は、左上に幅と高さを足して右下を求める。
-### Fixed
 - Keep transformation, bounds, and OpenLayers projection layer numbering in sync when skipping unfinished insets. The lower-right corner of the projection extent now includes the inset offset.
 
 ## [1.3.0] - 2026-12-07
