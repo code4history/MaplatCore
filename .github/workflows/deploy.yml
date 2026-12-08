@@ -41,6 +41,11 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install
+
+      # デモは master の姿を見せるため、試験と同じく開発中の上流 master をつなぐ（ci/README.md）。
+      # この job は秘密を参照しない（Pages は OIDC の id-token で配備する）
+      - name: Link upstream master packages
+        run: node scripts/ci/link-upstreams.mjs
         
       - name: Build demo site
         run: pnpm run build:demo
