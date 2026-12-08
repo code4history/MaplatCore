@@ -38,6 +38,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install
+
+      - name: Link upstream master packages
+        run: node scripts/ci/link-upstreams.mjs
         
       - name: Lint
         run: pnpm run lint
