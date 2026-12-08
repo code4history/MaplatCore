@@ -292,6 +292,14 @@ Google の copyright は、利用条件が "in full as provided" で出すよう
   ないため、`clearMapTileCacheAsync(mapID)` もその地図には働きません。消すときは
   `noCache` を付ける**前に** `clearMapTileCacheAsync(mapID)` で消してください。
 
+### 古地図の座標変換データ
+
+一つの地図に world file の層と三角網の層を混在させられます。
+EPSG:3857 と EPSG:4326 は内蔵式で変換し、ES 版では他の CRS を使うときに
+proj4js を取得します。UMD 版は proj4js を同梱します。画素の原点・CRS・
+副層の書き方は [地図データの仕様](docs/map-data.ja.md) を参照してください。
+
+
 初めて開いたページでは、最初の地図を登録する前に、Service Worker がページを制御するのを
 待ちます（最大 5 秒。切れたらキャッシュなしで進みます）。Service Worker を登録しない
 ページでは `enableCache` を指定しないでください。指定すると、登録を確かめるために地図の
