@@ -36,7 +36,7 @@ MaplatCore は Apache License 2.0（バージョン 0.13.2 以降）のオープ
 ## クイックスタート
 
 <!-- release-pinned:start -->
-> **現在のリリース: `1.2.0`**。このブロックは本リポジトリで唯一
+> **現在のリリース: `1.3.0`**。このブロックは本リポジトリで唯一
 > リリース版数を持つ場所です。ブロックの外はすべて 1.0 正式版を前提に
 > 書かれています。
 > npm: [`@maplat/core`](https://www.npmjs.com/package/@maplat/core)
@@ -102,7 +102,7 @@ OpenLayers を読み込む必要があります。
 <script src="https://cdn.jsdelivr.net/npm/ol@10/dist/ol.js"></script>
 
 <!-- MaplatCore -->
-<script src="https://cdn.jsdelivr.net/npm/@maplat/core@1.2.0/dist/maplat_core.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplat/core@1.3.0/dist/maplat_core.umd.js"></script>
 
 <div id="map_div"></div>
 <script>
@@ -302,6 +302,12 @@ proj4js を取得します。UMD 版は proj4js を同梱します。画素の�
 「グリッド」（向きと縮尺を場所ごと。既定）と「地図全体で 1 組」から選べます。
 往復は strict の地図ではどちらのモードでも厳密に成立し、loose の地図は保証の外です。
 副層が重なる場所で厳密に往復させるには `layerIndex` を指定します。
+
+
+初めて開いたページでは、最初の地図を登録する前に、Service Worker がページを制御するのを
+待ちます（最大 5 秒。切れたらキャッシュなしで進みます）。Service Worker を登録しない
+ページでは `enableCache` を指定しないでください。指定すると、登録を確かめるために地図の
+準備が約 0.3 秒遅れます。
 
 ### IIIF の画像サービスから地図の画像を配る（`delivery`）
 
