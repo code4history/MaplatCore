@@ -108,7 +108,19 @@ export type {
   MaplatAppOwnMethods,
   MaplatAppProMethods,
   MaplatAppElement,
-  MaplatUiElement
+  MaplatUiElement,
+  PluginKind,
+  PluginSlotName,
+  PluginCommandPlace,
+  PluginCommand,
+  EditorActionDeclaration,
+  EditorSourceDeclaration,
+  EditorContributions,
+  PluginManifest,
+  CorePluginContext,
+  UiPluginContext,
+  PluginContext,
+  MaplatPluginElement
 } from "./element_contract";
 
 // ---- 要素の殻（実装に依らない基底クラス）----

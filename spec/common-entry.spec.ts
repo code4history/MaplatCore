@@ -8,6 +8,21 @@ import { describe, it, expect, expectTypeOf } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import * as common from "../src/common";
+import type {
+  CorePluginContext,
+  EditorActionDeclaration,
+  EditorContributions,
+  EditorSourceDeclaration,
+  MaplatPluginElement,
+  MaplatUiElement,
+  PluginCommand,
+  PluginCommandPlace,
+  PluginContext,
+  PluginKind,
+  PluginManifest,
+  PluginSlotName,
+  UiPluginContext
+} from "../src/common";
 import * as core from "../src/index";
 import * as conformance from "../src/conformance";
 import { FORBIDDEN, ROOT, walk } from "./entry-imports";
@@ -54,6 +69,164 @@ describe("@maplat/core/common の入口が OpenLayers 等を引き込まない",
 });
 
 describe("@maplat/core/common の公開物", () => {
+  it("プラグイン宣言型を公開し、Editor の宣言だけを持つ manifest と entitlement つきの manifest を受け付ける", () => {
+    const editorActionsManifest: PluginManifest = {
+      manifestVersion: 1,
+      id: "@example/editor-archive",
+      version: "1.0.0",
+      name: { en: "External archive", ja: "外部アーカイブ" },
+      kind: "editor",
+      license: "MIT",
+      requires: { host: { "maplat-editor": ">=1.4" } },
+      contributes: {
+        editor: {
+          actions: [
+            {
+              id: "move",
+              title: { en: "Move to archive", ja: "アーカイブへ移す" },
+              places: ["mapEdit.header", "assetList.row"],
+              confirm: {
+                message: {
+                  en: "Move the image to the archive? This cannot be undone.",
+                  ja: "画像をアーカイブへ移しますか。元に戻せません。"
+                },
+                destructive: true
+              }
+            }
+          ],
+          sources: [
+            { id: "map-image", title: { en: "Archive", ja: "アーカイブ" }, place: "mapImage" },
+            { id: "asset", title: { en: "Archive", ja: "アーカイブ" }, place: "asset" },
+            { id: "iiif", title: { en: "Archive", ja: "アーカイブ" }, place: "iiifImport" }
+          ]
+        }
+      }
+    };
+    const entitledManifest: PluginManifest = {
+      manifestVersion: 1,
+      id: "@example/export-check",
+      version: "1.0.0",
+      name: { en: "Export check", ja: "書き出し前の確かめ" },
+      kind: "editor",
+      license: "LicenseRef-Example-Internal",
+      requires: { host: { "maplat-editor": ">=1.4" } },
+      contributes: { editor: { exportHooks: { targets: ["map", "app"] } } },
+      entitlement: { productId: "example-editor-host", requiredEntitlement: "export-check" }
+    };
+    const uiPluginManifest: PluginManifest = {
+      manifestVersion: 1,
+      id: "@example/ui-panel",
+      version: "1.0.0",
+      name: { en: "Sample panel", ja: "サンプルパネル" },
+      kind: "ui",
+      license: "MIT",
+      entry: "./dist/plugin.js",
+      requires: { host: { "@maplat/core": ">=1.3.0" }, supports: ["envelopes"] },
+      permissions: ["network"],
+      contributes: {
+        element: "example-panel-plugin",
+        slots: ["panel", "overlay"],
+        commands: [
+          {
+            id: "toggle-panel",
+            title: { en: "Toggle panel", ja: "パネル切替" },
+            icon: "panel",
+            places: ["menu", "toolbar"],
+            action: "panel",
+            toggle: true
+          }
+        ],
+        iconSets: [
+          {
+            setId: "example-icons",
+            title: { en: "Example icons", ja: "サンプルアイコン" },
+            icons: [
+              { id: "pin", ext: "svg" },
+              { id: "marker", ext: "png" }
+            ]
+          }
+        ]
+      },
+      integrity: { entry: "sha256-example", files: { "dist/plugin.js": "sha256-example" } },
+      customFutureField: { preserved: true }
+    };
+    expect(editorActionsManifest.id).toBe("@example/editor-archive");
+    expect(entitledManifest.entitlement?.requiredEntitlement).toBe("export-check");
+    expect(uiPluginManifest.customFutureField).toEqual({ preserved: true });
+
+    expectTypeOf<PluginManifest["manifestVersion"]>().toEqualTypeOf<1>();
+    expectTypeOf<PluginKind>().toEqualTypeOf<"core" | "ui" | "editor">();
+    expectTypeOf<PluginSlotName>().toEqualTypeOf<"panel" | "overlay">();
+    expectTypeOf<PluginCommandPlace>().toEqualTypeOf<"menu" | "toolbar">();
+    expectTypeOf<PluginCommand["action"]>().toEqualTypeOf<"panel" | "call">();
+    expectTypeOf<PluginContext>().toEqualTypeOf<UiPluginContext>();
+    expectTypeOf<CorePluginContext["manifest"]>().toEqualTypeOf<PluginManifest>();
+    expectTypeOf<UiPluginContext["i18n"]>().toEqualTypeOf<Pick<MaplatUiElement, "t" | "translateText" | "currentLang">>();
+    expectTypeOf<MaplatPluginElement["activate"]>().toEqualTypeOf<
+      ((context: CorePluginContext | UiPluginContext) => void | Promise<void>) | undefined
+    >();
+
+    // 型の厳しさを負例で固定する
+    const invalidVersion: PluginManifest = {
+      ...editorActionsManifest,
+      // @ts-expect-error manifestVersion は 1 のみ
+      manifestVersion: 2
+    };
+    const invalidKind: PluginManifest = {
+      ...editorActionsManifest,
+      // @ts-expect-error kind は "core" | "ui" | "editor" のみ
+      kind: "viewer"
+    };
+    const invalidIconExt: NonNullable<NonNullable<PluginManifest["contributes"]>["iconSets"]>[number] = {
+      setId: "bad",
+      // @ts-expect-error icon ext は "png" | "svg" のみ
+      icons: [{ id: "a", ext: "jpg" }]
+    };
+    void [invalidVersion, invalidKind, invalidIconExt];
+  });
+
+  it("Editor の宣言型が指定の形と制約を持つ", () => {
+    const action: EditorActionDeclaration = {
+      id: "export",
+      title: { en: "Export", ja: "書き出し" },
+      places: ["mapEdit.header", "custom.future.place"],
+      requireClean: false,
+      confirm: { message: { en: "Continue?", ja: "続けますか？" } },
+      refreshAfter: "none"
+    };
+    const source: EditorSourceDeclaration = {
+      id: "map-image",
+      title: "Map image",
+      place: "mapImage"
+    };
+    const contributions: EditorContributions = {
+      actions: [action],
+      sources: [source],
+      exportHooks: { targets: ["map", "app"] },
+      storage: { reserved: true },
+      panels: ["reserved"]
+    };
+    expect(contributions.actions).toHaveLength(1);
+
+    expectTypeOf<EditorActionDeclaration["places"]>().toEqualTypeOf<string[]>();
+    expectTypeOf<EditorActionDeclaration["refreshAfter"]>().toEqualTypeOf<"none" | undefined>();
+    expectTypeOf<EditorSourceDeclaration["place"]>().toEqualTypeOf<string>();
+    expectTypeOf<NonNullable<EditorContributions["exportHooks"]>["targets"]>().toEqualTypeOf<Array<"map" | "app">>();
+    expectTypeOf<EditorContributions["storage"]>().toEqualTypeOf<unknown>();
+    expectTypeOf<EditorContributions["panels"]>().toEqualTypeOf<unknown>();
+
+    const invalidAction: EditorActionDeclaration = {
+      ...action,
+      // @ts-expect-error refreshAfter に明示できるのは "none" のみ
+      refreshAfter: "all"
+    };
+    const invalidTargets: NonNullable<EditorContributions["exportHooks"]> = {
+      // @ts-expect-error exportHooks.targets は "map" | "app" のみ
+      targets: ["invalid"]
+    };
+    void [invalidAction, invalidTargets];
+  });
+
   it("IIIF の画像と書誌の関数を公開する", () => {
     for (const name of [
       "IiifDeliveryError", "parseIiifImageInfo", "checkIiifDelivery", "iiifMinZoom", "iiifTileUrl",

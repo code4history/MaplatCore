@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- `@maplat/core/common` にプラグイン manifest と context の型定義（`PluginManifest`・`PluginKind`・`PluginSlotName`・`PluginCommandPlace`・`PluginCommand`・`EditorContributions`・`EditorActionDeclaration`・`EditorSourceDeclaration`・`CorePluginContext`・`UiPluginContext`・`PluginContext`・`MaplatPluginElement`）を追加（型のみ。実行時のコードは変わらない）
 - 地図 JSON の最上位の `viewpointMode`（`"constant"` / `"grid"`、省略時は `"grid"`）で、古地図と現代の地図のあいだの視点（中心・縮尺・方角）の変換の形を選べるようにした（#203）。`"grid"` は向きと縮尺を場所ごとに、`"constant"` は地図全体で 1 組に固定する。往復（ラウンドトリップ）は strict の地図ではどちらのモードでも厳密に成立し、loose の地図は保証の外。地図全体で 1 つの値を使い、`sub_maps` には書かない。不正な値は読み込み時に捨て、省略したときと同じにする。詳しくは [地図データの仕様](docs/map-data.ja.md)
 - The top-level map key `viewpointMode` (`"constant"` / `"grid"`, default `"grid"`) now selects how viewpoints (center, scale, direction) convert between the old map and the modern map (#203). `"grid"` holds a direction and scale per location and `"constant"` fixes one pair for the whole map. The round trip is exact in either mode on strict maps and falls outside the guarantee on loose maps. The whole map shares one value and `sub_maps` entries do not carry it; an invalid value is dropped on load and behaves like an omission. See the [map data format](docs/map-data.md).
 - 視点の変換 `viewpoint2MercsAsync` / `mercs2ViewpointAsync` に、省略できる `layerIndex`（0 = 本図、1 以上 = 副層）を足した（#203）。副層が重なる地点でも、層を指定すれば strict の地図ではその層の係数で厳密に往復する。省略したときの挙動は変わらない
