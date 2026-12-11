@@ -572,7 +572,7 @@ E2E テストに Google Maps の API キーは要りません。手元で Google
 > Node.js は GitHub Actions の `test.yml` matrix、pnpm は `package.json` の `engines` フィールドに基づく（特定のリリースに紐づく値）。
 
 - Node.js: v22 または v24（GitHub Actions で検証済み）
-- pnpm: `>=9.0.0`（必須・`package.json` で pnpm を強制）
+- pnpm: 12 系（必須・`package.json` で pnpm を強制。CI も 12 系に固定している）
 
 <!-- SECTION 7: Peer Dependencies -->
 ## Peer Dependencies
