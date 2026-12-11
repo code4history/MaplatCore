@@ -649,7 +649,7 @@ The E2E tests need no Google Maps API key. To try the Google maps locally, set `
 > Node.js follows the GitHub Actions `test.yml` matrix; pnpm follows the `engines` field in `package.json` (release-dependent).
 
 - Node.js: v22 or v24 (tested via GitHub Actions)
-- pnpm: `>=9.0.0` (required; `package.json` enforces pnpm)
+- pnpm: 12.x (required; `package.json` enforces pnpm, and CI is pinned to 12.x)
 
 <!-- SECTION 7: Peer Dependencies -->
 ## Peer Dependencies
