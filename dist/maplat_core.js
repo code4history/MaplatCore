@@ -6766,7 +6766,10 @@ function vc(e) {
       return (await this.getTileCacheStatsAsync()).size || 0;
     }
     async fetchAllTileCacheAsync(i) {
-      if (!this.weiwudi) return;
+      if (!this.weiwudi) {
+        i("stop", {});
+        return;
+      }
       const r = this.weiwudi, s = (A) => {
         i(A.type, A.detail);
       }, o = () => {

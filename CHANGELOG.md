@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+### Fixed
+- キャッシュ（Weiwudi）の無い地図で `fetchAllTileCacheAsync` を呼ぶと、何も知らせずに終わり、呼び手が終わりを待ち続けた。`"stop"` を 1 回知らせるようにした
+- `fetchAllTileCacheAsync` on a map without a tile cache (Weiwudi) used to return without any notification, so the caller waited forever. It now reports `"stop"` once.
+
+### Removed
+- `src/source/store_handler.ts` の内部関数 `store2HistMap` と `histMap2Store` を削除した。どこからも使われておらず、`crs`・`worldFile`・`tinEnabled` を運ばない古い形のままだった（パッケージの exports には含まれていない）。地図データの読み込みは `store2HistMap4Core` を使う
+- Removed the internal functions `store2HistMap` and `histMap2Store` from `src/source/store_handler.ts`. Nothing used them and they still had the old shape without `crs`, `worldFile` or `tinEnabled` (they were never in the package exports). Map data is loaded with `store2HistMap4Core`.
+
+### Notes
+- ES モジュール版の配布物は `dist/maplat_core.js` と、3857・4326 以外の CRS の地図で動的に読み込む chunk（`dist/index-*.js`）の 2 ファイルになった。`maplat_core.js` だけを置く配り方では、その地図で chunk が 404 になる。`dist/` をまとめて置くこと（UMD 版は 1 ファイルのまま）
+- The ES module build is now two files: `dist/maplat_core.js` and a chunk (`dist/index-*.js`) loaded dynamically for maps in CRSs other than 3857 and 4326. Shipping only `maplat_core.js` makes that chunk 404 for such maps; ship the whole `dist/` directory (the UMD build is still one file).
+
 ### Added
 - `@maplat/core/common` にプラグイン manifest と context の型定義（`PluginManifest`・`PluginKind`・`PluginSlotName`・`PluginCommandPlace`・`PluginCommand`・`EditorContributions`・`EditorActionDeclaration`・`EditorSourceDeclaration`・`CorePluginContext`・`UiPluginContext`・`PluginContext`・`MaplatPluginElement`）を追加（型のみ。実行時のコードは変わらない）
 - 地図 JSON の最上位の `viewpointMode`（`"constant"` / `"grid"`、省略時は `"grid"`）で、古地図と現代の地図のあいだの視点（中心・縮尺・方角）の変換の形を選べるようにした（#203）。`"grid"` は向きと縮尺を場所ごとに、`"constant"` は地図全体で 1 組に固定する。往復（ラウンドトリップ）は strict の地図ではどちらのモードでも厳密に成立し、loose の地図は保証の外。地図全体で 1 つの値を使い、`sub_maps` には書かない。不正な値は読み込み時に捨て、省略したときと同じにする。詳しくは [地図データの仕様](docs/map-data.ja.md)

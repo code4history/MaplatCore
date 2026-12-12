@@ -1,14 +1,14 @@
-// MaplatCore の META_KEYS / META_KEYS_OPTION lockstep と store_handler keys、snake_case の経路。
+// MaplatCore の META_KEYS / META_KEYS_OPTION lockstep と store_handler のメタデータ、snake_case の経路。
 //
 // - META_KEYS / META_KEYS_OPTION が15件で、同じ index が camelCase / snake_case の対応
 //       (licenseNote ↔ license_note / dataLicenseNote ↔ data_license_note) であること。
-// - store_handler.ts の histMap2Store が licenseNote / dataLicenseNote を保持すること
-//       (keys 配列に含まれることの behavioral な検証)。
+// - store_handler.ts の store2HistMap4Core が licenseNote / dataLicenseNote を保持すること。
 // - ソースオプションに license_note を snake_case で渡しても normalizeArg が例外を投げず、
 //       initialize 後に source.get("licenseNote") で読めること。
 import { describe, it, expect } from "vitest";
 import { META_KEYS, META_KEYS_OPTION } from "../src/source/mixin";
-import { histMap2Store } from "../src/source/store_handler";
+import { store2HistMap4Core } from "../src/source/store_handler";
+import layeredA from "./fixtures/layered-map/a.json";
 import { mapSourceFactory } from "../src/source_ex";
 
 describe("META_KEYS lockstep", () => {
@@ -36,31 +36,22 @@ describe("META_KEYS lockstep", () => {
   });
 });
 
-describe("store_handler keys", () => {
-  it("histMap2Store が licenseNote/dataLicenseNote を保持する (keys 配列に含まれる)", async () => {
-    const store: any = {
-      title: "T",
-      attr: { ja: "帰属" },
-      dataAttr: {},
+describe("store_handler のメタデータ", () => {
+  it("store2HistMap4Core が licenseNote/dataLicenseNote を保持する", async () => {
+    const store = {
+      ...structuredClone(layeredA),
+      mapID: "meta-keys-probe",
       license: "CC BY",
       dataLicense: "ODbL",
       licenseNote: { ja: "補足" },
-      dataLicenseNote: { en: "Data note" },
-      reference: "",
-      description: "",
-      url: "",
-      lang: "ja",
-      imageExtension: "jpg",
-      homePosition: [135.0, 35.0],
-      mercZoom: 15
-    };
-    const result = await histMap2Store(store, []);
+      dataLicenseNote: { en: "Data note" }
+    } as unknown as Parameters<typeof store2HistMap4Core>[0];
+    const [result] = await store2HistMap4Core(store);
     expect(result.licenseNote).toEqual({ ja: "補足" });
     expect(result.dataLicenseNote).toEqual({ en: "Data note" });
     expect(result.license).toBe("CC BY");
     expect(result.dataLicense).toBe("ODbL");
   });
-
 });
 
 describe("normalizeArg 経路 (snake_case の license_note)", () => {
