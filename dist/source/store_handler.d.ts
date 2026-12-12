@@ -1,7 +1,6 @@
-import { Transform, MapTransform, Compiled, PointSet, EdgeSet, StrictMode, VertexMode, YaxisMode, CompiledTransformData, CrsObject, WorldFile } from '@maplat/transform';
+import { MapTransform, Compiled, PointSet, EdgeSet, StrictMode, VertexMode, YaxisMode, CompiledTransformData, CrsObject, WorldFile } from '@maplat/transform';
 import { Position } from 'geojson';
 type LangResource = string | Record<string, string>;
-type TinLike = string | Transform | Compiled;
 interface HistMapStore {
     title: LangResource;
     attr: LangResource;
@@ -42,7 +41,6 @@ interface SubMap {
     importance: number;
     bounds?: number[][];
 }
-export declare function store2HistMap(store: HistMapStore, byCompiled?: boolean): Promise<[HistMapStore, TinLike[]]>;
 interface StoredSurface {
     compiled?: CompiledTransformData;
     tinEnabled?: boolean;
@@ -57,5 +55,4 @@ type CoreMapStore = Omit<HistMapStore, "compiled" | "sub_maps"> & StoredSurface 
 };
 export declare function getHistMapDimensions(store: CoreMapStore): [number, number];
 export declare function store2HistMap4Core(store: CoreMapStore): Promise<[CoreMapStore, MapTransform]>;
-export declare function histMap2Store(histmap: HistMapStore, tins: TinLike[]): Promise<HistMapStore>;
 export {};

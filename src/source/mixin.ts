@@ -228,7 +228,12 @@ export function setCustomFunction<TBase extends SourceConstructor>(Base: TBase) 
     }
 
     async fetchAllTileCacheAsync(callback: any) {
-      if (!this.weiwudi) return;
+      if (!this.weiwudi) {
+        // キャッシュの無い地図では取得を始められない。始められなかったときと同じく、
+        // 終わりを 1 回知らせる（知らせないと、呼び手は終わりを待ち続ける）
+        callback("stop", {});
+        return;
+      }
       const weiwudi = this.weiwudi;
       const listner = (e: any) => {
         callback(e.type, e.detail);

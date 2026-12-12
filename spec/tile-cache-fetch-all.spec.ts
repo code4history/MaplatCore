@@ -63,9 +63,10 @@ describe("fetchAllTileCacheAsync", () => {
     expect(callback).toHaveBeenCalledTimes(2);
   });
 
-  it("weiwudi が無い地図では、何もしない", async () => {
+  it("weiwudi が無い（キャッシュの無い）地図では、例外を出さず stop を 1 回知らせる", async () => {
     const callback = vi.fn();
-    await fetchAllTileCacheAsync.call({ weiwudi: undefined }, callback);
-    expect(callback).not.toHaveBeenCalled();
+    await expect(fetchAllTileCacheAsync.call({ weiwudi: undefined }, callback)).resolves.toBeUndefined();
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith("stop", {});
   });
 });

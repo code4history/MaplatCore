@@ -2,11 +2,7 @@
 // 素通しする試験（設計書 §3.2・AT-8①）。副層（sub_maps）には持ち込まない。
 import { MapTransform, type LayeredMapData } from "@maplat/transform";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  histMap2Store,
-  store2HistMap,
-  store2HistMap4Core
-} from "../src/source/store_handler";
+import { store2HistMap4Core } from "../src/source/store_handler";
 import a from "./fixtures/layered-map/a.json";
 import b from "./fixtures/layered-map/b.json";
 
@@ -86,17 +82,14 @@ describe("viewpointMode の素通し（store2HistMap4Core）", () => {
     expect(transform.viewpointMode).toBe("grid");
   });
 
-  it("store2HistMap → histMap2Store の往復でも最上位の viewpointMode が残る", async () => {
-    const store = {
+  it("戻り値の地図データにも最上位の viewpointMode が残る", async () => {
+    const [hist] = await store2HistMap4Core({
       ...structuredClone(a),
       mapID: "vm-roundtrip",
       viewpointMode: "constant",
       homePosition: [139.5, 36],
       mercZoom: 14
-    } as unknown as Parameters<typeof store2HistMap>[0];
-    const [hist, tins] = await store2HistMap(store);
+    } as unknown as CoreStore);
     expect(hist.viewpointMode).toBe("constant");
-    const restored = await histMap2Store(hist, tins);
-    expect(restored.viewpointMode).toBe("constant");
   });
 });
