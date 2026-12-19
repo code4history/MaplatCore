@@ -306,7 +306,10 @@ only attribute kept is an `http(s)` `href`, and every link gets
 one from a third party. Plain text, such as the Google copyright ("Imagery
 ©2026 Airbus, CNES / Airbus, Maxar Technologies Map data ©2026"), and text with
 links, such as a typical TileJSON `attribution`, are shown unchanged. The `attr` written in the map settings
-keeps the wider allowlist (it may contain an image, for example). Duplicates
+keeps the wider allowlist (it may contain an image, for example), except that
+in this box its `class` attributes are dropped and link `target`s are set to
+`_blank`, so that it cannot borrow a page CSS class to spread outside the box
+(the map information of the UI is not affected). Duplicates
 are found by the text that is shown, so an `attr` and a source attribution with
 the same text are shown once.
 
@@ -650,6 +653,10 @@ The E2E tests need no Google Maps API key. To try the Google maps locally, set `
 
 - Node.js: v22 or v24 (tested via GitHub Actions)
 - pnpm: 12.x (required; `package.json` enforces pnpm, and CI is pinned to 12.x)
+- Content Security Policy: POI templates (`poiTemplate` / `iconTemplate`) are compiled
+  by Nunjucks with `new Function`, so a page that uses them needs `'unsafe-eval'` in
+  `script-src`. Without it the templates are ignored with a warning and the map still
+  works. See [Content Security Policy](docs/api/maplat-app.md#content-security-policy).
 
 <!-- SECTION 7: Peer Dependencies -->
 ## Peer Dependencies
