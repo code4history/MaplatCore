@@ -63,6 +63,36 @@ describe("fetchAllTileCacheAsync", () => {
     expect(callback).toHaveBeenCalledTimes(2);
   });
 
+  it("始められなかったときに callback が例外を出しても、呼び出しは例外を出さず受け口も残さない", async () => {
+    const weiwudi = fakeWeiwudi(() => Promise.reject(new Error("already fetching")));
+    const callback = vi.fn(() => {
+      throw new Error("callback failed");
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await expect(fetchAllTileCacheAsync.call({ weiwudi }, callback)).resolves.toBeUndefined();
+      expect(callback).toHaveBeenCalledWith("stop", {});
+      expect(weiwudi.count()).toBe(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("weiwudi が無い地図で callback が例外を出しても、呼び出しは例外を出さない", async () => {
+    const callback = vi.fn(() => {
+      throw new Error("callback failed");
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await expect(fetchAllTileCacheAsync.call({ weiwudi: undefined }, callback)).resolves.toBeUndefined();
+      expect(callback).toHaveBeenCalledWith("stop", {});
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("weiwudi が無い（キャッシュの無い）地図では、例外を出さず stop を 1 回知らせる", async () => {
     const callback = vi.fn();
     await expect(fetchAllTileCacheAsync.call({ weiwudi: undefined }, callback)).resolves.toBeUndefined();
