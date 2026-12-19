@@ -5,6 +5,12 @@
  */
 export declare function createOnceWarner(): (key: string, message: string) => void;
 /**
+ * 地図の切り替え（changeMap）の restore で与えた透過度を当ててよいか。
+ * 有限の数（0 も含む）と、数として読める文字列（従来どおり当てる）だけを使う。
+ * NaN・無限大・空の文字列・数でない値は使わず、今の透過度を保つ。
+ */
+export declare function isUsableTransparency(value: unknown): boolean;
+/**
  * 旧クラス MaplatApp の非推奨を、同一プロセスで 1 回だけ警告する。
  * 呼ぶのは旧クラスのコンストラクタだけ（要素の経路は呼ばない。src/index.ts を参照）。
  */

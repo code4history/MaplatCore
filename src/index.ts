@@ -7,6 +7,7 @@ import {
   normalizeDegree,
   createMapInfo,
   normalizeArg,
+  isUsableTransparency,
   warnMaplatAppDeprecated
 } from "./functions";
 import EventTarget from "ol/events/Target";
@@ -2207,10 +2208,12 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     if (!this.changeMapSeq) {
       this.changeMapSeq = Promise.resolve();
     }
-    return (this.changeMapSeq = this.changeMapSeq.then(
-      () =>
-        new Promise((resolve, _reject) => {
-          const convert = () => this.convertParametersFromCurrent(to, (size: any) => {
+    // 前の切り替えが失敗しても、この切り替えは走らせる（失敗を引き継ぐと、以後の切り替えが
+    // すべて止まる）。この切り替えの失敗は、この呼び出しの Promise にだけ返る。
+    const run = () =>
+      new Promise((resolve, reject) => {
+          // 変換が済んだ後の切り替えの本体。例外は下の convert で受けて reject する
+          const onConverted = (size: any) => {
             // ソースの差し替え・zoomRestriction の setMinZoom より前に、
             // 切替前の地図と視点を控える（非表示中に視点確定を保留する場合の入力）。
             const prevFrom = this.from;
@@ -2393,8 +2396,9 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
             // （OL の層は切替で作り直される・NowMap と古地図で当てる層が違うので、毎回当てる）。
             // restore で与えた値は 0 も有効（旧は 0 を「与えていない」扱いにしていた）。
             // 起動時にも当てるので、state（updateState の detail）に transparency が必ず載る。
+            // 有限の数（と数として読める文字列）でない値（NaN・空の文字列など）は当てず、今の値を保つ。
             this.setTransparency(
-              restore!.transparency !== undefined && restore!.transparency !== null
+              isUsableTransparency(restore!.transparency)
                 ? restore!.transparency
                 : this.getTransparency()
             );
@@ -2420,18 +2424,32 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
                 (this.backMap as MaplatMap).render();
               });
             }
-            resolve(undefined);
-          });
+          };
+          // 変換の失敗（同期・非同期とも）と本体の例外は、この切り替えの reject にする
+          // （決着しないままだと、後の切り替えが鎖の後ろで待ち続ける）
+          const convert = () =>
+            this.__convertFromCurrent(
+              to,
+              (size: any) => {
+                try {
+                  onConverted(size);
+                  resolve(undefined);
+                } catch (err) {
+                  reject(err);
+                }
+              },
+              reject
+            );
           if (this.__pendingView) {
             // 保留が残ったまま寸法がある状態で切替が来た場合（アプリが
             // 自分で updateSize した直後など）、先に保留を適用してから変換する。
             // 保留が無い通常の切替は従来どおり同期で変換へ進む。
-            this.__applyPendingView().then(convert);
+            this.__applyPendingView().then(convert).catch(reject);
           } else {
             convert();
           }
-        })
-    ));
+        });
+    return (this.changeMapSeq = this.changeMapSeq.then(run, run) as Promise<void>);
   }
 
   requestUpdateState(data: Restore) {
@@ -2535,10 +2553,12 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     if (!this.changeMapSeq) {
       this.changeMapSeq = Promise.resolve();
     }
-    this.changeMapSeq = this.changeMapSeq.then(() => {
+    // 前の切り替えが失敗していても、保留の適用は走らせる（changeMap の鎖と同じ）
+    const apply = () => {
       this.__pendingViewScheduled = false;
       return this.__applyPendingView();
-    });
+    };
+    this.changeMapSeq = this.changeMapSeq.then(apply, apply);
   }
   // 保留した視点確定を、表示中の changeMap と同じ規則で適用する。
   // 切替前の地図と視点を変換核 __convertParameters に通し（mercBuffer を含む同じ変換）、
@@ -2815,13 +2835,14 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
         });
       } else {
         this.mercBuffer = {
-          buffer: {}
+          // 地図の ID を鍵にする表。Object.prototype の名前（constructor など）と混ざらないよう、原型を持たせない
+          buffer: Object.create(null)
         };
         this.mercBuffer.buffer[fromSrc.mapID] = current;
       }
     } else {
       this.mercBuffer = {
-        buffer: {}
+        buffer: Object.create(null)
       };
       this.mercBuffer.buffer[fromSrc.mapID] = current;
     }

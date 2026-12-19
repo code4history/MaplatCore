@@ -423,6 +423,14 @@ inject code through `{{ }}`, but a template string written by an untrusted party
 still run code with the page's privileges. Do not use templates from untrusted POI or
 map data.
 
+<a id="content-security-policy"></a>
+**Content Security Policy.** Nunjucks compiles each template into a function with
+`new Function`, so it needs `'unsafe-eval'` in the page's `script-src`. On a page whose
+Content Security Policy does not allow it, the compilation fails and the template is
+treated as one that fails to render (above: one `console.warn`, then the next level is
+used). The map still works, but the info windows and icons that come from `poiTemplate`
+and `iconTemplate` are missing. A page that uses neither does not need `'unsafe-eval'`.
+
 ### Sliders in the info window
 
 From **@maplat/core 1.3.0**, `sanitizeHtml` keeps two elements in the template output, so

@@ -261,7 +261,7 @@ Google の copyright は、利用条件が "in full as provided" で出すよう
 `href` だけで、リンクには `target="_blank"` と `rel="noopener noreferrer"` を付けます。画像・`class`・
 `style`・`javascript:` のリンクは落とすので、外の値で画像を出したり、第三者の画像を読み込ませたりはできません。
 文字だけの値（Google の copyright「Imagery ©2026 Airbus, CNES / Airbus, Maxar Technologies Map data ©2026」
-など）や、ふつうの TileJSON の `attribution` のような文字とリンクは、そのまま出ます。地図の設定の `attr`（アプリの作者が書く値）は、今までどおり広い許可表で洗います（画像なども書けます）。
+など）や、ふつうの TileJSON の `attribution` のような文字とリンクは、そのまま出ます。地図の設定の `attr`（アプリの作者が書く値）は、今までどおり広い許可表で洗います（画像なども書けます）。ただしこの箱の中では、`class` を落とし、リンクの `target` を `_blank` にそろえます（ページの CSS の class を借りて箱の外へ広がらないようにするため。UI の地図情報は変わりません）。
 同じものかどうかは表示される文字で比べるので、`attr` と source の出典が同じ文字なら 1 回だけ出します。
 
 位置は地図の要素の CSS の変数（`--maplat-attribution-right`・`--maplat-attribution-bottom`・
@@ -573,6 +573,9 @@ E2E テストに Google Maps の API キーは要りません。手元で Google
 
 - Node.js: v22 または v24（GitHub Actions で検証済み）
 - pnpm: 12 系（必須・`package.json` で pnpm を強制。CI も 12 系に固定している）
+- Content Security Policy（CSP）: POI テンプレート（`poiTemplate`・`iconTemplate`）は Nunjucks が
+  `new Function` で関数にするので、使うページでは `script-src` に `'unsafe-eval'` が要る。許さないと
+  テンプレートは警告つきで無視される（地図は動く）。[Content Security Policy（CSP）](docs/api/maplat-app.ja.md#content-security-policy)
 
 <!-- SECTION 7: Peer Dependencies -->
 ## Peer Dependencies

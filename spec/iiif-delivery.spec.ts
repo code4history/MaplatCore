@@ -374,6 +374,32 @@ describe("resolveIiifDelivery: 成功と警告", () => {
     );
   });
 
+  it("警告に入れる @id は先頭 200 文字で切り、続きは「…」にする（警告文の長さに上限）", async () => {
+    const info = readFixture("stanford-v2-level2.info.json");
+    const longId = `https://iiif.example.test/${"a".repeat(5000)}`;
+    const delivery = await resolveIiifDelivery(
+      { type: "iiifImage", url: "https://iiif.example.test/stanford-mirror" },
+      { width: info.width, height: info.height },
+      { fetchImpl: jsonFetch({ ...info, "@id": longId }) }
+    );
+    expect(delivery.warnings.length).toBe(1);
+    expect(delivery.warnings[0]).toContain(`"${longId.slice(0, 200)}…"`);
+    expect(delivery.warnings[0]).not.toContain(longId.slice(0, 201));
+    expect(delivery.warnings[0].length).toBeLessThan(400);
+  });
+
+  it("@id が 200 文字以内なら警告にはそのまま入る（「…」を付けない）", async () => {
+    const info = readFixture("stanford-v2-level2.info.json");
+    const id200 = `https://iiif.example.test/${"b".repeat(200 - 26)}`;
+    expect(id200.length).toBe(200);
+    const delivery = await resolveIiifDelivery(
+      { type: "iiifImage", url: "https://iiif.example.test/stanford-mirror" },
+      { width: info.width, height: info.height },
+      { fetchImpl: jsonFetch({ ...info, "@id": id200 }) }
+    );
+    expect(delivery.warnings[0]).toContain(`"${id200}"`);
+  });
+
   it("@id が delivery.url と同じなら警告は出ない", async () => {
     const info = readFixture("stanford-v2-level2.info.json");
     const delivery = await resolveIiifDelivery(

@@ -7,12 +7,26 @@
 ### Fixed
 - キャッシュ（Weiwudi）の無い地図で `fetchAllTileCacheAsync` を呼ぶと、何も知らせずに終わり、呼び手が終わりを待ち続けた。`"stop"` を 1 回知らせるようにした
 - `fetchAllTileCacheAsync` on a map without a tile cache (Weiwudi) used to return without any notification, so the caller waited forever. It now reports `"stop"` once.
+- `fetchAllTileCacheAsync` が始められなかったとき（キャッシュの無い地図を含む）、`"stop"` を知らせる callback が例外を出すと、呼び出しが reject していた。callback の例外は `console.warn` に出し、呼び出しは従来どおり例外を出さない
+- When `fetchAllTileCacheAsync` could not start (including on a map without a tile cache) and the callback threw while being told `"stop"`, the call rejected. The callback's exception now goes to `console.warn` and the call still does not throw.
+- 地図の切り替え（`changeMap`）の `restore.transparency` は、有限の数（と数として読める文字列）のときだけ当てる。`NaN`・空の文字列などは当てず、今の透過度を保つ（`localStorage` の壊れた値で透過度が `NaN` になっていた）
+- `restore.transparency` of `changeMap` is applied only when it is a finite number (or a string that reads as one). `NaN`, an empty string and other values are ignored and the current transparency is kept (a broken value in `localStorage` used to set the transparency to `NaN`).
+- 地図の切り替えが 1 回失敗すると、以後の `changeMap` がすべて止まっていた。変換の失敗（同期・非同期とも）や切り替えの途中の例外では、その呼び出しの Promise が reject する（前は決着しないままになることがあった）。失敗はその呼び出しにだけ返し、次の切り替えは走る
+- One failed map switch used to stop every later `changeMap`. A failed conversion (synchronous or asynchronous) or an exception during the switch now rejects that call's Promise (it could stay unsettled before). The failure is returned only by that call, and the next switch runs.
+- 地図の ID が `constructor`・`toString` など `Object.prototype` の名前と同じとき、切り替えの視点の控えを読み違えることがあった
+- A map whose ID matched an `Object.prototype` name (such as `constructor` or `toString`) could have its switch viewpoint cache misread.
+- IIIF の `info.json` の `@id`／`id` が `delivery.url` と違うときの警告で、`@id`／`id` を先頭 200 文字で切る（続きは「…」）
+- The warning shown when the `@id`/`id` of a IIIF `info.json` differs from `delivery.url` now cuts the `@id`/`id` at 200 characters (the rest becomes "…").
+- 未作成の副層を読み飛ばした後も、変換・境界・OpenLayers 投影の層番号を揃える。投影の extent は、左上に幅と高さを足して右下を求める。
+- Keep transformation, bounds, and OpenLayers projection layer numbering in sync when skipping unfinished insets. The lower-right corner of the projection extent now includes the inset offset.
 
 ### Removed
 - `src/source/store_handler.ts` の内部関数 `store2HistMap` と `histMap2Store` を削除した。どこからも使われておらず、`crs`・`worldFile`・`tinEnabled` を運ばない古い形のままだった（パッケージの exports には含まれていない）。地図データの読み込みは `store2HistMap4Core` を使う
 - Removed the internal functions `store2HistMap` and `histMap2Store` from `src/source/store_handler.ts`. Nothing used them and they still had the old shape without `crs`, `worldFile` or `tinEnabled` (they were never in the package exports). Map data is loaded with `store2HistMap4Core`.
 
 ### Notes
+- POI テンプレート（`poiTemplate`・`iconTemplate`）の評価に、CSP の `script-src` で `'unsafe-eval'` が要ることを README と `docs/api/maplat-app(.ja).md` に書いた
+- README and `docs/api/maplat-app.md` now state that evaluating POI templates (`poiTemplate` / `iconTemplate`) needs `'unsafe-eval'` in the CSP `script-src`.
 - ES モジュール版の配布物は `dist/maplat_core.js` と、3857・4326 以外の CRS の地図で動的に読み込む chunk（`dist/index-*.js`）の 2 ファイルになった。`maplat_core.js` だけを置く配り方では、その地図で chunk が 404 になる。`dist/` をまとめて置くこと（UMD 版は 1 ファイルのまま）
 - The ES module build is now two files: `dist/maplat_core.js` and a chunk (`dist/index-*.js`) loaded dynamically for maps in CRSs other than 3857 and 4326. Shipping only `maplat_core.js` makes that chunk 404 for such maps; ship the whole `dist/` directory (the UMD build is still one file).
 
@@ -31,11 +45,10 @@
 - 変換の形のデモページ `layered-map.html` を追加。CRS・三角網＋大域外挿・三角網＋扇形外挿・従来型（3857＋三角網＋扇形外挿。V2）のうち 2 つの型を切り替えて、紙から変換した結果（赤い細い線）が正解（青い太い帯）の中に収まるかを見る 5 つのデモ。各デモに「確認のポイント」の 1 行を付けた。紙はランベルト正角円錐図法の合成図 3 枚（P1 は正確・P2 は地方ごとの寄せ集め・P3 は中心を大きく描いた見取り図）で、海岸線は Natural Earth の 1:50m の陸地（パブリックドメイン）を同梱。GCP は固定の乱数種で散らばらせた 24 組（P1 用）と 34 組（歪んだ図用）を、紙の面と 3857 の面に同じ番号で出す。欄には、GCP の凸包の中の全体・中の陸・外・GCP の位置のずれを出す。補完点（MaplatTin#89・#94）が付く素材（デモ 1・3・4）には「補完点あり／なし」の切り替えを足し、補完点を黒の中抜きの菱形で両方の面に同じ番号で描く。選んでいない側の結果は灰色の細い線で重ね、補完点の数・凸包の内側への食い込み・凸包の外の差を欄に出す。見せ方の文法（色は赤・青・黒の 3 色。太さと線種で意味を分ける）は `demo/layered-map/grammar.ts` に集め、試験で固定する。背景の地理院タイル以外はネットワークに出ない
 - Added the `layered-map.html` demo page: five demos that switch between two of four shapes: CRS only, TIN + global extrapolation, TIN + fan extrapolation and legacy (3857 + TIN + fan extrapolation, V2), and show whether the converted paper (thin red line) stays inside the truth (thick blue band). Each demo has a one-line "確認のポイント" (what to check). Where supplement points (MaplatTin#89 / #94) are added (demos 1, 3 and 4) there is a "補完点あり／なし" (on / off) switch: supplement points are hollow black diamonds with the same number on both faces, the result of the side not chosen stays as a thin gray line, and the panel shows the number of supplement points, the intrusion into the hull and the difference outside the hull. The papers are three synthetic Lambert conformal conic charts (P1 accurate, P2 regions pieced together, P3 a sketch drawn large at its centre); the coastline is Natural Earth 1:50m land (public domain), bundled. GCPs scattered with a fixed random seed (24 for P1, 34 for the distorted papers) appear with the same number on the paper face and the 3857 face. The panel shows the error over the whole inside of the GCP hull, the land inside it, the outside and at the GCPs. The visual grammar (three hues: red, blue, black; meaning split by width and dash pattern) lives in `demo/layered-map/grammar.ts` and is pinned by tests. Only the GSI background tiles use the network.
 ### Changed
+- 地図の上の出典の箱では、地図の設定の `attr` の `class` を落とし、リンクの `target` を `_blank` にそろえる（`rel="noopener noreferrer"` は従来どおり付く）。`_self` を含め、箱の中の `target` 付きのリンクは新しいタブで開く。ページの CSS の class を借りて箱の外へ広がる要素を作れないようにするため。画像・`width` などは従来どおり通る。UI の地図情報に出す `attr` は変わらない
+- In the attribution box on the map, `class` is now dropped from the map's `attr` and link `target`s are set to `_blank` (`rel="noopener noreferrer"` is added as before); links in the box that have a `target`, including `_self`, open in a new tab, so that an `attr` cannot borrow a page CSS class to spread outside the box. Images, `width` and the like still pass. The `attr` shown in the map information of the UI is unchanged.
 - The default zoom (when the map data has no `mercZoom`) now comes from the scale `s` of the layer that `xy2MercWithLayer` picks at the paper center `[width/2, height/2]`: `mercZoom = log2((2 * MERC_MAX) / (256 * s)) - 3` (#203, OQ-3). The old average distance of the ±150 px four points is gone; mode 2 (`"grid"` / omitted) measures a four-point cross of radius 150 px without building the viewpoint grid, and mode 1 (`"constant"`) uses the layer-wide value `s0`. On a uniform (similar) map the value matches the old formula (`delta = 300 * s`) exactly, maps narrower than 300 px now get a finite value, and maps that carry `mercZoom` are unchanged.
 - mercZoom がある地図では、既定ズームの計測をしなくなった（前は 4 点の変換に失敗すると読み込みが落ちた）
-### Fixed
-- 未作成の副層を読み飛ばした後も、変換・境界・OpenLayers 投影の層番号を揃える。投影の extent は、左上に幅と高さを足して右下を求める。
-- Keep transformation, bounds, and OpenLayers projection layer numbering in sync when skipping unfinished insets. The lower-right corner of the projection extent now includes the inset offset.
 
 ## [1.3.0] - 2026-12-07
 

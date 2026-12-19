@@ -371,6 +371,13 @@ S      = テンプレートの文字列から {% raw %}…{% endraw %}・{% verb
 注入することはできませんが、テンプレートの文字列そのものを第三者が書ける構成では、引き続きページの権限で
 コードが動きえます。信頼できない POI・地図のデータのテンプレートは使わないでください。
 
+<a id="content-security-policy"></a>
+**Content Security Policy（CSP）。** Nunjucks はテンプレートを `new Function` で関数にするので、ページの
+`script-src` に `'unsafe-eval'` が要ります。これを許さない CSP のページでは関数にできず、そのテンプレートは
+評価できないテンプレートと同じ扱いになります（上: `console.warn` を 1 回出し、次の段へ進む）。地図は動きますが、
+`poiTemplate`・`iconTemplate` から作る情報窓・アイコンは出ません。どちらも使わないページでは
+`'unsafe-eval'` は要りません。
+
 ### 情報窓のスライダー
 
 **@maplat/core 1.3.0** から、`sanitizeHtml` がテンプレートの出力で 2 つの要素を残すので、

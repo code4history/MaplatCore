@@ -524,6 +524,16 @@ async function readTextWithLimit(response: any, limit: number) {
   return text;
 }
 
+/** 警告文に入れる第三者の値の上限（文字数）。超えた分は「…」にする。 */
+const WARNING_VALUE_MAX = 200;
+
+// 第三者のサーバーが決める値（info.json の @id/id。最大 1 MiB）を警告文へ入れる前に切る
+function clipForWarning(value: string) {
+  return value.length > WARNING_VALUE_MAX
+    ? `${value.slice(0, WARNING_VALUE_MAX)}…`
+    : value;
+}
+
 // info.json の @id/id と delivery.url が同じ画像サービスを指すか（scheme・ホスト・パス）
 function serviceKey(url: string) {
   try {
@@ -613,7 +623,7 @@ export async function resolveIiifDelivery(
   const infoId = info["@id"] || info.id;
   if (typeof infoId === "string" && serviceKey(infoId) !== serviceKey(url))
     warnings.push(
-      `Maplat: the IIIF image service "${infoId}" differs from the delivery URL "${url}"; using the delivery URL.`
+      `Maplat: the IIIF image service "${clipForWarning(infoId)}" differs from the delivery URL "${url}"; using the delivery URL.`
     );
 
   const parsed = parseIiifImageInfo(info);

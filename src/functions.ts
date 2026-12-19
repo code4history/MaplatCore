@@ -17,6 +17,17 @@ export function createOnceWarner(): (key: string, message: string) => void {
   };
 }
 
+/**
+ * 地図の切り替え（changeMap）の restore で与えた透過度を当ててよいか。
+ * 有限の数（0 も含む）と、数として読める文字列（従来どおり当てる）だけを使う。
+ * NaN・無限大・空の文字列・数でない値は使わず、今の透過度を保つ。
+ */
+export function isUsableTransparency(value: unknown): boolean {
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value === "string") return value.trim() !== "" && Number.isFinite(Number(value));
+  return false;
+}
+
 // 旧クラス MaplatApp の非推奨の告知（実行時に 1 回だけ警告する）。
 // 粒度は「同一プロセスで 1 回」なので、createOnceWarner（呼び出し側ごとに 1 回）ではなく、
 // このモジュールの水準で覚える。要素（<maplat-app>）の経路は内部で MaplatApp を作るため、

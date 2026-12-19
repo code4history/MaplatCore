@@ -228,10 +228,19 @@ export function setCustomFunction<TBase extends SourceConstructor>(Base: TBase) 
     }
 
     async fetchAllTileCacheAsync(callback: any) {
+      // 始められなかったときの終わりの知らせ。callback の例外は外へ出さない
+      // （このメソッドは取得の失敗で例外を出さない約束なので、知らせの失敗も同じ扱いにする）
+      const notifyStop = () => {
+        try {
+          callback("stop", {});
+        } catch (e) {
+          console.warn("Maplat: the fetchAllTileCacheAsync callback threw on stop", e);
+        }
+      };
       if (!this.weiwudi) {
         // キャッシュの無い地図では取得を始められない。始められなかったときと同じく、
         // 終わりを 1 回知らせる（知らせないと、呼び手は終わりを待ち続ける）
-        callback("stop", {});
+        notifyStop();
         return;
       }
       const weiwudi = this.weiwudi;
@@ -259,7 +268,7 @@ export function setCustomFunction<TBase extends SourceConstructor>(Base: TBase) 
         // Tile cache errors are still not thrown, but the caller is told that this fetch ended,
         // and the listeners added above are removed so that they do not pile up.
         removeListners();
-        callback("stop", {});
+        notifyStop();
       }
     }
 
