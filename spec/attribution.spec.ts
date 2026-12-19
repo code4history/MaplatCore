@@ -712,7 +712,7 @@ describe("source から読んだ出典は狭い許可表で洗う", () => {
     expect(display.texts).toEqual(["Map data ©2026 Google"]);
   });
 
-  it("地図の設定の attr は今までどおり広い許可表（img・class・width も通る）", () => {
+  it("地図の設定の attr は今までどおり広い許可表（img・width も通る）。ただし箱の中では class を落とす", () => {
     const { display } = setup();
     display.update([
       source(
@@ -722,9 +722,34 @@ describe("source から読んだ出典は狭い許可表で洗う", () => {
     const img = display.element.querySelector(".maplat-attribution-item img")!;
     expect(img).not.toBeNull();
     expect(img.getAttribute("src")).toBe("https://example.org/logo.png");
-    expect(img.getAttribute("class")).toBe("logo");
+    expect(img.hasAttribute("class")).toBe(false);
     expect(img.getAttribute("width")).toBe("20");
     expect(display.element.querySelector(".maplat-attribution-item a")!.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("地図の設定の attr の class は、箱の中のどの要素からも落ちる（ページの class を借りない）", () => {
+    const { display } = setup();
+    display.update([
+      source('<p class="page-wide"><a href="https://example.org/" class="page-wide">Example</a> <span class="x">data</span></p>')
+    ]);
+    const item = display.element.querySelector(".maplat-attribution-item")!;
+    expect(item.querySelectorAll("[class]").length).toBe(0);
+    expect(item.querySelector("a")!.getAttribute("href")).toBe("https://example.org/");
+    expect(item.textContent).toBe("Example data");
+  });
+
+  it("地図の設定の attr のリンクの target は _blank にそろえ、rel を付ける", () => {
+    const { display } = setup();
+    display.update([source('<a href="https://example.org/" target="_top" rel="opener">Example</a>')]);
+    const link = display.element.querySelector(".maplat-attribution-item a")!;
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("target の無い attr のリンクには target を足さない", () => {
+    const { display } = setup();
+    display.update([source('<a href="https://example.org/">Example</a>')]);
+    expect(display.element.querySelector(".maplat-attribution-item a")!.hasAttribute("target")).toBe(false);
   });
 
   it("提供元の申告だけを出す: OSM・StadiaMaps・XYZ の既定値・作るときの値は出さず、TileJSON の attribution は出す", async () => {

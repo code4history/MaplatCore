@@ -300,12 +300,31 @@ interface AttributionEntry {
   key: string;
 }
 
+/**
+ * 地図の設定の attr を出典の箱へ入れる前の仕上げ（広い許可表で洗った後に当てる）。
+ *   - class はすべて落とす。ページの CSS の class を借りると、箱の外へ広がる要素を作れるため
+ *     （箱は行数と幅で守っているが、position を持たない箱は fixed の子を切り抜かない）。
+ *   - target のあるリンクは target を _blank にそろえる（rel は sanitizeHtml が必ず付ける）。
+ * UI の地図情報など、箱の外で attr を出す経路には当てない。
+ */
+function finishConfiguredAttributionHtml(html: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  for (const el of template.content.querySelectorAll("[class]")) el.removeAttribute("class");
+  for (const link of template.content.querySelectorAll("a[target]")) {
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener noreferrer");
+  }
+  return template.innerHTML;
+}
+
 function configuredEntries(source: AttributionSourceLike, lang: string): AttributionEntry[] {
   const raw = typeof source.get === "function" ? source.get("attr") : undefined;
   const text = pickAttributionText(raw as AttributionValue, lang)?.trim();
   if (!text) return [];
-  // 地図の設定の attr は、許可リストで洗ってから入れる（UI の地図情報と同じ関数・同じ許可表）
-  const html = sanitizeHtml(text);
+  // 地図の設定の attr は、許可リストで洗ってから入れる（UI の地図情報と同じ関数・同じ許可表）。
+  // 箱の中では、さらに class を落とし、リンクの target をそろえる
+  const html = finishConfiguredAttributionHtml(sanitizeHtml(text));
   return [{ text, html, key: displayText(html) || html }];
 }
 
