@@ -2211,8 +2211,9 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     // 前の切り替えが失敗しても、この切り替えは走らせる（失敗を引き継ぐと、以後の切り替えが
     // すべて止まる）。この切り替えの失敗は、この呼び出しの Promise にだけ返る。
     const run = () =>
-      new Promise((resolve, _reject) => {
-          const convert = () => this.convertParametersFromCurrent(to, (size: any) => {
+      new Promise((resolve, reject) => {
+          // 変換が済んだ後の切り替えの本体。例外は下の convert で受けて reject する
+          const onConverted = (size: any) => {
             // ソースの差し替え・zoomRestriction の setMinZoom より前に、
             // 切替前の地図と視点を控える（非表示中に視点確定を保留する場合の入力）。
             const prevFrom = this.from;
@@ -2423,13 +2424,27 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
                 (this.backMap as MaplatMap).render();
               });
             }
-            resolve(undefined);
-          });
+          };
+          // 変換の失敗（同期・非同期とも）と本体の例外は、この切り替えの reject にする
+          // （決着しないままだと、後の切り替えが鎖の後ろで待ち続ける）
+          const convert = () =>
+            this.__convertFromCurrent(
+              to,
+              (size: any) => {
+                try {
+                  onConverted(size);
+                  resolve(undefined);
+                } catch (err) {
+                  reject(err);
+                }
+              },
+              reject
+            );
           if (this.__pendingView) {
             // 保留が残ったまま寸法がある状態で切替が来た場合（アプリが
             // 自分で updateSize した直後など）、先に保留を適用してから変換する。
             // 保留が無い通常の切替は従来どおり同期で変換へ進む。
-            this.__applyPendingView().then(convert);
+            this.__applyPendingView().then(convert).catch(reject);
           } else {
             convert();
           }

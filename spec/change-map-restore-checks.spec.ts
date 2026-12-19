@@ -59,7 +59,7 @@ describe("changeMap の鎖", () => {
     const app = stub({
       cacheHash: { b: to },
       logger: { warn: vi.fn(), debug: vi.fn() },
-      convertParametersFromCurrent: convert,
+      __convertFromCurrent: convert,
       changeMapSeq: Promise.reject(new Error("previous switch failed"))
     });
     app.changeMapSeq.catch(() => undefined);
@@ -81,13 +81,74 @@ describe("changeMap の鎖", () => {
     const app = stub({
       cacheHash: { b: to },
       logger: { warn: vi.fn(), debug: vi.fn() },
-      convertParametersFromCurrent: convert
+      __convertFromCurrent: convert
     });
     await expect(app.changeMap("b", {})).rejects.toThrow("conversion failed");
     const next = app.changeMap("b", {});
     next.catch(() => undefined);
     await flush();
     expect(convert).toHaveBeenCalledTimes(2);
+  });
+
+  // 決着（resolve／reject）したかを、時間を区切って見る。決着しなければ "pending"
+  const settle = (p: Promise<unknown>) =>
+    Promise.race([
+      p.then(
+        () => "resolved",
+        (e: any) => `rejected: ${e?.message ?? e}`
+      ),
+      new Promise(resolve => setTimeout(() => resolve("pending"), 50))
+    ]);
+
+  it("変換が非同期に失敗したら、その切り替えは reject し、次の切り替えは走る", async () => {
+    const to = { mapID: "b" };
+    const convert = vi.fn((_to: any, _cb: any, onError?: (err: any) => void) => {
+      setTimeout(() => onError?.(new Error("async conversion failed")), 0);
+    });
+    const app = stub({
+      cacheHash: { b: to },
+      logger: { warn: vi.fn(), debug: vi.fn() },
+      __convertFromCurrent: convert
+    });
+    expect(await settle(app.changeMap("b", {}))).toBe("rejected: async conversion failed");
+    const next = app.changeMap("b", {});
+    next.catch(() => undefined);
+    await flush();
+    expect(convert).toHaveBeenCalledTimes(2);
+  });
+
+  it("変換の後の処理（callback の中）で例外が出たら、その切り替えは reject する", async () => {
+    const to = { mapID: "b" };
+    // 本物と同じく、callback は Promise の後で呼ばれ、その例外は onError へ渡る（無ければ捨てる）
+    const convert = vi.fn((_to: any, cb: any, onError?: (err: any) => void) => {
+      Promise.resolve()
+        .then(() => cb([[0, 0], 1, 0]))
+        .catch(err => onError?.(err));
+    });
+    const app = stub({
+      cacheHash: { b: to },
+      logger: { warn: vi.fn(), debug: vi.fn() },
+      // callback の最初で控える視点の読み取りが失敗する
+      __captureViewState: () => {
+        throw new Error("callback failed");
+      },
+      __convertFromCurrent: convert
+    });
+    expect(await settle(app.changeMap("b", {}))).toBe("rejected: callback failed");
+  });
+
+  it("保留の適用の後の変換が同期で例外を出したら、その切り替えは reject する", async () => {
+    const to = { mapID: "b" };
+    const app = stub({
+      cacheHash: { b: to },
+      logger: { warn: vi.fn(), debug: vi.fn() },
+      __pendingView: { state: null },
+      __applyPendingView: vi.fn().mockResolvedValue(undefined),
+      __convertFromCurrent: () => {
+        throw new Error("sync conversion failed");
+      }
+    });
+    expect(await settle(app.changeMap("b", {}))).toBe("rejected: sync conversion failed");
   });
 
   it("前の切り替えが失敗していても、保留した視点の適用は予約どおり走る", async () => {

@@ -370,8 +370,8 @@ describe("切り替えの最初の分岐（変換した中心が切替先の紙�
       setGPSMarker: vi.fn()
     };
     app.cacheHash = { to };
-    app.convertParametersFromCurrent = ((_to: any, cb: any) =>
-      cb([[1, 1], 5, 0])) as any;
+    // changeMap は変換を内部の __convertFromCurrent（失敗を受ける口つき）で呼ぶ
+    (app as any).__convertFromCurrent = (_to: any, cb: any) => cb([[1, 1], 5, 0]);
     app.requestUpdateState = vi.fn() as any;
     app.dispatchPoiNumber = vi.fn() as any;
     app.resetVector = vi.fn() as any;
