@@ -15,6 +15,7 @@ import type {
   EditorPanelContributions,
   EditorPanelDeclaration,
   EditorSourceDeclaration,
+  Localized,
   MaplatPluginElement,
   MaplatUiElement,
   PluginCommand,
@@ -269,8 +270,23 @@ describe("@maplat/core/common の公開物", () => {
     >();
     expectTypeOf<EditorPanelDeclaration["place"]>().toEqualTypeOf<string>();
     expectTypeOf<EditorPanelDeclaration["context"]>().toEqualTypeOf<"point-count" | "none" | undefined>();
+    // 宣言の形の全体を固定する（必須の欄が省略可になる・欄が増える・減るのどれでも落ちる）
+    expectTypeOf<EditorPanelDeclaration>().toEqualTypeOf<{
+      id: string;
+      title: Localized;
+      place: string;
+      element: string;
+      context?: "none" | "point-count";
+    }>();
+    // 旧形に足したのは panelVersion だけ。panels は unknown のまま
+    expectTypeOf<EditorContributions["panelVersion"]>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<keyof EditorPanelContributions>().toEqualTypeOf<keyof EditorContributions>();
     const asContributions: EditorContributions = contributions;
     expect(asContributions.panelVersion).toBe(1);
+    // 検証していない旧形は、そのままでは検証後の形にならない（絞り込みが要る）
+    // @ts-expect-error EditorContributions は EditorPanelContributions に代入できない
+    const unnarrowed: EditorPanelContributions = asContributions;
+    void unnarrowed;
 
     const invalidVersion: EditorPanelContributions = {
       // @ts-expect-error 検証後の形の panelVersion は 1 のみ
@@ -297,7 +313,23 @@ describe("@maplat/core/common の公開物", () => {
       // @ts-expect-error element は文字列
       element: 5
     };
+    // @ts-expect-error 検証後の形の panelVersion は省けない
+    const missingVersion: EditorPanelContributions = { panels: [panel] };
+    // @ts-expect-error 宣言の id は省けない
+    const missingId: EditorPanelDeclaration = { title: "Guide", place: "mapEdit.header", element: "sample-guide" };
+    // @ts-expect-error 宣言の title は省けない
+    const missingTitle: EditorPanelDeclaration = { id: "guide", place: "mapEdit.header", element: "sample-guide" };
+    // @ts-expect-error 宣言の place は省けない
+    const missingPlace: EditorPanelDeclaration = { id: "guide", title: "Guide", element: "sample-guide" };
+    // @ts-expect-error 宣言の element は省けない
+    const missingElement: EditorPanelDeclaration = { id: "guide", title: "Guide", place: "mapEdit.header" };
+    const withUrl: EditorPanelDeclaration = {
+      ...panel,
+      // @ts-expect-error 宣言は本文の URL を持たない
+      url: "https://example.invalid/panel.html"
+    };
     void [invalidVersion, invalidEmptyPanels, invalidContext, invalidPlace, invalidElement];
+    void [missingVersion, missingId, missingTitle, missingPlace, missingElement, withUrl];
   });
 
   it("IIIF の画像と書誌の関数を公開する", () => {
