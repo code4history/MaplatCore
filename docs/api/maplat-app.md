@@ -548,7 +548,8 @@ or a layer-B element on top of `<maplat-app>`:
   `PoiLayer`, `MaplatAppEventDetailMap`, plugin manifest and context types
   (`PluginManifest`, `PluginKind`, `PluginSlotName`, `PluginCommandPlace`,
   `PluginCommand`, `EditorContributions`, `EditorActionDeclaration`,
-  `EditorSourceDeclaration`, `CorePluginContext`, `UiPluginContext`,
+  `EditorSourceDeclaration`, `EditorPanelDeclaration`, `EditorPanelContributions`,
+  `CorePluginContext`, `UiPluginContext`,
   `PluginContext`, `MaplatPluginElement`), … and type guards (`isViewpoint`,
   `isMapMeta`, `isMapListItem`, `isMaplatPoi`, `isPoiLayer`,
   `isSourceLoadedDetail`, `isLifecycleDetail`, `isLngLat`).

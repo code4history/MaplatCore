@@ -12,6 +12,8 @@ import type {
   CorePluginContext,
   EditorActionDeclaration,
   EditorContributions,
+  EditorPanelContributions,
+  EditorPanelDeclaration,
   EditorSourceDeclaration,
   MaplatPluginElement,
   MaplatUiElement,
@@ -225,6 +227,77 @@ describe("@maplat/core/common の公開物", () => {
       targets: ["invalid"]
     };
     void [invalidAction, invalidTargets];
+
+    // 旧入力が型検査を通ること（panels は unknown のまま、panelVersion は数値）
+    const legacy: EditorContributions = {
+      actions: [action],
+      panelVersion: 2,
+      panels: ["reserved"]
+    };
+    expect(legacy.panels).toEqual(["reserved"]);
+  });
+
+  it("Editor のパネル宣言型（検証後の形）が指定の形と制約を持つ", () => {
+    const panel: EditorPanelDeclaration = {
+      id: "guide",
+      title: { en: "Point guide", ja: "対応点ガイド" },
+      place: "mapEdit.header",
+      element: "sample-point-guide",
+      context: "point-count"
+    };
+    const panelNoContext: EditorPanelDeclaration = {
+      id: "notes",
+      title: "Notes",
+      place: "custom.future.place",
+      element: "sample-notes"
+    };
+    const contributions: EditorPanelContributions = {
+      panelVersion: 1,
+      panels: [panel, panelNoContext]
+    };
+    const withActions: EditorPanelContributions = {
+      actions: [{ id: "export", title: "Export", places: ["mapEdit.header"] }],
+      panelVersion: 1,
+      panels: [panel]
+    };
+    expect(contributions.panels).toHaveLength(2);
+    expect(withActions.actions).toHaveLength(1);
+
+    expectTypeOf<EditorPanelContributions["panelVersion"]>().toEqualTypeOf<1>();
+    expectTypeOf<EditorPanelContributions["panels"]>().toEqualTypeOf<
+      [EditorPanelDeclaration, ...EditorPanelDeclaration[]]
+    >();
+    expectTypeOf<EditorPanelDeclaration["place"]>().toEqualTypeOf<string>();
+    expectTypeOf<EditorPanelDeclaration["context"]>().toEqualTypeOf<"point-count" | "none" | undefined>();
+    const asContributions: EditorContributions = contributions;
+    expect(asContributions.panelVersion).toBe(1);
+
+    const invalidVersion: EditorPanelContributions = {
+      // @ts-expect-error 検証後の形の panelVersion は 1 のみ
+      panelVersion: 2,
+      panels: [panel]
+    };
+    const invalidEmptyPanels: EditorPanelContributions = {
+      panelVersion: 1,
+      // @ts-expect-error 検証後の形の panels は空にしない（非空の配列）
+      panels: []
+    };
+    const invalidContext: EditorPanelDeclaration = {
+      ...panel,
+      // @ts-expect-error context に明示できるのは "point-count" と "none" のみ
+      context: "coordinates"
+    };
+    const invalidPlace: EditorPanelDeclaration = {
+      ...panel,
+      // @ts-expect-error place は文字列
+      place: 5
+    };
+    const invalidElement: EditorPanelDeclaration = {
+      ...panel,
+      // @ts-expect-error element は文字列
+      element: 5
+    };
+    void [invalidVersion, invalidEmptyPanels, invalidContext, invalidPlace, invalidElement];
   });
 
   it("IIIF の画像と書誌の関数を公開する", () => {
