@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Fixed
+- 背景地図の無い地図で、視点が変わるたびに `raiseChangeViewpoint` の `postrender` の受け手が、`mercs2ViewpointAsync` を undefined のまま呼んで例外になっていたのを直した。`getDirection` と同じく、ソース未準備時や背景地図（`mercSrc`）が無いときは変換を始めずに抜ける。公開の API の形は変えない
+- A map without a background map used to throw on every viewpoint change: the `postrender` handler of `raiseChangeViewpoint` called `mercs2ViewpointAsync` on undefined. Like `getDirection`, it now leaves without starting the conversion when the sources are not ready or there is no background map (`mercSrc`). The public shape of the API is unchanged.
 - キャッシュ（Weiwudi）の無い地図で `fetchAllTileCacheAsync` を呼ぶと、何も知らせずに終わり、呼び手が終わりを待ち続けた。`"stop"` を 1 回知らせるようにした
 - `fetchAllTileCacheAsync` on a map without a tile cache (Weiwudi) used to return without any notification, so the caller waited forever. It now reports `"stop"` once.
 - `fetchAllTileCacheAsync` が始められなかったとき（キャッシュの無い地図を含む）、`"stop"` を知らせる callback が例外を出すと、呼び出しが reject していた。callback の例外は `console.warn` に出し、呼び出しは従来どおり例外を出さない

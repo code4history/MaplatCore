@@ -1532,6 +1532,10 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
         this.__schedulePendingView();
         return;
       }
+      // ソース未準備時や背景地図（mercSrc）が無いときは merc へ変換できないので、
+      // getDirection と同じ受け止めでここで抜ける。無いまま mercs2ViewpointAsync を
+      // 呼ぶと、視点が変わるたび（postrender ごと）に例外になっていた。
+      if (!this.from || !this.mercSrc) return;
       const view = this.mapObject.getView();
       const center = view.getCenter();
       const zoom = view.getDecimalZoom();
