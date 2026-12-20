@@ -4147,6 +4147,7 @@ function PI(e) {
     centroid: DI(e),
     edges: _I(e.edges || []),
     edgeNodes: e.edgeNodes || [],
+    supplementPairs: e.supplementPairs,
     tins: BI(e),
     kinks: NI(e.kinks_points),
     yaxisMode: e.yaxisMode ?? "invert",
@@ -19631,6 +19632,7 @@ class ki extends Lg {
         this.__schedulePendingView();
         return;
       }
+      if (!this.from || !this.mercSrc) return;
       const n = this.mapObject.getView(), i = n.getCenter(), r = n.getDecimalZoom(), s = Qi(n.getRotation() * 180 / Math.PI), o = await this.from.viewpoint2MercsAsync(), a = await this.mercSrc.mercs2ViewpointAsync(o);
       if (this.mobileMapMoveBuffer && this.mobileMapMoveBuffer[0][0] == a[0][0] && this.mobileMapMoveBuffer[0][1] == a[0][1] && this.mobileMapMoveBuffer[1] == a[1] && this.mobileMapMoveBuffer[2] == a[2]) return;
       this.mobileMapMoveBuffer = a;
