@@ -1,5 +1,5 @@
 // 初回訪問でタイルキャッシュが効かないことがある件（MaplatCore #187）の e2e 用ページ。
-// UI 側が Service Worker を直接登録する構成をまねる: 登録を待たずに地図を作る。
+// UI 側が Service Worker を直接登録する構成をまねる: 制御が始まるのを待たずに地図を作る。
 //
 // クエリ:
 //   mode=app  （既定）mapSourceFactory で地図を作る。待ちの実装を通る
@@ -67,7 +67,9 @@ const cacheSourceOption = (n: number) => ({
 async function main() {
   const t0 = performance.now();
   if (mode !== "nosw") {
-    // UI と同じ: register を待たずに地図の読み込みへ進む
+    // register() の完了（登録ができた時点。install・制御の開始は待たない）だけを待って地図へ進む。
+    // register() の完了も待たずに地図を作ると、登録がまだ見えず（実測で 5〜30 ミリ秒）、待ちに入らない。
+    // その競合はこの試験の範囲の外（呼ぶ側が register() の完了を待つ）
     const reg = await navigator.serviceWorker
       .register("./sw.js?delay=" + delay, { scope: "./" })
       .catch((e: unknown) => {

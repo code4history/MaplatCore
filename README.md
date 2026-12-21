@@ -359,10 +359,12 @@ strict maps and falls outside the guarantee on loose maps; to round trip
 exactly where insets overlap, pass `layerIndex`.
 
 On the first visit to a page, Maplat waits for the Service Worker to take control
-of the page before it registers the first map (up to 5 seconds; after that it
-continues without the cache). Do not set `enableCache` on a page that registers
-no Service Worker: checking for a registration delays the map setup by about
-0.3 seconds.
+of the page before it registers the first map (up to 3 seconds; after that it
+continues without the cache and reports it once with `console.warn`). It waits
+only when a Service Worker registration already exists for the page, so call
+`navigator.serviceWorker.register()` and wait for it to resolve before you
+create maps. With `enableCache` on a page that has no registration, Maplat does
+not wait: the tile cache stays off and `console.warn` reports it once.
 
 ### Serving a map image from a IIIF Image API service (`delivery`)
 
