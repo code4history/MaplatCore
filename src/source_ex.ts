@@ -305,64 +305,87 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
 // そのページではすべての地図のキャッシュが無効になる。最初の登録の前に、制御を 1 回だけ待つ。
 
 /** 待ち全体の上限。切れたら従来どおりキャッシュなしで進む */
-const SW_CONTROL_TIMEOUT_MS = 5000;
-/**
- * 登録がまだ見えないときに、見えるのを待つ上限。
- * Service Worker を使わないページ（登録が来ない）は、ここまで待って従来どおり進む ∴ 短くする
- */
-const SW_REGISTRATION_GRACE_MS = 300;
+const SW_CONTROL_TIMEOUT_MS = 3000;
 /** 登録の状態を見直す間隔 */
 const SW_POLL_INTERVAL_MS = 50;
+
+/** enable-cache なのに Service Worker の登録が無い（警告は 1 回だけ） */
+let warnedMissingSwRegistration = false;
+/** 待っても制御が来なかった（警告は 1 回だけ） */
+let warnedNoSwControl = false;
+
+const warnMissingSwRegistration = () => {
+  if (warnedMissingSwRegistration) return;
+  warnedMissingSwRegistration = true;
+  console.warn(
+    "[Maplat] enableCache is on but no Service Worker registration was found; tile cache stays off. Register a Service Worker before creating maps."
+  );
+};
+
+const warnNoSwControl = () => {
+  if (warnedNoSwControl) return;
+  warnedNoSwControl = true;
+  console.warn(
+    `[Maplat] Service Worker did not take control within ${SW_CONTROL_TIMEOUT_MS} ms; tile cache stays off for this page.`
+  );
+};
 
 let swControl: Promise<void> | undefined;
 
 /**
  * ページが Service Worker の制御下に入るのを待つ（ページで 1 回だけ。例外は出さない）。
- * 待つのは「制御が無く、登録がある（または、すぐ後に来る）」ときだけ。制御がある・Service Worker が
- * 無いときは待たない。待っても制御が来ないと分かったら、上限を待たずに進む:
- *   - 登録が無いまま SW_REGISTRATION_GRACE_MS が過ぎた（Service Worker を使わないページ）
- *   - 見えていた登録が消えた（Service Worker を取得できなかった）
- *   - 有効な Service Worker があるのに制御されていない（強制再読み込み・claim しない Service Worker）
+ * 待つのは「制御が無く、登録があり、まだ有効になっていない（active が無いか activating）」ときだけ。
+ * 登録が無いときは待たず、知らせる。制御がある・すでに有効な Service Worker だけのときは待たない。
+ * 待っても制御が来なかったら上限（3 秒）で諦め、知らせて従来どおり進む。
  */
 function waitSwControl(): Promise<void> {
   swControl ??= (async () => {
     const sw =
       typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
-    if (!sw || sw.controller) return;
+    if (!sw) {
+      warnMissingSwRegistration();
+      return;
+    }
+    if (sw.controller) return;
 
     let stopped = false;
+    let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<void>(resolve => {
-      timer = setTimeout(resolve, SW_CONTROL_TIMEOUT_MS);
+      timer = setTimeout(() => {
+        timedOut = true;
+        resolve();
+      }, SW_CONTROL_TIMEOUT_MS);
     });
     const pause = () =>
       new Promise<void>(resolve => setTimeout(resolve, SW_POLL_INTERVAL_MS));
 
     const wait = (async () => {
-      const graceEnd = Date.now() + SW_REGISTRATION_GRACE_MS;
       // 制御が来たことの検知は Weiwudi の関数に任せる（登録が見えてから 1 回だけ呼ぶ）
       let controlled: Promise<void> | undefined;
       let idleCount = 0;
       while (!stopped && !sw.controller) {
         const reg = await sw.getRegistration().catch(() => undefined);
         if (stopped || sw.controller) return;
-        if (reg) {
-          controlled ??= Weiwudi.waitForController().catch(() => undefined);
-          // activate の中で claim する Service Worker は、activated になる頃には制御を渡している。
-          // 通知の前後を取り違えないよう、続けて 2 回見えたときだけ「来ない」と判断する
-          // waiting の worker は自分では今のページの制御を取らないので、判定に入れない
-          const idle = !reg.installing && reg.active?.state === "activated";
-          idleCount = idle ? idleCount + 1 : 0;
-          if (idleCount >= 2) return;
-        } else if (controlled || Date.now() >= graceEnd) {
+        if (!reg) {
+          // 登録が無いときは待たない
+          warnMissingSwRegistration();
           return;
         }
-        await Promise.race(controlled ? [controlled, pause()] : [pause()]);
+        controlled ??= Weiwudi.waitForController().catch(() => undefined);
+        // activate の中で claim する Service Worker は、activated になる頃には制御を渡している。
+        // 通知の前後を取り違えないよう、続けて 2 回見えたときだけ「来ない」と判断する
+        // waiting の worker は自分では今のページの制御を取らないので、判定に入れない
+        const idle = !reg.installing && reg.active?.state === "activated";
+        idleCount = idle ? idleCount + 1 : 0;
+        if (idleCount >= 2) return;
+        await Promise.race([controlled, pause()]);
       }
     })();
 
     try {
       await Promise.race([wait, timeout]);
+      if (timedOut && !sw.controller) warnNoSwControl();
     } finally {
       stopped = true;
       clearTimeout(timer);

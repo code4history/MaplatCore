@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Fixed
+- 初めて開いたページのタイルキャッシュを守る「Service Worker の制御を待つ」処理を、上限 3 秒にし、Service Worker の登録が無いときは待たないようにした（前は上限 5 秒で、登録の確認に約 0.3 秒待っていた）。`enableCache` なのに Service Worker の登録が無いとき・待っても 3 秒以内に制御が来なかったときは、`console.warn` をそれぞれ 1 回だけ出す。e2e（Chromium・再試行なし）で、制御前に `Weiwudi.registerMap` を呼ぶと読み直すまでキャッシュが効かないこと（陽性対照）と、本番経路では初回でもキャッシュが効くことを確かめた
+- The wait that protects first-visit tile cache is now capped at 3 seconds (was 5) and is skipped entirely when there is no Service Worker registration (it used to spend about 0.3 s looking for one). When `enableCache` is on but no Service Worker is registered, or when control does not arrive within 3 seconds, `console.warn` reports it once. An e2e (Chromium, no retries) confirms both that calling `Weiwudi.registerMap` before control leaves the cache off until reload (positive control) and that the production path caches on the first visit.
 - 背景地図の無い地図で、視点が変わるたびに `raiseChangeViewpoint` の `postrender` の受け手が、`mercs2ViewpointAsync` を undefined のまま呼んで例外になっていたのを直した。`getDirection` と同じく、ソース未準備時や背景地図（`mercSrc`）が無いときは変換を始めずに抜ける。公開の API の形は変えない
 - A map without a background map used to throw on every viewpoint change: the `postrender` handler of `raiseChangeViewpoint` called `mercs2ViewpointAsync` on undefined. Like `getDirection`, it now leaves without starting the conversion when the sources are not ready or there is no background map (`mercSrc`). The public shape of the API is unchanged.
 - キャッシュ（Weiwudi）の無い地図で `fetchAllTileCacheAsync` を呼ぶと、何も知らせずに終わり、呼び手が終わりを待ち続けた。`"stop"` を 1 回知らせるようにした
