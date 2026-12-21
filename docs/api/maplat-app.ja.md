@@ -481,7 +481,8 @@ S      = テンプレートの文字列から {% raw %}…{% endraw %}・{% verb
   `Restore` / `AppState`・`EnvelopeSpec`・`MaplatPoi`・`PoiLayer`・`MaplatAppEventDetailMap`・
   プラグイン宣言と context の型（`PluginManifest`・`PluginKind`・`PluginSlotName`・
   `PluginCommandPlace`・`PluginCommand`・`EditorContributions`・`EditorActionDeclaration`・
-  `EditorSourceDeclaration`・`CorePluginContext`・`UiPluginContext`・`PluginContext`・
+  `EditorSourceDeclaration`・`EditorPanelDeclaration`・`EditorPanelContributions`・
+  `CorePluginContext`・`UiPluginContext`・`PluginContext`・
   `MaplatPluginElement`）…と型ガード（`isViewpoint`・`isMapMeta`・`isMapListItem`・
   `isMaplatPoi`・`isPoiLayer`・`isSourceLoadedDetail`・`isLifecycleDetail`・`isLngLat`）。
 - 要素の殻: `MaplatAppElementBase`（抽象クラス）・`defineMaplatAppElementOnce(ctor, tagName?, label?)`・

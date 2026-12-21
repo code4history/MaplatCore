@@ -581,6 +581,18 @@ export interface EditorSourceDeclaration {
     /** 置き場の名前（1 つ）。返り値の形が置き場で決まるため */
     place: string;
 }
+export interface EditorPanelDeclaration {
+    /** ^[a-z][a-z0-9-]*$（actions の id と同じ）。重複は同一プラグインの panels 内だけで拒む */
+    id: string;
+    /** 枠・候補に出す名前 */
+    title: Localized;
+    /** 置き場の名前（1 つ）。一覧は Editor の側。未知の名前はその項目だけ読み飛ばす */
+    place: string;
+    /** 小文字英字始まりの英数字を単一ハイフンで区切った独自要素名（ハイフン必須）。予約名は Editor が拒む */
+    element: string;
+    /** 省略時 none。ほかに書けるのは point-count だけ */
+    context?: "none" | "point-count";
+}
 export interface EditorContributions {
     actions?: EditorActionDeclaration[];
     sources?: EditorSourceDeclaration[];
@@ -590,8 +602,15 @@ export interface EditorContributions {
     };
     /** 予約。v1 は中身を読まない */
     storage?: unknown;
-    /** 予約（v2）。v1 は中身を読まない */
+    /** v2 の印。印が無い時は panels を読まない。印があって正の整数でない時は invalid-manifest */
+    panelVersion?: number;
+    /** 予約（v2 の本文）。印が無ければ従来どおり中身を読まない */
     panels?: unknown;
+}
+/** 検証の後の contributes.editor。絞り込み後だけ panelVersion は 1、panels は空でない配列 */
+export interface EditorPanelContributions extends EditorContributions {
+    panelVersion: 1;
+    panels: [EditorPanelDeclaration, ...EditorPanelDeclaration[]];
 }
 export interface PluginManifest {
     manifestVersion: 1;

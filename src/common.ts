@@ -116,6 +116,8 @@ export type {
   EditorActionDeclaration,
   EditorSourceDeclaration,
   EditorContributions,
+  EditorPanelDeclaration,
+  EditorPanelContributions,
   PluginManifest,
   CorePluginContext,
   UiPluginContext,
