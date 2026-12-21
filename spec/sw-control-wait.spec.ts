@@ -149,57 +149,80 @@ describe("制御が無く、登録がある（初めて開いたページ）", (
 });
 
 describe("登録が少し後から来る", () => {
-  it("登録が見えるまで少し待ち、制御が来てから呼ばれる", async () => {
+  it("登録が無いときは待たず、そのまま呼ばれる", async () => {
     const registerMapToSW = await loadRegisterMapToSW();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const result = registerMapToSW(cachedBase());
-    await vi.advanceTimersByTimeAsync(120);
-    expect(registerMap).not.toHaveBeenCalled();
-    container.register();
-
-    // 登録が無いときの待ちの上限を過ぎても、登録が見えたので待ち続ける
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(registerMap).not.toHaveBeenCalled();
-
-    container.claim();
     await vi.advanceTimersByTimeAsync(0);
     expect(registerMap).toHaveBeenCalledTimes(1);
-    expect(await result).toBeDefined();
+    await expect(result).resolves.toBeDefined();
+
+    // 後から登録が見えても、そのページの最初の待ちは終わっている
+    container.register();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(registerMap).toHaveBeenCalledTimes(1);
+    // 警告（登録が無い）は 1 回だけ
+    expect(warn.mock.calls.filter(String).length).toBe(1);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/no Service Worker registration/);
+    warn.mockRestore();
   });
 });
 
 describe("登録が無い（Service Worker を使わないページ）", () => {
-  it("例外を出さず、短い待ちだけで進む", async () => {
+  it("例外を出さず、待たずに進む", async () => {
     const registerMapToSW = await loadRegisterMapToSW();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const result = registerMapToSW(cachedBase());
     let settled = false;
     void result.then(() => {
       settled = true;
     });
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(0);
     expect(settled).toBe(true);
     expect(registerMap).toHaveBeenCalledTimes(1);
     await expect(result).resolves.toBeDefined();
+    // 登録の無い enable-cache の起動は遅くならない（待ちのタイマーを置かない）
+    expect(vi.getTimerCount()).toBe(0);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/no Service Worker registration/);
+    warn.mockRestore();
   });
 
   it("navigator.serviceWorker が無ければ、待たない", async () => {
     installContainer(undefined);
     const registerMapToSW = await loadRegisterMapToSW();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     await registerMapToSW(cachedBase());
     expect(registerMap).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/no Service Worker registration/);
+    warn.mockRestore();
+  });
+
+  it("警告は地図がいくつあっても 1 回だけ出る", async () => {
+    const registerMapToSW = await loadRegisterMapToSW();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await registerMapToSW(cachedBase({ mapID: "a" }));
+    await registerMapToSW(cachedBase({ mapID: "b" }));
+    expect(registerMap).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls.filter(String).length).toBe(1);
+    warn.mockRestore();
   });
 
   it("キャッシュを使わない地図は、Service Worker を見に行かない", async () => {
     const registerMapToSW = await loadRegisterMapToSW();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     await registerMapToSW(cachedBase({ enableCache: false }));
     await registerMapToSW(cachedBase({ noCache: true }));
     expect(registerMap).not.toHaveBeenCalled();
     expect(container.getRegistration).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 
@@ -217,17 +240,20 @@ describe("制御がある（2 回目以降に開いたページ）", () => {
 });
 
 describe("待っても制御が来ない", () => {
-  it("時間切れ（5 秒）で、例外を出さずに進む", async () => {
+  it("時間切れ（3 秒）で、例外を出さずに進み、警告が 1 回出る", async () => {
     const registerMapToSW = await loadRegisterMapToSW();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     container.register();
 
     const result = registerMapToSW(cachedBase());
-    await vi.advanceTimersByTimeAsync(4900);
+    await vi.advanceTimersByTimeAsync(2900);
     expect(registerMap).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(200);
     expect(registerMap).toHaveBeenCalledTimes(1);
     await expect(result).resolves.toBeDefined();
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/did not take control within 3000 ms/);
+    expect(warn.mock.calls.filter(String).length).toBe(1);
 
     // Weiwudi の側の上限（10 秒）が後から切れても、拾われない例外にならない
     const unhandled = vi.fn();
@@ -235,10 +261,12 @@ describe("待っても制御が来ない", () => {
     await vi.advanceTimersByTimeAsync(10000);
     process.off("unhandledRejection", unhandled);
     expect(unhandled).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("有効な Service Worker があるのに制御されないページ（強制再読み込み）は、すぐ進む", async () => {
     const registerMapToSW = await loadRegisterMapToSW();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     container.registration = {
       installing: null,
       waiting: null,
@@ -249,6 +277,35 @@ describe("待っても制御が来ない", () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(registerMap).toHaveBeenCalledTimes(1);
     await expect(result).resolves.toBeDefined();
+    // 登録はあるので「登録が無い」の警告は出さず、待たないので時間切れの警告も出さない
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("active が activating の間は待ち、制御が来てから呼ばれる", async () => {
+    const registerMapToSW = await loadRegisterMapToSW();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    container.registration = {
+      installing: null,
+      waiting: null,
+      active: { state: "activating" }
+    };
+
+    const result = registerMapToSW(cachedBase());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(registerMap).not.toHaveBeenCalled();
+
+    container.registration = {
+      installing: null,
+      waiting: null,
+      active: { state: "activated" }
+    };
+    container.claim();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(registerMap).toHaveBeenCalledTimes(1);
+    await expect(result).resolves.toBeDefined();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("登録が途中で消えた（Service Worker を取得できなかった）ときは、すぐ進む", async () => {
