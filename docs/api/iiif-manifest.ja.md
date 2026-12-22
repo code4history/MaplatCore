@@ -2,7 +2,7 @@
 
 [English](iiif-manifest.md)
 
-`src/iiif/manifest.ts` の関数（`listIiifCanvases`・`proposeIiifBindings`・`resolveIiifMetadata`・`compareIiifCopy`・`iiifRightsToLicense`・`IIIF_BINDABLE_KEYS`）の読み方を説明します。これらはパッケージの公開 API ではありません。`package.json` の公開の入口（`exports`）には無く、互換も保証しません。MaplatEditor などの作成の道具が使う内部の関数です。
+`src/iiif/manifest.ts` の関数（`listIiifCanvases`・`proposeIiifBindings`・`resolveIiifMetadata`・`compareIiifCopy`・`iiifRightsToLicense`・`IIIF_BINDABLE_KEYS`・`IIIF_LICENSE_NOTE_KEYS`）の読み方を説明します。これらはパッケージの公開 API ではありません。`package.json` の公開の入口（`exports`）には無く、互換も保証しません。MaplatEditor などの作成の道具が使う内部の関数です。
 
 画像の配信と、写し済みの書誌の正規化は
 [`@maplat/core/common`](maplat-core.ja.md#maplatcorecommon-の-iiif-関数) の公開関数です。
@@ -20,6 +20,16 @@ canvas の `width`・`height` は描画領域の寸法です。配信画像の�
 ## 既定の結び付け（`proposeIiifBindings`）
 
 `proposeIiifBindings` の題名は Manifest の `label` を使います。読めない場合、canvas の `page 1` などへ切り替えず、題名の結び付けを省きます。空の言語配列は値として写さず、空白だけの言語値も既定の結び付けを作る根拠にしません。
+
+## 写す鍵の表（`IIIF_BINDABLE_KEYS`）
+
+`IIIF_BINDABLE_KEYS` は「写しの対象になる鍵 → IIIF の項目」の表です。`title`・`attr`・`dataAttr`・`license`・`dataLicense`・`description`・`contributor` の 7 鍵を持ちます。`officialTitle` は入れません。MaplatEditor は 1.0.0 でこの鍵を廃止したためで、Viewer が旧いデータのために読む経路（`src/meta_keys.ts`・`src/source/mixin.ts`）は残りますが、写しの対象ではありません。表に無い鍵への結び付けは写さず、`unresolved` にして「鍵 〈鍵〉 に IIIF の項目 〈項目〉 は写せません」と警告します。
+
+ライセンスの注記の鍵（`licenseNote`・`dataLicenseNote`）も表には入れません。`license`・`dataLicense` の写しのあとに、注記の対応表（`IIIF_LICENSE_NOTE_KEYS`）で決まる鍵へ注記を書きます。
+
+## ライセンスの注記の対応表（`IIIF_LICENSE_NOTE_KEYS`）
+
+`IIIF_LICENSE_NOTE_KEYS` は「写す鍵 → ライセンスの注記の鍵」の表です。`license` → `licenseNote`・`dataLicense` → `dataLicenseNote` をここ 1 か所で決め、`resolveIiifMetadata` はこの表の鍵に注記を書きます（表に無い URI のときは注記に URI そのものを残します）。注記の鍵は、MaplatEditor が文字の規約「鍵の名前 ＋ Note」で決めるのと同じ結果になります。この一致は `spec/iiif-manifest.spec.ts` で固定しています。
 
 ## 値の読み方（`resolveIiifMetadata`）
 
