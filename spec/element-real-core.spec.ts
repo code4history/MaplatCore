@@ -476,6 +476,44 @@ describe("uiHooks の写しは Object.prototype の名前の自作キーも落�
   });
 });
 
+describe("setExtraAttributions（機能名 attribution-extras）", () => {
+  const extraBox = (el: HTMLElement) => el.querySelector(".maplat-attribution-extra");
+
+  it("supports() は真で、メソッドは関数。地図の帰属表記の欄に、owner ごとに置き換えて出す", async () => {
+    const el = await bootElement();
+    expect(el.supports("attribution-extras")).toBe(true);
+    expect(typeof el.setExtraAttributions).toBe("function");
+    expect(extraBox(el)).toBeNull();
+    const events: Event[] = [];
+    el.addEventListener("attributionChanged", (event: Event) => events.push(event));
+    expect(el.setExtraAttributions("ui", ["© Example Geocoder", '<img src="https://example.org/a.png">'])).toBeUndefined();
+    el.setExtraAttributions("page", ['<a href="https://example.org/">Example</a>']);
+    expect(extraBox(el)?.textContent).toBe("© Example Geocoder | Example");
+    expect(extraBox(el)?.querySelector("img")).toBeNull();
+    expect(extraBox(el)?.classList.contains("maplat-attribution-clamp")).toBe(true);
+    el.setExtraAttributions("ui", ["© Example Places"]);
+    // 置き換えても並びの位置は変わらない（owner を足した順）
+    expect(extraBox(el)?.textContent).toBe("© Example Places | Example");
+    el.setExtraAttributions("ui", []);
+    expect(extraBox(el)?.textContent).toBe("Example");
+    el.setExtraAttributions("page", []);
+    expect(extraBox(el)).toBeNull();
+    // 地図の提供元の申告の読み取りと事象は変わらない
+    expect(el.providerAttributions).toEqual([]);
+    expect(events).toHaveLength(0);
+  });
+
+  it("地図を作る前に足した分は、作った後に出る。配列でない値・文字列でない値は無視する", async () => {
+    const el = await bootElement(e => {
+      e.setExtraAttributions("ui", ["© Example Geocoder", 1, null]);
+      e.setExtraAttributions("gone", ["© Gone"]);
+      e.setExtraAttributions("gone", []);
+      e.setExtraAttributions("bad", "© Not an array");
+    });
+    expect(extraBox(el)?.textContent).toBe("© Example Geocoder");
+  });
+});
+
 describe("providerAttributions と attributionChanged は実物の Core の出典の表示から来る", () => {
   it("要素の値は Core の出典の表示（内部の __attribution）の申告で、事象は要素から出る", async () => {
     const el = await bootElement();

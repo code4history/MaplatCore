@@ -34,6 +34,23 @@ export declare const LAYER_A_PRO_METHODS: readonly [{
     readonly method: "getDisplayMode";
     readonly feature: "display-mode";
 }];
+/**
+ * 機能つきのメソッドの全部（Pro 固有のものを含む）。対応する機能が supports() で偽の実装は、要素に
+ * **定義しない**（真の実装は関数を持つ）。使う側は `el.supports(feature)` を見てから呼ぶ。
+ * LAYER_A_PRO_METHODS は Pro 固有の分だけの表のまま（中身を変えない。この表を自分のメソッドの一覧と
+ * 比べている実装を壊さないため）。
+ */
+export declare const LAYER_A_FEATURE_METHODS: readonly [{
+    readonly method: "setDisplayMode";
+    readonly feature: "display-mode";
+}, {
+    readonly method: "getDisplayMode";
+    readonly feature: "display-mode";
+}, {
+    readonly method: "setExtraAttributions";
+    readonly feature: "attribution-extras";
+}];
+export type LayerAFeatureMethodName = (typeof LAYER_A_FEATURE_METHODS)[number]["method"];
 /** 層 A の状態の読み取り（読み取り専用プロパティ）。 */
 export declare const LAYER_A_STATE_PROPERTIES: readonly ["ready", "implementation", "version", "appData", "initialRestore", "state", "currentMapId", "viewpoint", "gpsEnabled"];
 export type LayerAImplementationName = "core" | "core-pro";
@@ -506,6 +523,21 @@ export interface MaplatAppOwnMethods {
 export interface MaplatAppProMethods {
     setDisplayMode(mode: DisplayMode): Promise<void>;
     getDisplayMode(): DisplayMode | null;
+}
+/**
+ * 帰属表記を足すメソッド。supports("attribution-extras") が真の実装だけが持つ
+ * （偽の実装は要素に定義しない。呼ぶ前に supports() を見る）。
+ */
+export interface MaplatAppAttributionExtrasMethods {
+    /**
+     * 地図の帰属表記の欄に、地図のもの以外の帰属表記（位置検索などの提供元のもの）を足す。
+     * `owner` は呼ぶ側の名前。`owner` ごとに置き換える（同じ `owner` で呼び直すと前の分は消える。
+     * ほかの `owner` の分は変わらない）。空の配列でその `owner` の分を外す。
+     * 値は地図の提供元の申告と同じ狭い許可表で洗って出す。欄は行数の上限で切るので、全文は呼ぶ側の
+     * 画面（地図情報など）にも出すこと。地図を作る前に呼んでもよい（作った後に出る）。
+     * `providerAttributions`・`attributionChanged` には載らない（地図の提供元のものだけ）。
+     */
+    setExtraAttributions(owner: string, attributions: readonly string[]): void;
 }
 /** 層 A の公開面（`<maplat-app>`）。 */
 export interface MaplatAppElement extends HTMLElement, MaplatAppElementSettings, MaplatAppElementState, MaplatAppDelegatedMethods, MaplatAppOwnMethods {

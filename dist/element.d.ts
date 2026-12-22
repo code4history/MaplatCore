@@ -1,7 +1,7 @@
 import { MaplatApp } from './index';
 import { ProviderAttribution } from './attribution';
 import { MaplatAppElementBase, ElementStartupConfig, LayerAImplementation, RuntimeValueResolver } from './element_base';
-import { EnvelopeSpec, LngLat, MapListItem, MaplatAppElement as MaplatAppElementContract, Viewpoint } from './element_contract';
+import { EnvelopeSpec, LngLat, MapListItem, MaplatAppAttributionExtrasMethods, MaplatAppElement as MaplatAppElementContract, Viewpoint } from './element_contract';
 export { MAPLAT_APP_EVENTS, ELEMENT_OWN_EVENTS, MAPLAT_APP_METHODS, ELEMENT_OWN_METHODS, MAPLAT_APP_TAG, ELEMENT_ATTRIBUTES, ELEMENT_PROPERTIES, ELEMENT_STARTUP_KEYS, LAYER_A_PRO_ATTRIBUTES } from './element_contract';
 export type { MaplatAppEventName, MaplatAppMethodName } from './element_contract';
 export type { ProviderAttribution } from './attribution';
@@ -10,7 +10,7 @@ type CoreApp = MaplatApp;
 export type MaplatViewpoint = Viewpoint;
 /** @deprecated 共通の型 MapListItem（@maplat/core/common）を使う。 */
 export type MaplatMapListItem = MapListItem;
-export declare class MaplatAppElement extends MaplatAppElementBase implements MaplatAppElementContract {
+export declare class MaplatAppElement extends MaplatAppElementBase implements MaplatAppElementContract, MaplatAppAttributionExtrasMethods {
     #private;
     /** 実装の種別。有償版は "core-pro"。 */
     readonly implementation: "core";
@@ -40,6 +40,13 @@ export declare class MaplatAppElement extends MaplatAppElementBase implements Ma
      * 層 A の契約の外の Core だけの読み取り（他の実装には無いことがある）。
      */
     get providerAttributions(): ProviderAttribution[];
+    /**
+     * 地図の帰属表記の欄に、地図のもの以外の帰属表記（位置検索などの提供元のもの）を足す
+     * （機能名 attribution-extras）。`owner`（呼ぶ側の名前）ごとに置き換え、空の配列でその `owner` の分を外す。
+     * 値は提供元の申告と同じ狭い許可表で洗い、欄のいちばん上の段に 1 つの箱として出す（行数の上限で切る）。
+     * 地図を作る前に呼んだ分は、作った後に出る。`providerAttributions`・`attributionChanged` は変わらない。
+     */
+    setExtraAttributions(owner: string, attributions: readonly string[]): void;
     /** 地図の範囲（枠線・塗り）を描く。空配列で消す。地図を切り替えると今の地図の座標で描き直す。 */
     setEnvelopes(items: EnvelopeSpec[]): void;
     /** 既定のピンの画像（POI にも祖先にも icon が無いマーカーに地図が描く画像。Core の parts/defaultpin*.png）。 */

@@ -11,6 +11,7 @@ import {
   closestLang,
   displayedAttributionSources,
   normalizeAttributionLang,
+  normalizeExtraAttributions,
   GOOGLE_LOGO_MIN_WIDTH,
   GOOGLE_MAPS_TEXT,
   googleAttributionMode,
@@ -1103,5 +1104,173 @@ describe("providerAttributions（地図ごとの提供元の申告）と attribu
     }
     expect(display.providerAttributions).toEqual([]);
     expect(events).toHaveLength(0);
+  });
+});
+
+describe("足した帰属表記（setExtras。地図のもの以外の、位置検索などの提供元の帰属表記）", () => {
+  function setup() {
+    document.body.innerHTML = `<div id="map" lang="ja"></div>`;
+    const map = document.getElementById("map")!;
+    const display = new AttributionDisplay(map, () => resolveAttributionLang(map));
+    return { map, display };
+  }
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const boxes = (display: AttributionDisplay) => [...display.element.children] as HTMLElement[];
+  const EXTRA = "maplat-attribution-text maplat-attribution-clamp maplat-attribution-extra";
+
+  it("地図の出典が無くても、足した帰属表記を 1 つの箱（行数の上限付き）に出す。空の配列で消える", () => {
+    const { display } = setup();
+    expect(display.element.hidden).toBe(true);
+    display.setExtras("search", ["© Example Geocoder", "© Example Places"]);
+    expect(display.element.hidden).toBe(false);
+    expect(boxes(display).map(e => e.className)).toEqual([EXTRA]);
+    expect(display.element.textContent).toBe("© Example Geocoder | © Example Places");
+    expect(display.extraAttributions).toEqual(["© Example Geocoder", "© Example Places"]);
+    display.setExtras("search", []);
+    expect(boxes(display)).toEqual([]);
+    expect(display.element.hidden).toBe(true);
+    expect(display.extraAttributions).toEqual([]);
+  });
+
+  it("地図の出典の箱の上の段に、別の箱として出す（重ね地図・背景地図・Google の行より上）", async () => {
+    const { display } = setup();
+    const overlay = source(GSI_ATTR);
+    const google = {
+      googleMapType: "roadmap",
+      get: () => undefined,
+      isWmts: () => true,
+      getAttributions: () => () => "Map data ©2026 Google"
+    };
+    display.update(displayedAttributionSources({ front: source(OSM_ATTR), overlay, back: google }), [overlay]);
+    display.refreshDynamic([google], FRAME);
+    await flush();
+    display.setExtras("search", ["© Example Geocoder"]);
+    const children = boxes(display);
+    expect(children.map(e => e.className)).toEqual([
+      `${EXTRA} maplat-attribution-stacked`,
+      "maplat-attribution-text maplat-attribution-clamp maplat-attribution-overlay maplat-attribution-stacked",
+      "maplat-attribution-text maplat-attribution-clamp maplat-attribution-base maplat-attribution-stacked",
+      "maplat-attribution-google"
+    ]);
+    expect(children[0].textContent).toBe("© Example Geocoder");
+    // Google の copyright の箱には混ざらない
+    expect(children[3].textContent).toBe("Map data ©2026 Google");
+    // 地図の出典の読み取り（texts）には載らない
+    expect(display.texts).not.toContain("© Example Geocoder");
+  });
+
+  it("owner ごとに置き換える（同じ owner は前の分が消え、ほかの owner の分は変わらない。並びは足した順）", () => {
+    const { display } = setup();
+    display.setExtras("ui", ["A", "B"]);
+    display.setExtras("page", ["C"]);
+    expect(display.element.textContent).toBe("A | B | C");
+    display.setExtras("ui", ["D"]);
+    expect(display.element.textContent).toBe("D | C");
+    display.setExtras("page", []);
+    expect(display.element.textContent).toBe("D");
+    // 知らない owner を空で呼んでも何も変わらない
+    display.setExtras("nobody", []);
+    expect(display.element.textContent).toBe("D");
+    display.setExtras("ui", []);
+    expect(display.element.hidden).toBe(true);
+    // 外した後に足し直すと、後ろに並ぶ
+    display.setExtras("page", ["C"]);
+    display.setExtras("ui", ["A"]);
+    expect(display.element.textContent).toBe("C | A");
+  });
+
+  it("狭い許可表で洗う（img・class・style・script・javascript: は落ち、リンクには rel が付く）。洗って何も残らない値は出さない", () => {
+    const { display } = setup();
+    display.setExtras("search", [
+      '<a href="https://example.org/" class="x" style="position:fixed" onclick="alert(1)">Example</a>',
+      '<img src="https://example.org/a.png" width="4000" height="4000">',
+      '<script>alert(1)</script>',
+      '<a href="javascript:alert(1)">bad</a>'
+    ]);
+    const box = boxes(display)[0];
+    expect(box.querySelector("img")).toBeNull();
+    expect(box.querySelector("script")).toBeNull();
+    expect(box.querySelector("[class]:not(.maplat-attribution-item):not(.maplat-attribution-sep)")).toBeNull();
+    expect(box.querySelector("[style]")).toBeNull();
+    expect(box.querySelector("[onclick]")).toBeNull();
+    const links = [...box.querySelectorAll("a")];
+    expect(links.map(a => a.getAttribute("href"))).toEqual(["https://example.org/", null]);
+    expect(links[0].getAttribute("target")).toBe("_blank");
+    expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
+    expect(box.textContent).toBe("Example | bad");
+    // 洗って何も残らない値だけなら、箱ごと出さない
+    display.setExtras("search", ['<img src="https://example.org/a.png">', "<script>alert(1)</script>"]);
+    expect(boxes(display)).toEqual([]);
+    expect(display.element.hidden).toBe(true);
+  });
+
+  it("長い値でも、行数の上限の付いた箱に入る（切る）", () => {
+    const { display } = setup();
+    display.setExtras("search", [`<a href="https://example.org/"><p>${"█".repeat(6000)}</p></a>`]);
+    const [box] = boxes(display);
+    expect(box.classList.contains("maplat-attribution-clamp")).toBe(true);
+    expect(box.querySelector("p")).not.toBeNull();
+  });
+
+  it("表示の文字が同じものは 1 回だけ（owner をまたいでも・地図の出典と同じなら地図の箱に任せる）", () => {
+    const { display } = setup();
+    display.update([source(OSM_ATTR)]);
+    display.setExtras("ui", ["A &amp; B", "A & B", OSM_ATTR]);
+    display.setExtras("page", ["A & B", "C"]);
+    const children = boxes(display);
+    expect(children.map(e => e.textContent)).toEqual(["A & B | C", OSM_ATTR]);
+    // 地図を切り替えて地図の出典から消えたら、足した側の箱に出る
+    display.update([source(GSI_ATTR)]);
+    expect(boxes(display).map(e => e.textContent)).toEqual([`A & B | ${OSM_ATTR} | C`, "国土地理院"]);
+    // 読み取りは、地図の出典と同じものも除かない
+    display.update([source(OSM_ATTR)]);
+    expect(display.extraAttributions).toEqual(["A &amp; B", OSM_ATTR, "C"]);
+  });
+
+  it("地図を切り替えても（update）残り、dispose で消える", () => {
+    const { display } = setup();
+    display.setExtras("search", ["© Example Geocoder"]);
+    display.update([source(OSM_ATTR)]);
+    display.update([]);
+    expect(display.element.textContent).toBe("© Example Geocoder");
+    display.dispose();
+    expect(display.extraAttributions).toEqual([]);
+    // 破棄の後は何もしない
+    display.setExtras("search", ["© Example Geocoder"]);
+    expect(display.extraAttributions).toEqual([]);
+  });
+
+  it("providerAttributions は変わらず、attributionChanged も出ない", async () => {
+    const { map, display } = setup();
+    const events: Event[] = [];
+    map.addEventListener("attributionChanged", event => events.push(event));
+    const src = tileJsonSource("Provider");
+    (src as { mapID?: string }).mapID = "tj";
+    display.update([src] as never);
+    display.refreshDynamic([src] as never, FRAME);
+    await flush();
+    expect(events).toHaveLength(1);
+    const before = display.providerAttributions;
+    display.setExtras("search", ["© Example Geocoder"]);
+    display.setExtras("search", ["© Example Places"]);
+    display.setExtras("search", []);
+    await flush();
+    expect(display.providerAttributions).toEqual(before);
+    expect(events).toHaveLength(1);
+  });
+
+  it("同じ値で呼び直しても描き直さない", () => {
+    const { display } = setup();
+    display.setExtras("search", ["A"]);
+    const box = boxes(display)[0];
+    display.setExtras("search", [" A ", "A"]);
+    expect(boxes(display)[0]).toBe(box);
+  });
+
+  it("normalizeExtraAttributions: 文字列でないもの・空白だけのものは捨て、前後の空白を落とし、同じ値は 1 回だけ。配列でなければ空", () => {
+    expect(normalizeExtraAttributions([" A ", "A", "", "  ", 1, null, undefined, { a: 1 }, "B"])).toEqual(["A", "B"]);
+    expect(normalizeExtraAttributions("A")).toEqual([]);
+    expect(normalizeExtraAttributions(undefined)).toEqual([]);
+    expect(normalizeExtraAttributions(null)).toEqual([]);
   });
 });

@@ -1,13 +1,13 @@
-import { mercToLngLat as u, defaultPinIcon as v, MaplatApp as E } from "./maplat_core.js";
+import { mercToLngLat as u, defaultPinIcon as E, MaplatApp as v } from "./maplat_core.js";
 import { defineMaplatAppElementOnce as y, MaplatAppElementBase as A } from "./maplat_core_common.js";
 import { featuresOf as _, ELEMENT_ATTRIBUTES as T, ELEMENT_PROPERTIES as M, MAPLAT_APP_TAG as I } from "./maplat_core_common.js";
-import { ELEMENT_ATTRIBUTES as C, ELEMENT_OWN_EVENTS as N, ELEMENT_OWN_METHODS as j, ELEMENT_PROPERTIES as k, ELEMENT_STARTUP_KEYS as B, LAYER_A_PRO_ATTRIBUTES as z, MAPLAT_APP_EVENTS as K, MAPLAT_APP_METHODS as U, MAPLAT_APP_TAG as V } from "./maplat_core_common.js";
+import { ELEMENT_ATTRIBUTES as C, ELEMENT_OWN_EVENTS as N, ELEMENT_OWN_METHODS as k, ELEMENT_PROPERTIES as j, ELEMENT_STARTUP_KEYS as B, LAYER_A_PRO_ATTRIBUTES as z, MAPLAT_APP_EVENTS as K, MAPLAT_APP_METHODS as U, MAPLAT_APP_TAG as V } from "./maplat_core_common.js";
 function h(s, e) {
   if (!(s === null || typeof s != "object") && typeof e == "string")
     return Object.hasOwn(s, e) ? s[e] : void 0;
 }
-const O = "1.3.0", P = Object.freeze(_("core")), c = (s) => Array.isArray(s) && Number.isFinite(s[0]) && Number.isFinite(s[1]);
-function g() {
+const O = "1.3.0", g = Object.freeze(_("core")), c = (s) => Array.isArray(s) && Number.isFinite(s[0]) && Number.isFinite(s[1]);
+function P() {
   return typeof matchMedia != "function" ? !1 : matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 class b extends A {
@@ -22,8 +22,10 @@ class b extends A {
   #e = null;
   #n = 0;
   #r = null;
+  // 足した帰属表記（setExtraAttributions。owner → 値）。地図を作り直しても出し続ける
+  #o = /* @__PURE__ */ new Map();
   // 互換モード（旧クラス MaplatApp の読み方・警告に合わせる）。appOption.__maplatCompat = true のときだけ
-  #a = !1;
+  #l = !1;
   /**
    * 内部の MaplatApp。
    * @internal 移行期の逃げ道。層 A の公開面に含めない。メジャー版で消す。
@@ -52,12 +54,12 @@ class b extends A {
     if (!Array.isArray(t) || t.length < 3) return null;
     const i = t.filter(c);
     if (i.length > 1) {
-      const [a, r] = [i[0], i[i.length - 1]];
-      a[0] === r[0] && a[1] === r[1] && i.pop();
+      const [r, o] = [i[0], i[i.length - 1]];
+      r[0] === o[0] && r[1] === o[1] && i.pop();
     }
-    return i.map((a) => {
-      const [r, l] = u(a);
-      return { longitude: r, latitude: l };
+    return i.map((r) => {
+      const [o, l] = u(r);
+      return { longitude: o, latitude: l };
     });
   }
   /**
@@ -77,34 +79,48 @@ class b extends A {
    * 層 A の契約の外の Core だけの読み取り（他の実装には無いことがある）。
    */
   get providerAttributions() {
-    const n = this.currentImplementation()?.__attribution;
-    return n ? n.providerAttributions : [];
+    const e = this.#a();
+    return e ? e.providerAttributions : [];
+  }
+  /** 今の地図の帰属表記の表示（地図の準備前は undefined）。 */
+  #a() {
+    return this.currentImplementation()?.__attribution;
+  }
+  /**
+   * 地図の帰属表記の欄に、地図のもの以外の帰属表記（位置検索などの提供元のもの）を足す
+   * （機能名 attribution-extras）。`owner`（呼ぶ側の名前）ごとに置き換え、空の配列でその `owner` の分を外す。
+   * 値は提供元の申告と同じ狭い許可表で洗い、欄のいちばん上の段に 1 つの箱として出す（行数の上限で切る）。
+   * 地図を作る前に呼んだ分は、作った後に出る。`providerAttributions`・`attributionChanged` は変わらない。
+   */
+  setExtraAttributions(e, n) {
+    const t = String(e), i = Array.isArray(n) ? n.filter((r) => typeof r == "string") : [];
+    i.length > 0 ? this.#o.set(t, i) : this.#o.delete(t), this.#a()?.setExtras(t, i);
   }
   /** 地図の範囲（枠線・塗り）を描く。空配列で消す。地図を切り替えると今の地図の座標で描き直す。 */
   setEnvelopes(e) {
-    this.#t = Array.isArray(e) ? e.map((n) => ({ ...n })) : [], this.#o();
+    this.#t = Array.isArray(e) ? e.map((n) => ({ ...n })) : [], this.#s();
   }
   /** 既定のピンの画像（POI にも祖先にも icon が無いマーカーに地図が描く画像。Core の parts/defaultpin*.png）。 */
   getDefaultPinIcon(e = !1) {
-    return v(e);
+    return E(e);
   }
   /** 現在の地図の zoom を delta だけ変える。「動きを減らす」設定のときはアニメーションせず即座に変える。 */
   zoomBy(e) {
     const n = this.requireImplementation("zoomBy").mapObject?.getView?.();
     if (!n) return;
     const t = n.getZoom();
-    typeof t == "number" && (typeof n.animate == "function" && !g() ? n.animate({ zoom: t + e, duration: 250 }) : n.setZoom(t + e));
+    typeof t == "number" && (typeof n.animate == "function" && !P() ? n.animate({ zoom: t + e, duration: 250 }) : n.setZoom(t + e));
   }
   /**
    * MaplatApp の生成（テスト用の差し替え口）。
    * @internal
    */
   createCore(e) {
-    return new E(e);
+    return new v(e);
   }
   // ---- 基底クラスの hook ----
   features() {
-    return P;
+    return g;
   }
   /**
    * 互換モードでは、要素の機能系キーの getter が Core の実際の値（設定ファイルから読んだ値を含む）を返す。
@@ -115,7 +131,7 @@ class b extends A {
    * tapDuration・tapUIVanish は <maplat-ui> の属性で、互換層が appData から移すのでここには無い。
    */
   implementationKeyValue(e, n) {
-    if (!this.#a) return;
+    if (!this.#l) return;
     const t = n;
     let i;
     switch (e) {
@@ -136,11 +152,11 @@ class b extends A {
   /** MaplatApp に渡す appOption を組む（個別のキー ＞ appOption ＞ 設定ファイル ＞ 既定値）。 */
   createImplementation(e) {
     const n = { ...e.appOption };
-    for (const [i, a] of Object.entries(e.values)) {
-      const r = f.get(i);
-      r && (n[r] = a);
+    for (const [i, r] of Object.entries(e.values)) {
+      const o = f.get(i);
+      o && (n[o] = r);
     }
-    n.div = e.element, this.#a = e.appOption?.__maplatCompat === !0, n.__maplatElementMode = e.appOption?.__maplatCompat !== !0, e.setting !== void 0 && (n.setting = e.setting);
+    n.div = e.element, this.#l = e.appOption?.__maplatCompat === !0, n.__maplatElementMode = e.appOption?.__maplatCompat !== !0, e.setting !== void 0 && (n.setting = e.setting);
     const t = {};
     return e.values.mapId !== void 0 && (t.mapID = e.values.mapId), e.values.transparency !== void 0 && (t.transparency = e.values.transparency), Object.keys(t).length > 0 && (n.__restoreOverride = t), this.createCore(n);
   }
@@ -148,13 +164,15 @@ class b extends A {
     this.#e = null;
   }
   onImplementationReady(e) {
-    this.#l(e), this.#t.length > 0 && this.#o();
+    this.#m(e), this.#t.length > 0 && this.#s();
+    const n = this.#a();
+    n && this.#o.forEach((t, i) => n.setExtras(i, t));
   }
   onImplementationDetached(e) {
     this.#r?.(), this.#r = null, this.#e = null, this.#i++, this.#n++;
   }
   onImplementationEvent(e, n, t) {
-    e === "changeViewpoint" && this.#s(t), e === "mapChanged" && this.#t.length > 0 && this.#o();
+    e === "changeViewpoint" && this.#p(t), e === "mapChanged" && this.#t.length > 0 && this.#s();
   }
   onResize(e) {
     e.updateSize?.();
@@ -164,7 +182,7 @@ class b extends A {
   }
   applyRuntimeChanges(e, n, t) {
     const i = {};
-    for (const a of [
+    for (const r of [
       "northUp",
       "homeMarginPixels",
       "debug",
@@ -175,9 +193,9 @@ class b extends A {
       "poiStyle",
       "iconTemplate"
     ]) {
-      if (!n.has(a)) continue;
-      const r = f.get(a);
-      i[r ?? a] = t(a, r, void 0);
+      if (!n.has(r)) continue;
+      const o = f.get(r);
+      i[o ?? r] = t(r, o, void 0);
     }
     Object.keys(i).length > 0 && e.applyRuntimeOptions(i);
   }
@@ -194,52 +212,52 @@ class b extends A {
    * 画面の 4 隅を今の地図の座標 → merc → 経緯度にして控える。
    * 4 隅の作り方・大きさの点検・undefined（据え置き）/null（消す）の意味づけはここに残す。
    */
-  async #s(e) {
+  async #p(e) {
     const n = ++this.#n, t = e, i = t.viewportSize();
     if (!i) return;
-    const a = [
+    const r = [
       [0, 0],
       [i[0], 0],
       [i[0], i[1]],
       [0, i[1]]
     ];
     try {
-      const r = await Promise.all(a.map((l) => t.pixelToMerc(l)));
-      if (n !== this.#n || r.some((l) => l === void 0)) return;
-      if (!r.every(c)) {
+      const o = await Promise.all(r.map((l) => t.pixelToMerc(l)));
+      if (n !== this.#n || o.some((l) => l === void 0)) return;
+      if (!o.every(c)) {
         this.#e = null;
         return;
       }
-      this.#e = r.map((l) => {
-        const [o, p] = u(l);
-        return { longitude: o, latitude: p };
+      this.#e = o.map((l) => {
+        const [a, p] = u(l);
+        return { longitude: a, latitude: p };
       });
     } catch {
       n === this.#n && (this.#e = null);
     }
   }
   /** setEnvelopes の指定を今の地図に描く（旧 UI の updateEnvelope と同じ規則）。 */
-  async #o() {
+  async #s() {
     const e = ++this.#i, n = this.currentImplementation();
     if (!n || !this.isImplementationReady()) return;
     const t = n.mapObject, i = n.from;
     if (!t || !i) return;
-    const a = this.#t, r = await Promise.all(
-      a.map(async (l) => {
-        const o = h(n.cacheHash, l.mapID);
-        if (!o) return null;
+    const r = this.#t, o = await Promise.all(
+      r.map(async (l) => {
+        const a = h(n.cacheHash, l.mapID);
+        if (!a) return null;
         try {
           let p;
-          if (l.mapID === i.mapID && typeof o.xy2SysCoord == "function" && o.width && o.height)
+          if (l.mapID === i.mapID && typeof a.xy2SysCoord == "function" && a.width && a.height)
             p = [
               [0, 0],
-              [o.width, 0],
-              [o.width, o.height],
-              [0, o.height],
+              [a.width, 0],
+              [a.width, a.height],
+              [0, a.height],
               [0, 0]
-            ].map((m) => o.xy2SysCoord(m));
+            ].map((m) => a.xy2SysCoord(m));
           else {
-            const m = o.envelope?.geometry?.coordinates?.[0];
+            const m = a.envelope?.geometry?.coordinates?.[0];
             if (!Array.isArray(m)) return null;
             p = await Promise.all(m.map((d) => i.merc2SysCoordAsync(d)));
           }
@@ -251,31 +269,31 @@ class b extends A {
     );
     if (!(e !== this.#i || this.currentImplementation() !== n)) {
       t.resetEnvelope();
-      for (const l of r) {
+      for (const l of o) {
         if (!l) continue;
-        const { spec: o, xys: p } = l;
-        o.stroke && t.setEnvelope(p, {
-          color: o.stroke.color,
-          width: o.stroke.width ?? 2,
-          ...o.stroke.lineDash ? { lineDash: o.stroke.lineDash } : {}
-        }), o.fill && t.setFillEnvelope(p, null, { color: o.fill });
+        const { spec: a, xys: p } = l;
+        a.stroke && t.setEnvelope(p, {
+          color: a.stroke.color,
+          width: a.stroke.width ?? 2,
+          ...a.stroke.lineDash ? { lineDash: a.stroke.lineDash } : {}
+        }), a.fill && t.setFillEnvelope(p, null, { color: a.fill });
       }
     }
   }
   /** moveStart / moveEnd（止まって 150 ms 後に moveEnd）。 */
-  #l(e) {
+  #m(e) {
     const n = e.mapObject;
     if (!n?.on) return;
     let t, i = !1;
-    const a = () => {
+    const r = () => {
       t && (clearTimeout(t), t = void 0), !i && (i = !0, this.dispatchLayerAEvent("moveStart", {}));
-    }, r = () => {
+    }, o = () => {
       t && clearTimeout(t), t = setTimeout(() => {
         t = void 0, i && (i = !1, this.dispatchLayerAEvent("moveEnd", this.viewpoint));
       }, 150);
     };
-    n.on("movestart", a), n.on("moveend", r), this.#r = () => {
-      t && clearTimeout(t), n.un?.("movestart", a), n.un?.("moveend", r);
+    n.on("movestart", r), n.on("moveend", o), this.#r = () => {
+      t && clearTimeout(t), n.un?.("movestart", r), n.un?.("moveend", o);
     };
   }
 }
@@ -289,8 +307,8 @@ w();
 export {
   C as ELEMENT_ATTRIBUTES,
   N as ELEMENT_OWN_EVENTS,
-  j as ELEMENT_OWN_METHODS,
-  k as ELEMENT_PROPERTIES,
+  k as ELEMENT_OWN_METHODS,
+  j as ELEMENT_PROPERTIES,
   B as ELEMENT_STARTUP_KEYS,
   z as LAYER_A_PRO_ATTRIBUTES,
   K as MAPLAT_APP_EVENTS,

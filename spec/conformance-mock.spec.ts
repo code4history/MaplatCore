@@ -6,9 +6,18 @@ import {
   runLayerAConformance,
   createLayerAConformanceCases,
   defineMockMaplatApp,
-  getMockLayerAController
+  getMockLayerAController,
+  getMockExtraAttributions
 } from "../src/conformance";
-import { featuresOf, MAPLAT_APP_METHODS, ELEMENT_OWN_METHODS, MaplatAppElementBase } from "../src/common";
+import {
+  featuresOf,
+  MAPLAT_APP_METHODS,
+  ELEMENT_OWN_METHODS,
+  LAYER_A_FEATURE_METHODS,
+  LAYER_A_FEATURE_NAMES,
+  LAYER_A_PRO_METHODS,
+  MaplatAppElementBase
+} from "../src/common";
 
 const SETTING = {
   appName: "conformance",
@@ -80,6 +89,46 @@ describe("模擬の層 A: 公開面以外を持たない", () => {
     expect(el.shadowRoot).toBeNull();
     expect(el.children.length).toBe(0);
     expect(el.currentMapId).toBe("old");
+  });
+
+  it("機能つきのメソッドは、機能が真の模擬にだけ在る（attribution-extras の出し入れ）", () => {
+    // 既定（Core の列）: attribution-extras は真、display-mode は偽
+    defineMockMaplatApp("maplat-app");
+    const core = document.createElement("maplat-app") as any;
+    expect(core.supports("attribution-extras")).toBe(true);
+    expect(typeof core.setExtraAttributions).toBe("function");
+    expect(typeof core.setDisplayMode).toBe("undefined");
+    expect(typeof core.getDisplayMode).toBe("undefined");
+    // 有償版の列: attribution-extras は偽なので、メソッドが無い（"in" でも見えない）
+    defineMockMaplatApp("maplat-app-pro-mock", { implementation: "core-pro" });
+    const pro = document.createElement("maplat-app-pro-mock") as any;
+    expect(pro.supports("attribution-extras")).toBe(false);
+    expect(typeof pro.setExtraAttributions).toBe("undefined");
+    expect("setExtraAttributions" in pro).toBe(false);
+    expect(typeof pro.setDisplayMode).toBe("function");
+    // 上書きで出し入れできる
+    defineMockMaplatApp("maplat-app-no-extras", { features: { "attribution-extras": false } });
+    const off = document.createElement("maplat-app-no-extras") as any;
+    expect(off.supports("attribution-extras")).toBe(false);
+    expect("setExtraAttributions" in off).toBe(false);
+    defineMockMaplatApp("maplat-app-pro-extras", { implementation: "core-pro", features: { "attribution-extras": true } });
+    const on = document.createElement("maplat-app-pro-extras") as any;
+    expect(on.supports("attribution-extras")).toBe(true);
+    expect(typeof on.setExtraAttributions).toBe("function");
+    expect(typeof on.setDisplayMode).toBe("function");
+  });
+
+  it("模擬の setExtraAttributions は owner ごとに置き換えた結果を控える（地図を作る前でも）", () => {
+    defineMockMaplatApp("maplat-app");
+    const el = document.createElement("maplat-app") as any;
+    expect(getMockExtraAttributions(el)).toEqual({});
+    el.setExtraAttributions("ui", ["A", "B"]);
+    el.setExtraAttributions("page", ["C"]);
+    el.setExtraAttributions("ui", ["D", 1, null]);
+    expect(getMockExtraAttributions(el)).toEqual({ ui: ["D"], page: ["C"] });
+    el.setExtraAttributions("page", []);
+    el.setExtraAttributions("ui", "not an array");
+    expect(getMockExtraAttributions(el)).toEqual({});
   });
 
   it("supports() の答えを切り替えられ、display-mode を真にすると Pro 固有メソッドと modechange が付く", async () => {
@@ -320,6 +369,25 @@ describe("適合テスト群の形", () => {
     });
     // 既定の箱の寸法と、マーカーのクリック（clickMarker → clickMarkers）
     expect(withLayout.length).toBe(cases.length + 2);
+  });
+
+  it("機能つきのメソッドの表（機能が偽の実装は定義しない）。新設メソッドの表には入れない", () => {
+    expect([...LAYER_A_FEATURE_METHODS]).toEqual([
+      { method: "setDisplayMode", feature: "display-mode" },
+      { method: "getDisplayMode", feature: "display-mode" },
+      { method: "setExtraAttributions", feature: "attribution-extras" }
+    ]);
+    // Pro 固有の分だけの表は変えない（この表を自分のメソッドの一覧と比べる実装を壊さない）
+    expect([...LAYER_A_PRO_METHODS]).toEqual([
+      { method: "setDisplayMode", feature: "display-mode" },
+      { method: "getDisplayMode", feature: "display-mode" }
+    ]);
+    for (const { method, feature } of LAYER_A_FEATURE_METHODS) {
+      expect(LAYER_A_FEATURE_NAMES, feature).toContain(feature);
+      expect([...ELEMENT_OWN_METHODS, ...MAPLAT_APP_METHODS] as string[], method).not.toContain(method);
+    }
+    expect(featuresOf("core")["attribution-extras"]).toBe(true);
+    expect(featuresOf("core-pro")["attribution-extras"]).toBe(false);
   });
 
   it("委譲メソッド 46・新設メソッド 8 の表", () => {

@@ -256,8 +256,8 @@ Maplat の内部用です。使わないでください。
     `cacheEnable` を持ちます。地図の準備前は `[]`。
 - `supports(feature: string): boolean`
   - 機能の問い合わせ。地図の準備前でも答え、未知の名前は `false`。MaplatCore では
-    `tile-cache`・`mapbox`・`pointer-move`・`envelopes` が `true`、`display-mode`・
-    `display-mode:map-warp` が `false`。
+    `tile-cache`・`mapbox`・`pointer-move`・`envelopes`・`attribution-extras` が `true`、
+    `display-mode`・`display-mode:map-warp` が `false`。
 - `setEnvelopes(items: EnvelopeSpec[]): void`
   - 地図の範囲を枠線と塗りで描きます:
     `{ mapID, stroke?: { color, width?, lineDash? }, fill?: string }`。現在の古地図は画像の 4 隅、
@@ -276,6 +276,40 @@ Maplat の内部用です。使わないでください。
 
 Pro 専用のメソッド（`setDisplayMode`・`getDisplayMode`）は MaplatCore の要素には
 **定義されていません**。呼ぶ前に `supports("display-mode")` で確かめてください。
+
+### 機能つきのメソッド（`LAYER_A_FEATURE_METHODS`）
+
+対応する機能が `supports()` で偽の実装は、このメソッドを要素に**定義しません**（真の実装では関数です）。
+実装に依らないコードは、呼ぶ前に `supports(機能名)` を確かめてください。
+
+| メソッド | 機能名 | MaplatCore |
+|---|---|---|
+| `setDisplayMode`・`getDisplayMode` | `display-mode` | 無し |
+| `setExtraAttributions` | `attribution-extras` | 有り |
+
+- `setExtraAttributions(owner: string, attributions: readonly string[]): void`（機能名 `attribution-extras`）
+  - 地図の右下の帰属表記の欄に、地図のもの以外の帰属表記（位置検索などの提供元の帰属表記）を足します。
+    `<maplat-app>` の上に重ねる UI の要素や、ページのコードから使います。
+  - `owner` は呼ぶ側の名前です（例: 自分の要素のタグ名）。**`owner` ごとに置き換えます**: 同じ `owner` で
+    呼び直すと前の分は消え、ほかの `owner` の分は変わりません。空の配列で、その `owner` の分を外します。
+  - 値は HTML として読み、提供元の申告と同じ狭い許可表（`sanitizeHtml(html, { profile: "iiif" })`）で洗います
+    （残るタグは `a`・`b`・`br`・`i`・`p`・`small`・`span`・`sub`・`sup`、属性は http(s) の `href` だけ。
+    画像・`class`・`style`・スクリプトは落ちます）。文字列でない値・空の値は無視します。
+  - 欄のいちばん上の段に、1 つの箱（`.maplat-attribution-extra`）として出します。地図の出典の箱とは別です。
+    足した順（`owner` の順、その中は配列の順）に ` | ` で区切って並べ、表示の文字が同じものは 1 回だけ出します
+    （地図の出典の箱に同じ表示の文字があれば、そちらだけに出します）。
+  - 箱は地図の出典と同じ行数（2 行）で切ります。**全文は、呼ぶ側の画面（地図情報の画面など）にも出してください。**
+  - 地図を切り替えても残ります。地図を作る前に呼んでもよく、作った後に出ます。外すのは呼んだ側です。
+  - `providerAttributions` には載らず、`attributionChanged` も出ません（どちらも地図の提供元の申告だけ）。
+
+    ```js
+    const el = document.querySelector("maplat-app");
+    if (el.supports("attribution-extras")) {
+      el.setExtraAttributions("my-search", ['© <a href="https://example.org/">Example Geocoder</a>']);
+      // 結果を消したら外す
+      el.setExtraAttributions("my-search", []);
+    }
+    ```
 
 ### 提供元の申告の出典（MaplatCore だけ）
 
@@ -490,7 +524,8 @@ S      = テンプレートの文字列から {% raw %}…{% endraw %}・{% verb
 `<maplat-app>` の上の層 B の要素を書くときに使います。
 
 - 名前の表: `MAPLAT_APP_TAG`・`MAPLAT_APP_EVENTS`・`ELEMENT_OWN_EVENTS`・`LIFECYCLE_PHASES`・
-  `MAPLAT_APP_METHODS`・`ELEMENT_OWN_METHODS`・`LAYER_A_PRO_METHODS`・`LAYER_A_PRO_EVENTS`・
+  `MAPLAT_APP_METHODS`・`ELEMENT_OWN_METHODS`・`LAYER_A_FEATURE_METHODS`（機能つきのメソッドの全部）・
+  `LAYER_A_PRO_METHODS`（そのうち Pro 固有の分）・`LAYER_A_PRO_EVENTS`・
   `LAYER_A_STATE_PROPERTIES`・`ELEMENT_ATTRIBUTES`・`ELEMENT_PROPERTIES`・`LAYER_A_PRO_ATTRIBUTES`・
   `LAYER_A_PRO_PROPERTIES`・`ELEMENT_STARTUP_KEYS`・`APP_OPTION_ALIASES`・`LAYER_A_FEATURES` /
   `LAYER_A_FEATURE_NAMES` / `featuresOf(implementation)`、層 B の表
@@ -571,8 +606,10 @@ import せず、何も登録しません。Nunjucks（Quyuan の `@c4h/quyuan/te
 - `ConformanceError`
   - 失敗したテストが投げるエラー。
 - 模擬の層 A: `defineMockMaplatApp(tagName?, options?)`・`createMockMaplatAppClass(options?)`・
-  `getMockLayerAController(el)`・`MockLayerAApp`、型 `MockSource`・`MockLayerAOptions`
-  （`{ implementation?, version?, features? }`）。
+  `getMockLayerAController(el)`・`getMockExtraAttributions(el)`・`MockLayerAApp`、型 `MockSource`・
+  `MockLayerAOptions`（`{ implementation?, version?, features? }`）。模擬は、`features` で真にした機能の
+  機能つきのメソッドだけを定義します（`attribution-extras` が真なら `setExtraAttributions`。受けた値は
+  `getMockExtraAttributions(el)` が `owner` ごとに返します）。
 
 ```typescript
 import { describe, it } from 'vitest';

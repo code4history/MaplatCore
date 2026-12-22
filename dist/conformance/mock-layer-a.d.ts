@@ -129,11 +129,17 @@ export declare class MockLayerAApp extends EventTarget implements LayerAImplemen
     /** GPS の状態を中身の都合で変える（handleGPS(false, true) 相当の内部の切替）。 */
     setGpsEnabledInternally(enabled: boolean): void;
 }
+/**
+ * 模擬の要素が setExtraAttributions で受けた帰属表記（owner → 値。足した順）を試験から読む口
+ * （要素の公開面には足さない）。1 度も呼ばれていなければ空。
+ */
+export declare function getMockExtraAttributions(el: HTMLElement): Record<string, string[]>;
 /** 模擬の要素の中身を試験から操る口（要素の公開面には足さない）。作る前・破棄の後は null。 */
 export declare function getMockLayerAController(el: HTMLElement): MockLayerAApp | null;
 /**
  * 模擬の <maplat-app> のクラスを作る。features で supports() の答えを切り替えられる
- * （display-mode を真にすると setDisplayMode / getDisplayMode / modechange・display-mode 属性が付く）。
+ * （display-mode を真にすると setDisplayMode / getDisplayMode / modechange・display-mode 属性が付く。
+ * attribution-extras を真にすると setExtraAttributions が付く）。機能つきのメソッドは、機能が偽なら定義しない。
  */
 export declare function createMockMaplatAppClass(options?: MockLayerAOptions): CustomElementConstructor;
 /** 模擬の <maplat-app> を登録する（既に登録済みなら警告して上書きしない）。登録したクラスを返す。 */
