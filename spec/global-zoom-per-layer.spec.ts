@@ -165,15 +165,21 @@ describe("mapSourceFactory: 全体のズームをレイヤ単位の設定へ写�
 describe("mapSourceFactory: 組み込みの地図をオブジェクトで書いて、レイヤ単位の値を持たせる", () => {
   const noGlobal = { enableCache: false, zoomRestriction: true };
 
+  // 自前の maps/<mapID>.json が無い（404）ことにする。オブジェクトの書き方は、まずそれを読みに行く
+  const noOwnFile = () =>
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: false } as Response);
+
   it("{ mapID: \"gsi\", minZoom } は、文字列の \"gsi\" に全体の minZoom を写したときと同じになる", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const fetchSpy = noOwnFile();
     const byObject: any = await mapSourceFactory({ mapID: "gsi", minZoom: 10 }, noGlobal);
     const byString: any = await mapSourceFactory("gsi", {
       ...noGlobal,
       mercMinZoom: 10,
       mercMaxZoom: 18
     });
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // 文字列の "gsi" は設定ファイルを読まない。オブジェクトは自前の maps/gsi.json を先に探す
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith("maps/gsi.json");
     expect(byObject.mapID).toBe("gsi");
     expect(byObject.minZoom).toBe(10);
     expect(byObject.maxZoom).toBe(18);
@@ -184,14 +190,62 @@ describe("mapSourceFactory: 組み込みの地図をオブジェクトで書い�
   });
 
   it("{ mapID: \"osm\", minZoom } は、組み込みの maxZoom（19）のまま minZoom を持つ", async () => {
+    noOwnFile();
     const source: any = await mapSourceFactory({ mapID: "osm", minZoom: 10 }, noGlobal);
     expect(source.minZoom).toBe(10);
     expect(source.maxZoom).toBe(19);
   });
 
   it("書いた鍵は組み込みの定義より強い（maxZoom を下げられる）", async () => {
+    noOwnFile();
     const source: any = await mapSourceFactory({ mapID: "osm", maxZoom: 17 }, noGlobal);
     expect(source.maxZoom).toBe(17);
+  });
+
+  it("自前の maps/<mapID>.json が読めるなら、組み込みの定義ではなくそれを使う（従来どおり）", async () => {
+    const own = {
+      mapID: "gsi",
+      maptype: "base",
+      thumbnail: "own/gsi-thumb.png",
+      url: "https://example.test/own/{z}/{x}/{y}.png",
+      minZoom: 3,
+      maxZoom: 15
+    };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...own })
+    } as Response);
+    const source: any = await mapSourceFactory({ mapID: "gsi", minZoom: 10 }, noGlobal);
+    expect(fetchSpy).toHaveBeenCalledWith("maps/gsi.json");
+    expect(source.thumbnail).toBe("own/gsi-thumb.png");
+    expect(source.maxZoom).toBe(15);
+    expect(source.minZoom).toBe(10);
+  });
+
+  it("自前の設定ファイルが 200 でも JSON でないとき（SPA の index.html など）は、組み込みの定義で作る", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => {
+        throw new SyntaxError("Unexpected token <");
+      }
+    } as unknown as Response);
+    const source: any = await mapSourceFactory({ mapID: "gsi", minZoom: 10 }, noGlobal);
+    expect(source.maxZoom).toBe(18);
+    expect(source.minZoom).toBe(10);
+  });
+
+  it("自前の設定ファイルの取得が失敗（通信エラー）したときも、組み込みの定義で作る", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+    const source: any = await mapSourceFactory({ mapID: "osm", minZoom: 10 }, noGlobal);
+    expect(source.maxZoom).toBe(19);
+    expect(source.minZoom).toBe(10);
+  });
+
+  it("組み込みでない mapID は、設定ファイルが読めなければ従来どおり失敗する（組み込みへ落とさない）", async () => {
+    noOwnFile();
+    await expect(
+      mapSourceFactory({ mapID: "my_tms_map", minZoom: 10 }, noGlobal)
+    ).rejects.toThrow("Fail to load map json");
   });
 
   it("settingFile がある要素は組み込みとして扱わず、設定ファイルを読む", async () => {

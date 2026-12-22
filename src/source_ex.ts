@@ -145,6 +145,9 @@ function dropGlobalZoomKeys(options: any) {
 /**
  * 組み込みの地図をオブジェクトで書いた要素か（例: { "mapID": "osm", "minZoom": 10 }）。
  * maptype・settingFile・noload のどれかがあれば、自前の地図の定義なので組み込みとして扱わない。
+ * ここで true でも、同じ mapID の自前の maps/<mapID>.json があれば、そちらを先に使う
+ * （以前からこの書き方は maps/<mapID>.json を読んでいたので、読めた設定は変えない）。
+ * 組み込みの定義へ落とすのは、その設定ファイルが読めなかったときだけ。
  */
 function isBundledBaseObject(options: any): boolean {
   return (
@@ -157,13 +160,15 @@ function isBundledBaseObject(options: any): boolean {
   );
 }
 
-export async function mapSourceFactory(options: any, commonOptions: any) {
+export async function mapSourceFactory(options: any, commonOptions: any): Promise<any> {
+  let bundledFallback: any;
   if (typeof options === "string") {
     // baseDict エントリを破壊的に書き換えない
     options = { ...(baseDict as any)[options] };
   } else if (isBundledBaseObject(options)) {
-    // 組み込みの地図（"osm"・"gsi" など）のオブジェクトの書き方。組み込みの定義に、書かれた鍵を重ねる
-    options = { ...(baseDict as any)[options.mapID], ...options };
+    // 組み込みの地図（"osm"・"gsi" など）のオブジェクトの書き方。自前の maps/<mapID>.json が読めればそれを使い、
+    // 読めなければ組み込みの定義に、書かれた鍵を重ねて使う（この控えは Object.assign で書き換わる前に取る）
+    bundledFallback = { ...(baseDict as any)[options.mapID], ...options };
   }
 
   options = normalizeArg(Object.assign(options, commonOptions));
@@ -235,12 +240,18 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
 
   const url = options.settingFile || `maps/${options.mapID}.json`;
 
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error("Fail to load map json");
+  let resp: any;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error("Fail to load map json");
+    }
+    resp = await response.json();
+  } catch (e) {
+    // 組み込みの地図をオブジェクトで書いたのに自前の設定ファイルが無いときは、組み込みの定義で作る
+    if (bundledFallback) return mapSourceFactory(bundledFallback, commonOptions);
+    throw e;
   }
-
-  const resp = await response.json();
   options = normalizeArg(Object.assign(resp, options));
   options.label = options.label || resp.year;
   if (!options.maptype) options.maptype = "maplat";

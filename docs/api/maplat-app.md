@@ -188,7 +188,11 @@ settings. If you do not use `zoomRestriction`, the global values were never
 used, so just delete the two keys (adding them to a source would change that
 source's tile zoom range).
 A bundled base map written as a string (`"gsi"`, `"osm"`, ...) takes the values
-in object form:
+in object form. The object form first tries your own `maps/<mapID>.json` (as it
+always has) and lays the keys you wrote over the bundled definition only when
+that file cannot be loaded (this costs one extra request for
+`maps/<mapID>.json`). An entry with `settingFile` or `maptype` is treated as
+your own definition and never looks at the bundled one:
 
 ```json
 "sources": [
