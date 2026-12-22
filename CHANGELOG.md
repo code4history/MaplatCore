@@ -4,10 +4,6 @@
 
 ## [Unreleased]
 
-### Added
-- `src/iiif/manifest.ts` にライセンスの注記の対応表 `IIIF_LICENSE_NOTE_KEYS`（`license` → `licenseNote`・`dataLicense` → `dataLicenseNote`）を追加し、`resolveIiifMetadata` はこの表の鍵に注記を書くようにした（対応はこれまで関数の中の直書きだった）。MaplatEditor の規則「鍵の名前 ＋ Note」と同じ結果になることを `spec/iiif-manifest.spec.ts` で固定した。公開 API は変わらない。Editor 側でこの表を読むようにするのは別途
-- Added the license note table `IIIF_LICENSE_NOTE_KEYS` (`license` → `licenseNote`, `dataLicense` → `dataLicenseNote`) to `src/iiif/manifest.ts`; `resolveIiifMetadata` now writes the note under the key from that table (the mapping used to be hardcoded inside the function). `spec/iiif-manifest.spec.ts` pins that the result matches MaplatEditor's "key name + `Note`" rule. The public API is unchanged; having the editor read this table is a separate change.
-
 ### Fixed
 - 初めて開いたページのタイルキャッシュを守る「Service Worker の制御を待つ」処理を、上限 3 秒にし、Service Worker の登録が無いときは待たないようにした（前は上限 5 秒で、登録の確認に約 0.3 秒待っていた）。`enableCache` なのに Service Worker の登録が無いとき・待っても 3 秒以内に制御が来なかったときは、`console.warn` をそれぞれ 1 回だけ出す。e2e（Chromium・再試行なし）で、制御前に `Weiwudi.registerMap` を呼ぶと読み直すまでキャッシュが効かないこと（陽性対照）と、本番経路では初回でもキャッシュが効くことを確かめた
 - The wait that protects first-visit tile cache is now capped at 3 seconds (was 5) and is skipped entirely when there is no Service Worker registration (it used to spend about 0.3 s looking for one). When `enableCache` is on but no Service Worker is registered, or when control does not arrive within 3 seconds, `console.warn` reports it once. An e2e (Chromium, no retries) confirms both that calling `Weiwudi.registerMap` before control leaves the cache off until reload (positive control) and that the production path caches on the first visit.
@@ -39,6 +35,8 @@
 - The ES module build is now two files: `dist/maplat_core.js` and a chunk (`dist/index-*.js`) loaded dynamically for maps in CRSs other than 3857 and 4326. Shipping only `maplat_core.js` makes that chunk 404 for such maps; ship the whole `dist/` directory (the UMD build is still one file).
 
 ### Added
+- `src/iiif/manifest.ts` にライセンスの注記の対応表 `IIIF_LICENSE_NOTE_KEYS`（`license` → `licenseNote`・`dataLicense` → `dataLicenseNote`）を追加し、`resolveIiifMetadata` はこの表の鍵に注記を書くようにした（対応はこれまで関数の中の直書きだった）。MaplatEditor の規則「鍵の名前 ＋ Note」と同じ結果になることを `spec/iiif-manifest.spec.ts` で固定した。公開 API は変わらない。Editor 側でこの表を読むようにするのは別途
+- Added the license note table `IIIF_LICENSE_NOTE_KEYS` (`license` → `licenseNote`, `dataLicense` → `dataLicenseNote`) to `src/iiif/manifest.ts`; `resolveIiifMetadata` now writes the note under the key from that table (the mapping used to be hardcoded inside the function). `spec/iiif-manifest.spec.ts` pins that the result matches MaplatEditor's "key name + `Note`" rule. The public API is unchanged; having the editor read this table is a separate change.
 - `@maplat/core/common` にプラグイン manifest と context の型定義（`PluginManifest`・`PluginKind`・`PluginSlotName`・`PluginCommandPlace`・`PluginCommand`・`EditorContributions`・`EditorActionDeclaration`・`EditorSourceDeclaration`・`CorePluginContext`・`UiPluginContext`・`PluginContext`・`MaplatPluginElement`）を追加（型のみ。実行時のコードは変わらない）
 - エディタのパネル宣言の型（`EditorPanelDeclaration`・`EditorPanelContributions`）を `@maplat/core/common` に追加（型のみ。実行時のコードは変わらない）。`EditorContributions` に `panelVersion?: number` を足し、`panels?: unknown` は残した。検証後の `EditorPanelContributions` は `panelVersion: 1` と非空の `panels` 配列だけを受け付ける。`place` は文字列のまま。値の中身を判定する実行時の検証器はこのパッケージに持たない
 - Added editor panel declaration types (`EditorPanelDeclaration`, `EditorPanelContributions`) to `@maplat/core/common` (types only; runtime code unchanged). `EditorContributions` now also has `panelVersion?: number` while `panels?: unknown` stays. The post-validation `EditorPanelContributions` accepts only `panelVersion: 1` and a non-empty `panels` array, and `place` remains a string. No runtime validator for the values ships in this package.
