@@ -118,6 +118,11 @@ export declare const ATTRIBUTION_MAX_LINES = 2;
  */
 export declare function sanitizeSourceAttributions(texts: readonly string[]): string[];
 /**
+ * 足す帰属表記（setExtraAttributions の引数）を、控える形にそろえる。
+ * 文字列でないもの・空白だけのものは捨て、前後の空白を落とし、同じ値は 1 回だけにする。配列でなければ空。
+ */
+export declare function normalizeExtraAttributions(attributions: unknown): string[];
+/**
  * source の並びから、表示する出典の文字列（言語を選んだもの・空と重複を除いたもの）を作る。
  * 地図の設定の `attr` が無い source は、dynamic（提供元の申告として読んだ出典）の値を使う。
  * Google の地図は `attr` があっても dynamic（copyright）を先に出す。
@@ -150,6 +155,16 @@ export declare class AttributionDisplay {
      * 地図の定義の attr は載せない（getMapMeta で取れる）。並びは表示の順（前面 → 重ね地図 → 背面）。
      */
     get providerAttributions(): ProviderAttribution[];
+    /**
+     * 足した帰属表記（狭い許可表で洗った HTML。owner の足した順。空のもの・表示の文字が同じものは除く）。
+     * 地図の出典と同じものも除かない（箱に描くときだけ除く）。試験と診断用。
+     */
+    get extraAttributions(): string[];
+    /**
+     * 地図のもの以外の帰属表記を足す。owner ごとに置き換える（ほかの owner の分は変わらない）。
+     * 空（洗う前の値が 1 つも無い）ならその owner の分を外す。providerAttributions は変わらない。
+     */
+    setExtras(owner: string, attributions: readonly string[]): void;
     /** 今の言語で出典の文字列を返す（試験と診断用）。 */
     get texts(): string[];
     /**

@@ -21,6 +21,9 @@
 // "clearly be disassociated"）。
 // Google の copyright 以外の箱は ATTRIBUTION_MAX_LINES 行までにし、超えた分は「…」で切る。全文は UI の地図情報などで
 // 見せることを想定する（今の版の <maplat-ui> の地図情報は今の地図のメタデータしか出さない）。
+// 地図のもの以外の帰属表記（位置検索などの提供元のもの。<maplat-app> の setExtraAttributions で足す）は、
+// いちばん上の段に、別の 1 つの箱として出す。外の値として、提供元の申告と同じ狭い許可表で洗い、同じ行数で切る。
+// 地図を切り替えても残る（足した側が外すまで出す）。providerAttributions・attributionChanged には載せない。
 import browserLanguage from "./browserlanguage";
 import { MAPLAT_UI_TAG } from "./element_contract";
 import { GOOGLE_MAPS_LOGO_DARK_OUTLINE, GOOGLE_MAPS_LOGO_LIGHT_OUTLINE } from "./google_maps_logo";
@@ -288,6 +291,21 @@ function displayText(html: string): string {
  */
 export function sanitizeSourceAttributions(texts: readonly string[]): string[] {
   return texts.map(text => sanitizeHtml(text, { profile: "iiif" }).trim()).filter(html => html !== "");
+}
+
+/**
+ * 足す帰属表記（setExtraAttributions の引数）を、控える形にそろえる。
+ * 文字列でないもの・空白だけのものは捨て、前後の空白を落とし、同じ値は 1 回だけにする。配列でなければ空。
+ */
+export function normalizeExtraAttributions(attributions: unknown): string[] {
+  if (!Array.isArray(attributions)) return [];
+  const result: string[] = [];
+  for (const value of attributions) {
+    if (typeof value !== "string") continue;
+    const text = value.trim();
+    if (text && !result.includes(text)) result.push(text);
+  }
+  return result;
 }
 
 /** 表示する出典 1 つ。 */
@@ -565,6 +583,9 @@ export class AttributionDisplay {
   // 読むのは providerAttributionKind が決まる source だけ（ライブラリの既定値は読まない）。
   // 外の値なので、描くときに狭い許可表で洗う（sanitizeSourceAttributions）
   #dynamic = new Map<AttributionSourceLike, readonly string[]>();
+  // 地図のもの以外の帰属表記（setExtras で足されたもの。owner → 元の値。足した順）。
+  // 外の値なので、描くときに狭い許可表で洗う。update（地図の切り替え）では消さない
+  #extras = new Map<string, readonly string[]>();
   // 最後に知らせた providerAttributions（比べる形）。変わったときだけ ATTRIBUTION_CHANGED_EVENT を出す
   #notifiedProviders = "[]";
   #observer: MutationObserver | null = null;
@@ -606,6 +627,46 @@ export class AttributionDisplay {
       if (attributions.length > 0) result.push({ mapID, attributions });
     }
     return result;
+  }
+
+  /**
+   * 足した帰属表記（狭い許可表で洗った HTML。owner の足した順。空のもの・表示の文字が同じものは除く）。
+   * 地図の出典と同じものも除かない（箱に描くときだけ除く）。試験と診断用。
+   */
+  get extraAttributions(): string[] {
+    return this.#extraEntries(new Set()).map(entry => entry.html);
+  }
+
+  /**
+   * 地図のもの以外の帰属表記を足す。owner ごとに置き換える（ほかの owner の分は変わらない）。
+   * 空（洗う前の値が 1 つも無い）ならその owner の分を外す。providerAttributions は変わらない。
+   */
+  setExtras(owner: string, attributions: readonly string[]): void {
+    if (this.#disposed) return;
+    const texts = normalizeExtraAttributions(attributions);
+    const previous = this.#extras.get(owner);
+    if (texts.length === 0) {
+      if (!previous) return;
+      this.#extras.delete(owner);
+    } else {
+      if (previous && previous.length === texts.length && previous.every((t, i) => t === texts[i])) return;
+      this.#extras.set(owner, texts);
+    }
+    this.render();
+  }
+
+  /** 足した帰属表記を、洗って、表示の文字が同じもの（seen にあるものも）を除いて並べる。 */
+  #extraEntries(seen: Set<string>): AttributionEntry[] {
+    const lists: AttributionEntry[][] = [];
+    for (const texts of this.#extras.values()) {
+      const list: AttributionEntry[] = [];
+      for (const text of texts) {
+        const [html] = sanitizeSourceAttributions([text]);
+        if (html) list.push({ text, html, key: displayText(html) || html });
+      }
+      lists.push(list);
+    }
+    return uniqueEntries(lists, seen);
   }
 
   /** 今の言語で出典の文字列を返す（試験と診断用）。 */
@@ -705,9 +766,12 @@ export class AttributionDisplay {
       this.#dynamic,
       this.#overlays
     );
-    // 上から: 重ね地図の箱、背景地図の箱、（Google の地図のあいだは）ロゴと Google の copyright の行
+    // 足した帰属表記。地図の出典の箱に同じ表示の文字があれば、そちらに任せて重ねない
+    const extra = this.#extraEntries(new Set([...google, ...base, ...overlay].map(entry => entry.key)));
+    // 上から: 足した帰属表記の箱、重ね地図の箱、背景地図の箱、（Google の地図のあいだは）ロゴと Google の copyright の行
     const children: HTMLElement[] = [];
     for (const [entries, role] of [
+      [extra, "extra"],
       [overlay, "overlay"],
       [base, "base"]
     ] as const) {
@@ -814,6 +878,7 @@ export class AttributionDisplay {
     this.#sources = [];
     this.#overlays = [];
     this.#dynamic.clear();
+    this.#extras.clear();
     this.element.remove();
   }
 

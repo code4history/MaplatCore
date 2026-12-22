@@ -18,6 +18,9 @@ import type {
   Localized,
   MaplatPluginElement,
   MaplatUiElement,
+  MaplatAppElement as MaplatAppElementContract,
+  MaplatAppAttributionExtrasMethods,
+  LayerAFeatureMethodName,
   PluginCommand,
   PluginCommandPlace,
   PluginContext,
@@ -163,6 +166,13 @@ describe("@maplat/core/common の公開物", () => {
     expectTypeOf<PluginCommandPlace>().toEqualTypeOf<"menu" | "toolbar">();
     expectTypeOf<PluginCommand["action"]>().toEqualTypeOf<"panel" | "call">();
     expectTypeOf<PluginContext>().toEqualTypeOf<UiPluginContext>();
+    // 帰属表記を足す口は専用の interface（全実装が持つ MaplatAppElement には入れない）
+    expectTypeOf<MaplatAppAttributionExtrasMethods["setExtraAttributions"]>().toEqualTypeOf<
+      (owner: string, attributions: readonly string[]) => void
+    >();
+    expectTypeOf<MaplatAppElementContract>().not.toHaveProperty("setExtraAttributions");
+    expectTypeOf<LayerAFeatureMethodName>().toEqualTypeOf<"setDisplayMode" | "getDisplayMode" | "setExtraAttributions">();
+    expectTypeOf<MaplatUiElement["enableSearch"]>().toEqualTypeOf<boolean | undefined>();
     expectTypeOf<CorePluginContext["manifest"]>().toEqualTypeOf<PluginManifest>();
     expectTypeOf<UiPluginContext["i18n"]>().toEqualTypeOf<Pick<MaplatUiElement, "t" | "translateText" | "currentLang">>();
     expectTypeOf<MaplatPluginElement["activate"]>().toEqualTypeOf<
@@ -391,7 +401,20 @@ describe("@maplat/core/common の公開物", () => {
       "tile-cache": true,
       mapbox: true,
       "pointer-move": true,
-      envelopes: true
+      envelopes: true,
+      "attribution-extras": true
+    });
+    expect(common.featuresOf("core-pro")["attribution-extras"]).toBe(false);
+    expect(common.LAYER_A_FEATURE_METHODS.map(d => d.method)).toEqual([
+      "setDisplayMode",
+      "getDisplayMode",
+      "setExtraAttributions"
+    ]);
+    expect(common.LAYER_A_PRO_METHODS.map(d => d.method)).toEqual(["setDisplayMode", "getDisplayMode"]);
+    expect(common.MAPLAT_UI_ATTRIBUTES.find(d => d.attr === "enable-search")).toEqual({
+      attr: "enable-search",
+      prop: "enableSearch",
+      kind: "boolean"
     });
     expect(common.LAYER_A_PRO_ATTRIBUTES.map(d => d.attr)).toEqual(["display-mode"]);
     expect(typeof common.MaplatAppElementBase).toBe("function");

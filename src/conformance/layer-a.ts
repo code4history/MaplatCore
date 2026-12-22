@@ -20,7 +20,7 @@ import {
   ELEMENT_PROPERTIES,
   LAYER_A_FEATURE_NAMES,
   LAYER_A_PRO_ATTRIBUTES,
-  LAYER_A_PRO_METHODS,
+  LAYER_A_FEATURE_METHODS,
   LIFECYCLE_PHASES,
   MAPLAT_APP_METHODS,
   MAPLAT_APP_TAG,
@@ -991,11 +991,26 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     same(el.supports("conformance-no-such-feature"), false, "supports(unknown)");
   });
 
-  add("A-機能", "supports() が偽の Pro 固有メソッドは要素に無い（真なら関数）", async () => {
+  add("A-機能", "supports() が偽の機能つきのメソッドは要素に無い（真なら関数）", async () => {
     const el = document.createElement(tag) as El;
-    for (const { method, feature } of LAYER_A_PRO_METHODS) {
+    for (const { method, feature } of LAYER_A_FEATURE_METHODS) {
       same(typeof el[method], el.supports(feature) ? "function" : "undefined", `typeof ${method}`);
     }
+  });
+
+  add("A-機能", "setExtraAttributions() は（持つ実装なら）地図を作る前でも後でも例外を出さない", async ctx => {
+    const bare = document.createElement(tag) as El;
+    if (!bare.supports("attribution-extras")) return;
+    // 作る前（接続していない要素）
+    bare.setExtraAttributions("conformance", ["© Conformance"]);
+    bare.setExtraAttributions("conformance", []);
+    const el = ctx.mount();
+    await el.ready;
+    same(el.setExtraAttributions("conformance", ["© Conformance", '<a href="https://example.org/">example</a>']), undefined, "return value");
+    el.setExtraAttributions("conformance-2", ["© Conformance 2"]);
+    el.setExtraAttributions("conformance", []);
+    el.setExtraAttributions("conformance-2", []);
+    el.setExtraAttributions("conformance-none", []);
   });
 
   add("A-機能", "未対応の Pro 固有の属性・プロパティはキーごとに 1 回警告して無視する", async ctx => {
