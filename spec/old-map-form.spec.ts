@@ -103,7 +103,8 @@ describe("変換の形の切り替え（既定・URL・設定）", () => {
     expect(byId.morioka_ndl.settingFile).toBe("maps-c/morioka_ndl.json");
     expect(byId.morioka.settingFile).toBe("maps-c/morioka.json");
     expect(byId.morioka_ndl_affine.settingFile).toBeUndefined();
-    expect(c.sources.filter(s => typeof s === "string")).toEqual(["gsi", "osm"]);
+    expect(byId.gsi).toEqual({ mapID: "gsi", minZoom: 10 });
+    expect(byId.osm).toEqual({ mapID: "osm", minZoom: 10 });
   });
 
   it("v2 は設定を変えない（元の maps/ を読む）。estimates が無いときも変えない", () => {

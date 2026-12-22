@@ -24,7 +24,9 @@ interface AppData {
     homePosition?: Coordinate;
     defaultZoom?: number;
     zoomRestriction?: boolean;
+    /** @deprecated 全体の最大・最小ズームは非推奨。レイヤ単位の設定（各ソースの minZoom）へ寄せる。2.0 で削除 */
     minZoom?: number;
+    /** @deprecated 全体の最大・最小ズームは非推奨。レイヤ単位の設定（各ソースの maxZoom）へ寄せる。2.0 で削除 */
     maxZoom?: number;
     appName?: string;
     fakeGps?: Coordinate;

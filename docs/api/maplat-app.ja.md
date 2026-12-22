@@ -160,6 +160,26 @@ import '@maplat/core/element';    // <maplat-app> を登録する（副作用 im
 
 `fakeGps` / `fakeRadius` も読みません（警告なし。偽 GPS は `fake` だけで決まります）。
 
+設定ファイルの `minZoom`・`maxZoom`（全体の最大・最小ズーム）も次のメジャー版（2.0）で
+削除します。書かれているとキーごとに 1 回だけ警告し、この版では従来どおり、`zoomRestriction`
+のときに持たない WMTS 系のソースの `minZoom`・`maxZoom` へ写して使います（表示は変わりません）。
+移行は、`zoomRestriction` を使っているなら、これらの値を各ソースの設定（レイヤ単位の
+`minZoom`・`maxZoom`）に書くこと。`zoomRestriction` を使っていないなら、全体の値はもともと
+使われていないので、2 キーを消すだけで済みます（ソースに書き足すと、そのソースのタイルの
+ズームの範囲が変わります）。
+文字列で書いた組み込みの地図（`"gsi"`・`"osm"` など）は、オブジェクトの書き方にして値を持たせます。
+オブジェクトの書き方は、まず自前の `maps/<mapID>.json` を探し（従来と同じ）、読めなかったときだけ
+組み込みの定義に書いた鍵を重ねて使います（その場合 `maps/<mapID>.json` の取得の要求が 1 回余分に出ます）。
+`settingFile` か `maptype` を書いた要素は、組み込みを探さず自前の定義として扱います。
+
+```json
+"sources": [
+  { "mapID": "my_tms_map", "minZoom": 10, "maxZoom": 18 },
+  { "mapID": "gsi", "minZoom": 10 },
+  { "mapID": "osm", "minZoom": 10 }
+]
+```
+
 `MaplatApp` クラスは設定ファイルのこれらのキーを読み続けますが、次のメジャー版（2.0）で
 廃止する旨を警告します。
 
