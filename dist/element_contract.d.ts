@@ -553,6 +553,7 @@ export interface MaplatUiElement extends HTMLElement {
     enableBorder: boolean | undefined;
     enableHideMarker: boolean | undefined;
     enableMarkerList: boolean | undefined;
+    enableSearch: boolean | undefined;
     enablePoiHtmlNoScroll: boolean | undefined;
     presentationMode: boolean | undefined;
     stateUrl: boolean | undefined;

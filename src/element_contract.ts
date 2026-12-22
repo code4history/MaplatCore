@@ -427,6 +427,7 @@ export const MAPLAT_UI_ATTRIBUTES: readonly AttrDef[] = [
   { attr: "enable-border", prop: "enableBorder", kind: "boolean" },
   { attr: "enable-hide-marker", prop: "enableHideMarker", kind: "boolean" },
   { attr: "enable-marker-list", prop: "enableMarkerList", kind: "boolean" },
+  { attr: "enable-search", prop: "enableSearch", kind: "boolean" },
   { attr: "enable-poi-html-no-scroll", prop: "enablePoiHtmlNoScroll", kind: "boolean" },
   { attr: "presentation-mode", prop: "presentationMode", kind: "boolean" },
   { attr: "state-url", prop: "stateUrl", kind: "boolean", startup: true },
@@ -898,6 +899,7 @@ export interface MaplatUiElement extends HTMLElement {
   enableBorder: boolean | undefined;
   enableHideMarker: boolean | undefined;
   enableMarkerList: boolean | undefined;
+  enableSearch: boolean | undefined;
   enablePoiHtmlNoScroll: boolean | undefined;
   presentationMode: boolean | undefined;
   stateUrl: boolean | undefined;
