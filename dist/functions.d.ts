@@ -21,6 +21,21 @@ export declare function warnMaplatAppDeprecated(): void;
  * @internal
  */
 export declare function resetMaplatAppDeprecationWarning(): void;
+/**
+ * アプリの設定の全体の最大・最小ズーム（minZoom / maxZoom）が書かれているとき、
+ * キーごとに 1 回だけ「非推奨で次のメジャー版（2.0）で削除する」旨を知らせる。
+ * 呼ぶのは prepareMap（アプリの設定を読むところ）だけ。
+ */
+export declare function warnGlobalZoomSettingsDeprecated(appData: {
+    minZoom?: unknown;
+    maxZoom?: unknown;
+} | null | undefined): void;
+/**
+ * 「1 回だけ」の記憶を戻す（テストの間の初期化用）。
+ * warnGlobalZoomSettingsDeprecated の付属品で、公開面ではない（@maplat/core の入口からは出さない）。
+ * @internal
+ */
+export declare function resetGlobalZoomSettingsDeprecationWarnings(): void;
 export declare function createElement(domStr: string): ChildNode[];
 export declare function normalizeDegree(degree: number): number;
 export declare function createMapInfo(source: any): any;

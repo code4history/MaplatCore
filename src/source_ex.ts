@@ -114,6 +114,26 @@ const baseDict = {
 };
 
 const checkMapTypeIsWMTS = (maptype?: string) => (maptype || '').match(/^(?:base|overlay|google(?:_(?:roadmap|satellite|hybrid|terrain))?|mapbox|maplibre|osm)$/);
+
+/**
+ * 全体の最大・最小ズーム（mercMinZoom / mercMaxZoom。アプリの設定の minZoom / maxZoom の写し）を、
+ * 持たないレイヤの minZoom / maxZoom に写す。zoomRestriction のときだけ（表示を従来のまま保つため）。
+ * 写すのは WMTS 系のレイヤだけで、古地図は画像から maxZoom を決め、minZoom は地図の設定が正本なので写さない。
+ * ここでのみ全体の値を使い、以降はレイヤ単位の設定だけを見る（dropGlobalZoomKeys で全体の鍵を落とす）。
+ */
+function writeGlobalZoomIntoLayer(options: any) {
+  if (options.zoomRestriction) {
+    options.maxZoom = options.maxZoom || options.mercMaxZoom;
+    options.minZoom = options.minZoom || options.mercMinZoom;
+  }
+}
+
+/** 全体の最大・最小ズームの鍵（mercMinZoom / mercMaxZoom / zoomRestriction）を options から落とす */
+function dropGlobalZoomKeys(options: any) {
+  delete options.zoomRestriction;
+  delete options.mercMaxZoom;
+  delete options.mercMinZoom;
+}
 // provider（google/mapbox/maplibre）は
 // Maplat 同梱タイルのテンプレート url を持たない。自動補完すると ol/source/Google.js の
 // baseUrl(= options.url || 'https://tile.googleapis.com/') を汚染し、Google Maps Platform への
@@ -122,10 +142,33 @@ const checkMapTypeIsWMTS = (maptype?: string) => (maptype || '').match(/^(?:base
 // 対象から除外する（isProviderMapType の定義は source/mixin.ts が正本。addCommonOptions 経由で
 // mapbox/maplibre にも同じ判定を効かせる必要があるため）
 
-export async function mapSourceFactory(options: any, commonOptions: any) {
+/**
+ * 組み込みの地図をオブジェクトで書いた要素か（例: { "mapID": "osm", "minZoom": 10 }）。
+ * maptype・settingFile・noload のどれかがあれば、自前の地図の定義なので組み込みとして扱わない。
+ * ここで true でも、同じ mapID の自前の maps/<mapID>.json があれば、そちらを先に使う
+ * （以前からこの書き方は maps/<mapID>.json を読んでいたので、読めた設定は変えない）。
+ * 組み込みの定義へ落とすのは、その設定ファイルが読めなかったときだけ。
+ */
+function isBundledBaseObject(options: any): boolean {
+  return (
+    !!options &&
+    typeof options.mapID === "string" &&
+    Object.prototype.hasOwnProperty.call(baseDict, options.mapID) &&
+    options.maptype == null &&
+    options.settingFile == null &&
+    !options.noload
+  );
+}
+
+export async function mapSourceFactory(options: any, commonOptions: any): Promise<any> {
+  let bundledFallback: any;
   if (typeof options === "string") {
     // baseDict エントリを破壊的に書き換えない
     options = { ...(baseDict as any)[options] };
+  } else if (isBundledBaseObject(options)) {
+    // 組み込みの地図（"osm"・"gsi" など）のオブジェクトの書き方。自前の maps/<mapID>.json が読めればそれを使い、
+    // 読めなければ組み込みの定義に、書かれた鍵を重ねて使う（この控えは Object.assign で書き換わる前に取る）
+    bundledFallback = { ...(baseDict as any)[options.mapID], ...options };
   }
 
   options = normalizeArg(Object.assign(options, commonOptions));
@@ -157,14 +200,8 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
     }
     delete options.homePos;
     delete options.defZoom;
-    if (options.zoomRestriction) {
-      options.maxZoom = options.maxZoom || options.mercMaxZoom;
-      options.minZoom = options.minZoom || options.mercMinZoom;
-    }
-    options.zoomRestriction =
-      options.mercMaxZoom =
-      options.mercMinZoom =
-      undefined;
+    writeGlobalZoomIntoLayer(options);
+    dropGlobalZoomKeys(options);
     if (!options.imageExtension) options.imageExtension = "jpg";
     if (isProviderMapType(options.maptype)) {
       // 自動補完を止めるだけでは足りない。data.url に手動値が
@@ -186,7 +223,7 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
     await obj.initialWait;
     return obj;
   } else if (options.noload) {
-    options.mercMaxZoom = options.mercMinZoom = undefined;
+    dropGlobalZoomKeys(options);
     // IIIF Image の地図だけ、URL の関数を解決してから作る（それ以外は await を挟まない）
     const iiifNoload = wantsIiifDelivery(options);
     if (iiifNoload) {
@@ -203,12 +240,18 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
 
   const url = options.settingFile || `maps/${options.mapID}.json`;
 
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error("Fail to load map json");
+  let resp: any;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error("Fail to load map json");
+    }
+    resp = await response.json();
+  } catch (e) {
+    // 組み込みの地図をオブジェクトで書いたのに自前の設定ファイルが無いときは、組み込みの定義で作る
+    if (bundledFallback) return mapSourceFactory(bundledFallback, commonOptions);
+    throw e;
   }
-
-  const resp = await response.json();
   options = normalizeArg(Object.assign(resp, options));
   options.label = options.label || resp.year;
   if (!options.maptype) options.maptype = "maplat";
@@ -233,14 +276,8 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
     }
     delete options.homePos;
     delete options.defZoom;
-    if (options.zoomRestriction) {
-      options.maxZoom = options.maxZoom || options.mercMaxZoom;
-      options.minZoom = options.minZoom || options.mercMinZoom;
-    }
-    options.zoomRestriction =
-      options.mercMaxZoom =
-      options.mercMinZoom =
-      undefined;
+    writeGlobalZoomIntoLayer(options);
+    dropGlobalZoomKeys(options);
     if (!options.imageExtension) options.imageExtension = "jpg";
     if (isProviderMapType(options.maptype)) {
       // 手動値からの汚染防止（上の分岐と同型。設定 json 経由の読み込み経路）
@@ -265,6 +302,7 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
     }
   }
 
+  dropGlobalZoomKeys(options);
   delete options.homePos;
   delete options.defZoom;
   if (!options.imageExtension) options.imageExtension = "jpg";
