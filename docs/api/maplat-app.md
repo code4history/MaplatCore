@@ -182,8 +182,11 @@ The setting-file keys `minZoom` / `maxZoom` (the global zoom range) will also be
 removed in the next major version (2.0). A file that still has one gets one
 warning per key; in this version they still work as before: under
 `zoomRestriction` they are written into the `minZoom` / `maxZoom` of WMTS-style
-sources that do not have their own (the display is unchanged). To migrate,
-write those values in each source's own per-layer settings.
+sources that do not have their own (the display is unchanged). To migrate, if
+you use `zoomRestriction`, write those values in each source's own per-layer
+settings. If you do not use `zoomRestriction`, the global values were never
+used, so just delete the two keys (adding them to a source would change that
+source's tile zoom range).
 
 The `MaplatApp` class still reads these keys from the setting file but warns
 that this is deprecated and will be removed in the next major version (2.0).
