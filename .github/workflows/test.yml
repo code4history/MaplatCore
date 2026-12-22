@@ -56,14 +56,11 @@ jobs:
         run: pnpm run build
 
       # 検査は dist/ に絞る: CI 用の pnpm-workspace.yaml など未追跡のファイルがあるため。
-      # 上流の master をつないでいる間は、sourcemap の中の上流のパスがつなぎ先に変わるので .map を外す
-      # （公開の前に ci/upstream-links.json を空にすると .map も含めて確かめる）
+      # sourcemap の sources は上流をつないでいてもいなくても同じ形になる（scripts/sourcemap-paths.mjs）ので、
+      # .map も含めて確かめる
       - name: Check tracked dist is up to date
         run: |
           SPEC="dist"
-          if [ "$(node -p "require('./ci/upstream-links.json').length")" != "0" ]; then
-            SPEC="dist :(exclude)dist/*.map"
-          fi
           if [ -n "$(git status --porcelain -- $SPEC)" ]; then
             git status --porcelain -- $SPEC
             echo "::error::追跡している dist/ がソースと一致しません。standalone の clone で cp ci/pnpm-workspace.ci.yaml pnpm-workspace.yaml && pnpm install --frozen-lockfile && pnpm run build を実行し、dist/ を同じ commit に含めてください（親の作業場所で build した dist は CI と一致しません）"

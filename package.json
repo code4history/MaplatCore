@@ -40,10 +40,11 @@
   ],
   "scripts": {
     "dev": "vite --host",
-    "build": "cross-env BUILD_MODE=package vite build && cross-env BUILD_MODE=element vite build && cross-env BUILD_MODE=common vite build && cross-env BUILD_MODE=conformance vite build && cross-env BUILD_MODE=template vite build && node scripts/verify-common-bundle.mjs",
+    "build": "cross-env BUILD_MODE=package vite build && cross-env BUILD_MODE=element vite build && cross-env BUILD_MODE=common vite build && cross-env BUILD_MODE=conformance vite build && cross-env BUILD_MODE=template vite build && node scripts/verify-common-bundle.mjs && node scripts/verify-dist-paths.mjs",
     "verify:common": "node scripts/verify-common-bundle.mjs",
+    "verify:dist-paths": "node scripts/verify-dist-paths.mjs",
     "build:demo": "vite build",
-    "build:with-typecheck": "pnpm run typecheck && cross-env BUILD_MODE=package vite build && cross-env BUILD_MODE=element vite build && cross-env BUILD_MODE=common vite build && cross-env BUILD_MODE=conformance vite build && cross-env BUILD_MODE=template vite build && node scripts/verify-common-bundle.mjs",
+    "build:with-typecheck": "pnpm run typecheck && cross-env BUILD_MODE=package vite build && cross-env BUILD_MODE=element vite build && cross-env BUILD_MODE=common vite build && cross-env BUILD_MODE=conformance vite build && cross-env BUILD_MODE=template vite build && node scripts/verify-common-bundle.mjs && node scripts/verify-dist-paths.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
