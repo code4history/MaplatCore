@@ -1,5 +1,5 @@
 // setupMapParameter の既定ズーム（mercZoom が無い地図）を、紙の中心で xy2MercWithLayer が
-// 選んだ層の縮尺 s から出す変更の試験（設計書 §7.2 OQ-3・AT-8①）。
+// 選んだ層の縮尺 s から出す変更の試験。
 // 一様（相似）の地図では旧式（4 点の距離平均 delta = 300 * s）と一致する。
 import { describe, expect, it } from "vitest";
 import { HistMap_tin } from "../src/source/histmap_tin";

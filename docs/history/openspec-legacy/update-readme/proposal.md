@@ -22,7 +22,7 @@ Update `README.md` to reflect the current state of the project (removal of Deno,
 
 ### Documentation
 
-#### [MODIFY] [README.md](file:///c:/Users/kochi/github/MaplatCore/README.md)
+#### [MODIFY] [README.md](../../../../README.md)
 - Remove Deno section.
 - Remove references to `distribution.zip`.
 - **External Dependencies**: Explicitly state that Mapbox GL JS, MapLibre GL JS, and OpenLayers are external dependencies and must be provided by the user.
@@ -35,7 +35,7 @@ Update `README.md` to reflect the current state of the project (removal of Deno,
         - Import dependencies (`mapbox-gl`, `maplibre-gl`, `ol`).
         - Pass them in the `option` object to `MaplatApp.createObject(option)`.
 
-#### [NEW] [README.ja.md](file:///c:/Users/kochi/github/MaplatCore/README.ja.md)
+#### [NEW] [README.ja.md](../../../../README.ja.md)
 - Japanese translation of the updated `README.md`.
 
 ## Verification Plan

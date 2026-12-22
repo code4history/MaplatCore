@@ -6,7 +6,7 @@ import { store2HistMap4Core } from "../src/source/store_handler";
 import { buildMapTransform, haversineKm, lonlat2merc, merc2lonlat, type DemoMapJson } from "../demo/layered-map/engine";
 import { COLOR, DASH, MARK, OPACITY, WIDTH } from "../demo/layered-map/grammar";
 
-// layered-map.html（変換の形のデモ。設計書 2026-11-26-jan27-layered-map-demo-redesign.md）の素材と、画面の変換。
+// layered-map.html（変換の形のデモ）の素材と、画面の変換。
 // 素材を作り直したときに Core が読めなくなっていないこと、デモが組む変換が Core の変換と同じ値を返すことを守る
 const MAPS = [
   "layered_demo_p1_a",
@@ -89,7 +89,7 @@ describe("変換の形のデモの素材（地図 JSON 9 つと、補完点な�
   });
 });
 
-describe("デモが組む変換は Core の変換と同じ値を返す（設計書 §5.2）", () => {
+describe("デモが組む変換は Core の変換と同じ値を返す", () => {
   // 紙の上の 33×33 点で、デモの MapTransform（demo/layered-map/engine.ts）と、Core が地図 JSON を読んで組む MapTransform の差が 1 mm 未満
   for (const id of MAPS) {
     it(`${id}: 33×33 点で差が 1 mm 未満`, async () => {
@@ -276,7 +276,7 @@ describe("GCP（固定の乱数種・格子に並べない）", () => {
   });
 });
 
-describe("歪んだ紙（P2・P3。設計書 §3.4）の作り方の確かめ", () => {
+describe("歪んだ紙（P2・P3）の作り方の確かめ", () => {
   it("折り返さない（ヤコビアンの行列式の最小が 0.3 を超える）。P2 の S は G2 の相似を恒等にする", () => {
     expect(meta.distortion.p2.minJacobian).toBeGreaterThan(0.3);
     expect(meta.distortion.p3.minJacobian).toBeGreaterThan(0.3);
@@ -344,14 +344,14 @@ describe("紙の折れ線と正解（経緯度）の折れ線は頂点ごとに�
   });
 });
 
-describe("実測した受け入れの数値（設計書 §7.2 の目安。km。meta は生成のときの実測）", () => {
+describe("実測した受け入れの数値", () => {
   const st = (id: string) => meta.maps[id].stats;
   it("デモ 1: CRS は紙の端まで合い、三角網＋扇形外挿は打ち間違いの周りと紙の隅でずれる", () => {
     expect(st("layered_demo_p1_a").inner.maxKm).toBeLessThanOrEqual(20);
     expect(st("layered_demo_p1_a").outer.maxKm).toBeLessThanOrEqual(20);
     expect(st("layered_demo_p1_c").nearBlunder.maxKm).toBeGreaterThanOrEqual(40);
     // Tin に #91（扇形の縮尺と回転を、遠い凸包の点の最小二乗で決める）が入ってから、紙の隅の増幅は消えた
-    // （設計書 §10・§7.2: 273 km → 44 km 以下）。外側は、打ち間違いの周り（42 km）より大きくならない
+    // 273 km → 44 km 以下。外側は、打ち間違いの周り（42 km）より大きくならない
     expect(st("layered_demo_p1_c").outer.maxKm).toBeLessThanOrEqual(50);
     expect(st("layered_demo_p1_c").outer.rmsKm).toBeGreaterThan(st("layered_demo_p1_a").outer.rmsKm);
     // 三角網は GCP を必ず通る。CRS は当てはめなので、打ち間違いの組で残差が残る
@@ -362,7 +362,7 @@ describe("実測した受け入れの数値（設計書 §7.2 の目安。km。m
     expect(st("layered_demo_p1c_d").outer.maxKm).toBeGreaterThanOrEqual(200);
     expect(st("layered_demo_p1c_c").outer.rmsKm).toBeLessThanOrEqual(st("layered_demo_p1c_d").outer.rmsKm / 2);
     expect(st("layered_demo_p1c_c").inner.maxKm).toBeLessThanOrEqual(20);
-    // 増幅は消えた（Tin に #91 が入った。設計書 §10 の「試した版」と同じ 18 km。測り直した文は demo/layered-map.ts の HINTS）
+    // 増幅は消えた（Tin に #91 が入った。試した版と同じ 18 km。測り直した文は demo/layered-map.ts の HINTS）
     expect(st("layered_demo_p1c_c").outer.maxKm).toBeLessThanOrEqual(25);
   });
   it("デモ 3: CRS は GCP でずれが残り、三角網＋大域外挿はすべて的になり、内側の陸の二乗平均が半分以下になる", () => {
@@ -376,14 +376,14 @@ describe("実測した受け入れの数値（設計書 §7.2 の目安。km。m
     expect(meta.demos["4"].diff.innerMaxKm).toBeLessThan(1);
     expect(meta.innerDiffKm.layered_demo_p2_b).toBeLessThan(1);
     expect(st("layered_demo_p2_b").outer.rmsKm).toBeLessThanOrEqual(30);
-    // 目安は 3 分の 1 だったが、Tin に #91 が入って扇形外挿が良くなり、比は 0.37 になった（設計書 §10.4: 62 km と 23 km）
+    // 目安は 3 分の 1 だったが、Tin に #91 が入って扇形外挿が良くなり、比は 0.37 になった（62 km と 23 km）
     expect(st("layered_demo_p2_b").outer.rmsKm).toBeLessThanOrEqual(st("layered_demo_p2_c").outer.rmsKm / 2);
   });
   it("デモ 5: 内側は同じ。外側の二乗平均は扇形外挿が大域外挿の半分以下で、四辺形より外の最大は 65 以下", () => {
     expect(meta.demos["5"].diff.innerMaxKm).toBeLessThan(1);
     expect(meta.innerDiffKm.layered_demo_p3_b).toBeLessThan(1);
     expect(st("layered_demo_p3_c").outer.rmsKm).toBeLessThanOrEqual(st("layered_demo_p3_b").outer.rmsKm / 2);
-    // 目安は 60 以下だったが、Tin に #91 が入って 61.7 km になった（j1c では 43.8 km）。設計書 §7.2 の目安を 5 km 緩めた
+    // 目安は 60 以下だったが、Tin に #91 が入って 61.7 km になった（j1c では 43.8 km）。目安を 5 km 緩めた
     expect(st("layered_demo_p3_c").beyondQuad.maxKm).toBeLessThanOrEqual(65);
   });
   it("欄の行: 内側の全体と内側の陸（陸は全体の部分集合）", () => {
@@ -401,7 +401,7 @@ describe("実測した受け入れの数値（設計書 §7.2 の目安。km。m
   });
 });
 
-describe("見せ方の文法（設計書 §4.2 の表。ここを変えるときは設計書と人間の確認が要る）", () => {
+describe("見せ方の文法", () => {
   it("色は赤・青・黒の 3 色（白は縁取りと背景、黄色は選んだ印だけ、灰色は補完点のもう一方の設定の結果だけ）", () => {
     expect(COLOR).toEqual({
       red: "#C1121F", blue: "#3B8FD9", blueDark: "#1F5FA8", black: "#1F2933", white: "#FFFFFF", select: "#F2C200",
@@ -417,7 +417,7 @@ describe("見せ方の文法（設計書 §4.2 の表。ここを変えるとき
   });
 });
 
-describe("オフライン（設計書 C8）: 画面の資源は同梱で、外部の URL を取りに行かない", () => {
+describe("オフライン: 画面の資源は同梱で、外部の URL を取りに行かない", () => {
   // 背景の地理院タイルは Core の既定の地図（gsi）が読む。デモ自身は外部の URL を持たない
   const files = ["layered-map.html", "demo/layered-map.ts", "demo/layered-map/engine.ts", "demo/layered-map/grammar.ts", "demo/i18n/layered-map.ts", "demo/i18n/common.ts", "demo/i18n/core.ts"];
   it("HTML・画面のコードに、外部 URL への参照が無い（SVG の名前空間の宣言は除く）", () => {

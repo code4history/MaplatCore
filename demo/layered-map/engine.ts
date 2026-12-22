@@ -2,7 +2,7 @@
 // （generate.mjs）・試験（spec/layered-map-demo.spec.ts）が同じものを使う。
 //
 // 3857 の面の赤い線は、紙の画素を @maplat/transform の MapTransform で 3857 へ変換して描く。Core の
-// 公開 API には「紙の画素 → 3857」の口が無いため（設計書 §5.1）。Core は地図 JSON から
+// 公開 API には「紙の画素 → 3857」の口が無いため。Core は地図 JSON から
 // store2HistMap4Core（src/source/store_handler.ts）で同じ MapTransform を組むので、ここでもその組み立て方
 // （層の種類・投影エンジンの渡し方）を写している。食い違わないことは試験で固定する。
 import { MapTransform, createProj4ProjectionEngine } from "@maplat/transform";

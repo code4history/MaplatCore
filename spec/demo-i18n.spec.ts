@@ -71,7 +71,7 @@ describe("辞書（ja・en）", () => {
   });
 });
 
-describe("英語の用語（横断設計の「2.y 用語」の表。MaplatEditor の用語集に合わせる）", () => {
+describe("英語の用語（MaplatEditor の用語集に合わせる）", () => {
   it("型の呼び名", () => {
     expect([commonDict.en["type.a"], commonDict.en["type.b"], commonDict.en["type.c"], commonDict.en["type.d"]]).toEqual([
       "CRS only", "TIN + global extrapolation", "TIN + fan extrapolation", "legacy"

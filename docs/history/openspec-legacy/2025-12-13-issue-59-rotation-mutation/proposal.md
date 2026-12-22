@@ -16,13 +16,13 @@ Furthermore, the user reports that these values are sometimes **not applied** co
 
 ### Core Logic
 
-#### [MODIFY] [src/source/mixin.ts](file:///c:/Users/kochi/github/MaplatCore/src/source/mixin.ts)
+#### [MODIFY] [src/source/mixin.ts](../../../../src/source/mixin.ts)
 - In `setViewpoint(cond)`, create a shallow copy of `cond`.
 - In `setViewpointRadian(cond)`, update `mercViewpoint2Mercs` call to use `direction` OR `rotation` OR current rotation, ensuring consistency.
 
 ### Tests
 
-#### [NEW] [e2e/issue-59-visual.spec.ts](file:///c:/Users/kochi/github/MaplatCore/e2e/issue-59-visual.spec.ts)
+#### [NEW] [e2e/issue-59-visual.spec.ts](../../../../e2e/issue-59-visual.spec.ts)
 - Test that applies `restore` object to existing `MaplatApp` using `changeMap`.
 - Uses valid `morioka_ndl2` map data and coordinates.
 - Verifies rotation (45 deg) is visually applied and view state matches.

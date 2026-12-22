@@ -5153,7 +5153,7 @@ class Bo {
     return n;
   }
   /**
-   * 中心 1 点の (s, θ) を引く（§7.1）。
+   * 中心 1 点の (s, θ) を引く。
    * - constant: 全体の (s0, θ0)
    * - strict / Plan A: 両方向とも地理側グリッド
    * - loose: 順方向は紙側グリッド、逆方向は地理側グリッド
@@ -5218,7 +5218,7 @@ class Mc {
   _maxxy = 0;
   /** 視点変換モード（地図全体で共通。未指定は "grid"） */
   _viewpointMode = "grid";
-  /** 層ごとの ViewpointField 遅延構築スロット（§2.3。読み込み時には作らない） */
+  /** 層ごとの ViewpointField 遅延構築スロット（読み込み時には作らない） */
   _fields = [];
   _layerMetas = [];
   // ─── 初期化 ────────────────────────────────────────────────────────────────
@@ -5456,7 +5456,7 @@ class Mc {
    * ビューポート → TIN 適用後メルカトル5点
    * histmap_tin.ts viewpoint2MercsAsync() の同期版
    *
-   * 中心と ViewpointField から理想相似 5 点をエンコードする（§7.1）。
+   * 中心と ViewpointField から理想相似 5 点をエンコードする。
    * 周囲 4 点の幾何は中心と同じ層の格子からだけ決める。
    *
    * @param viewpoint - ビューポート（center, zoom, rotation）
@@ -5486,7 +5486,7 @@ class Mc {
    * TIN 適用後メルカトル5点 → ビューポート
    * histmap_tin.ts mercs2ViewpointAsync() の同期版
    *
-   * 5 点を理想相似としてデコードし、中心と ViewpointField から復元する（§7.1）。
+   * 5 点を理想相似としてデコードし、中心と ViewpointField から復元する。
    *
    * @param mercs - TIN 適用後メルカトル5点
    * @param size - 画面サイズ [width, height]
@@ -5516,7 +5516,7 @@ class Mc {
     };
   }
   /**
-   * 層番号を指定して、その層の視点係数 (s, θ) を引く公開 API（§7.1 補助メソッド・M-5）。
+   * 層番号を指定して、その層の視点係数 (s, θ) を引く公開 API。
    * デバッグ・単体試験・`setupMapParameter` 等から、層を 1 つに固定して
    * 中心 1 点の縮尺・向きを問い合わせるために使う。
    *
@@ -5538,9 +5538,9 @@ class Mc {
     return this._evalViewpointCoefficients(t, s, n, !0);
   }
   /**
-   * Core の既定ズーム（mercZoom が無い地図）のための口（§7.2 OQ-3）。
+   * Core の既定ズーム（mercZoom が無い地図）のための口。
    * モード 2 では格子を作らずに紙の中心で測る: その層の面で紙の xy の十字 4 点
-   * （半径 radiusPx、ignoreBounds = true）を測り、§1.2 の式で (s, theta) を返すだけ。
+   * （半径 radiusPx、ignoreBounds = true）を測り、 の式で (s, theta) を返すだけ。
    * 視点グリッド（ViewpointField）は作らない（既存の probeCoefficients を使う）。
    *
    * @param layerIndex - 0 = 本図、1 以上 = sub_maps[layerIndex - 1]。範囲外番号・非整数は例外
@@ -5589,12 +5589,12 @@ class Mc {
         "MapData.maxZoom or compiled.wh must be set for viewpoint conversion (xy2SysCoord / sysCoord2Xy)"
       );
   }
-  /** 層番号の明示指定の検査（範囲外番号・負数・非整数は例外、§4.2 2.） */
+  /** 層番号の明示指定の検査（範囲外番号・負数・非整数は例外） */
   _assertLayerIndex(t, n) {
     if (!Number.isInteger(t) || t < 0 || t >= this.layerCount)
       throw new Error(`${n}: invalid layerIndex ${t}`);
   }
-  /** 層の ViewpointField を遅延構築して返す（§2.3。読み込み時には作らない） */
+  /** 層の ViewpointField を遅延構築して返す（読み込み時には作らない） */
   _fieldFor(t) {
     const n = this._fields[t];
     if (n) return n;

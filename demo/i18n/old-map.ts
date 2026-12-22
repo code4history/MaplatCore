@@ -1,7 +1,7 @@
 // demo/i18n/old-map.ts: 古地図のデモ（old-map.html・demo/demo.ts）の画面の文言。ja と en は同じ鍵を持つ。
 // 値の {名前} は t(鍵, { 名前: … }) で置き換える（ja と en で同じ名前を使う）。
 // 素材 JSON（demo/content/*.json・public/）の中の説明文・線や面の名前は「データ」なので、ここには置かない。
-// 英語の用語は、横断設計（2026-11-25-jan27-crs-global-model-design.md）の 2.y 用語に合わせる。
+// 英語の用語は、MaplatEditor の用語集に合わせる。
 import type { Dict } from "./core";
 
 export const dict: Dict = {

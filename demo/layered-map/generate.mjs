@@ -1,8 +1,8 @@
-// 変換の形のデモ（layered-map.html）の素材を作る。設計書: 2026-11-26-jan27-layered-map-demo-redesign.md（v0.2）
+// 変換の形のデモ（layered-map.html）の素材を作る。
 // 結果は commit 済み（public/maps/layered_demo_*.json・public/demo-data/・public/tiles/layered_demo_p1・p2・p3）なので、
 // 普段は実行しなくてよい。作り直すとき:
 //   cd <MaplatCore> && node demo/layered-map/generate.mjs [j1c|j1d|j1e]
-// 前提（いずれも作業場所 jan27-crs-work の並び。違うときは環境変数で dist を直接指定する）:
+// 前提（いずれも兄弟のリポジトリを並べて置いた構成。違うときは環境変数で dist を直接指定する）:
 //   - MaplatTin の dist。引数で ../MaplatTin-<名前>/dist を選ぶ。既定は j1e（PR #94 = 補完点入り）。
 //     j1c は PR #88、j1d は PR #91。j1c・j1d は補完点を持たないので、「補完点なし」の地図は作られない
 //     環境変数で dist を直接指定するときは MAPLAT_TIN_DIST=<MaplatTin>/dist/maplat_tin.js
@@ -39,7 +39,7 @@ const { Tin } = await import(pathToFileURL(resolve(tinDist)).href);
 const { estimateCrs, recommendTransformSetup } = await import(pathToFileURL(resolve(teiresiasDist)).href);
 
 // ---------------------------------------------------------------------------------------------
-// 1. 紙の定義（設計書 §3.1）
+// 1. 紙の定義
 // ---------------------------------------------------------------------------------------------
 const LCC = "+proj=lcc +lat_1=30 +lat_2=42 +lat_0=35 +lon_0=136 +x_0=0 +y_0=0 +ellps=GRS80 +units=m +no_defs";
 const SEED = 20270127;
@@ -126,7 +126,7 @@ for (let lon = box.lon0; lon <= box.lon1; lon += 2) GRID_LINES.push(densify([[lo
 for (let lat = box.lat0; lat <= box.lat1; lat += 2) GRID_LINES.push(densify([[box.lon0, lat], [box.lon1, lat]], 0.1));
 
 // ---------------------------------------------------------------------------------------------
-// 3. GCP（設計書 §3.3）。固定の種で散らばらせる（格子に並べない）
+// 3. GCP。固定の種で散らばらせる（格子に並べない）
 // ---------------------------------------------------------------------------------------------
 const MIN_SEP = 40; // 画素
 function placeGcps(regions, rand) {
@@ -191,7 +191,7 @@ const noise2 = T2.map(() => [normal(rng2) * 3, normal(rng2) * 3]);
 console.log(`GCP: P1 用 ${T1.length} 組・歪んだ図用 ${T2.length} 組`);
 
 // ---------------------------------------------------------------------------------------------
-// 4. 歪んだ紙 P2・P3 の変位（設計書 §3.4）。P1 の画素 → 紙の画素
+// 4. 歪んだ紙 P2・P3 の変位。P1 の画素 → 紙の画素
 // ---------------------------------------------------------------------------------------------
 // P2 地方ごとの寄せ集め。地方ごとに縮尺・向き・位置が少しずつ違う。遠くは P1 と同じ（cover → 0）
 const P2_BLOCKS = [
@@ -327,7 +327,7 @@ for (const key of Object.keys(G)) G[key].teiresias = await scoreOf(pairsOf(G[key
 console.log("score:", Object.fromEntries(Object.entries(G).map(([k, v]) => [k, { score: v.teiresias.score?.toFixed(4), setups: v.teiresias.setups }])));
 
 // ---------------------------------------------------------------------------------------------
-// 6. 地図 JSON（設計書 §3.5）
+// 6. 地図 JSON
 // ---------------------------------------------------------------------------------------------
 // A の world file: GCP からの最小二乗の相似（回転なし・南北反転）。lcc の座標で当てはめる
 function fitSimilarity(pairs) {
@@ -401,7 +401,7 @@ for (const id of Object.keys(MAPS).filter(k => /_c(_off)?$/.test(k) && !/_a$/.te
 console.log("補完点が付いた地図:", Object.fromEntries(Object.keys(SUP_OFF).map(id => [id, MAPS[id].compiled.supplementPairs.length])));
 
 // ---------------------------------------------------------------------------------------------
-// 7. 紙の折れ線と正解の折れ線（設計書 §3.4）。紙の画素と経緯度は頂点ごとに対応させる
+// 7. 紙の折れ線と正解の折れ線。紙の画素と経緯度は頂点ごとに対応させる
 // ---------------------------------------------------------------------------------------------
 // 経緯度の折れ線 → 紙（paper = 1・2・3）の画素の折れ線。紙の矩形 [0,W]² で切り、切れ目の頂点は線形補間で足す
 function onPaper(lines, paper) {
@@ -448,13 +448,13 @@ const wholeOf = paper => {
   return { lonlat: merc2lonlat([(x0 + x1) / 2, (y0 + y1) / 2]).map(r3), spanMerc: [Math.round(x1 - x0), Math.round(y1 - y0)] };
 };
 const WHOLE = { 1: wholeOf(1), 2: wholeOf(2), 3: wholeOf(3) };
-// 受け入れ条件の基準（設計書 §7）: 「全体」の視点で 3857 の面の幅が 600 画素のときの、1 画素の 3857 距離。
+// 受け入れ条件の基準: 「全体」の視点で 3857 の面の幅が 600 画素のときの、1 画素の 3857 距離。
 // 画面の「全体」は、正解の線が覆う範囲の幅に 12 % の余白を足して面の幅に合わせる（demo/layered-map.ts）
 const VIEW_MARGIN = 1.12;
 const mercPerPxOf = paper => (WHOLE[paper].spanMerc[0] * VIEW_MARGIN) / 600;
 
 // ---------------------------------------------------------------------------------------------
-// 8. 変換の誤差（設計書 §6.4）。紙の上の 65×65 点で、変換の結果と正解の距離
+// 8. 変換の誤差。紙の上の 65×65 点で、変換の結果と正解の距離
 // ---------------------------------------------------------------------------------------------
 const transformsById = {};
 for (const [id, json] of Object.entries(MAPS)) transformsById[id] = buildMapTransform(JSON.parse(JSON.stringify(json)), proj4);
@@ -504,7 +504,7 @@ for (const [id, offId] of Object.entries(SUP_OFF)) {
   MAP_DEF[offId] = { ...def, supplement: "off", onId: id };
 }
 // 構造の原理（紙の画素のまま）: GCP の三角網・拡張範囲・四辺形・補助頂点・扇形の重心・補完点・凸包・凸包への食い込み
-// 補完点は compiled の edgeNodes の末尾にあり、三角形の頂点からは "e{n}" で指す（MaplatTin#89 設計 §4.1）。
+// 補完点は compiled の edgeNodes の末尾にあり、三角形の頂点からは "e{n}" で指す（MaplatTin#89）。
 // 画面向けの頂点の名前は、GCP は 0 始まりの添字（数）、補助頂点は "b{n}"、補完点は "s{k}"（k は補完点の並びの 0 始まり）
 const polyArea = poly => {
   let a = 0;
