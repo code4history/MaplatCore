@@ -167,6 +167,15 @@ import '@maplat/core/element';    // <maplat-app> を登録する（副作用 im
 `minZoom`・`maxZoom`）に書くこと。`zoomRestriction` を使っていないなら、全体の値はもともと
 使われていないので、2 キーを消すだけで済みます（ソースに書き足すと、そのソースのタイルの
 ズームの範囲が変わります）。
+文字列で書いた組み込みの地図（`"gsi"`・`"osm"` など）は、オブジェクトの書き方にして値を持たせます。
+
+```json
+"sources": [
+  { "mapID": "my_tms_map", "minZoom": 10, "maxZoom": 18 },
+  { "mapID": "gsi", "minZoom": 10 },
+  { "mapID": "osm", "minZoom": 10 }
+]
+```
 
 `MaplatApp` クラスは設定ファイルのこれらのキーを読み続けますが、次のメジャー版（2.0）で
 廃止する旨を警告します。

@@ -13,13 +13,13 @@
     "homePosition" : [141.149989,39.699952],
     "defaultZoom" : 13,
     "zoomRestriction" : true,
-    "minZoom" : 10,
-    "maxZoom" : 18,
     "startFrom" : "morioka_ndl2",
     "sources" : [
         {
             "label" : "1644 (TMS)",
-            "mapID" : "morioka_ndl_affine"
+            "mapID" : "morioka_ndl_affine",
+            "minZoom" : 10,
+            "maxZoom" : 18
         },
         {
             "mapID" : "morioka_ndl2",
@@ -31,22 +31,30 @@
         {
             "mapID" : "morioka"
         },
-        "gsi",
-        "osm",
+        { "mapID": "gsi", "minZoom": 10 },
+        { "mapID": "osm", "minZoom": 10 },
         {
             "mapID" : "mapbox",
+            "minZoom" : 10,
+            "maxZoom" : 18,
             "label" : "Mapbox"
         },
         {
             "mapID" : "maplibre",
+            "minZoom" : 10,
+            "maxZoom" : 18,
             "label" : "MapLibre"
         },
         {
             "mapID" : "google",
+            "minZoom" : 10,
+            "maxZoom" : 18,
             "label" : "Google"
         },
         {
             "mapID": "google_sat",
+            "minZoom" : 10,
+            "maxZoom" : 18,
             "label": "Google Satellite"
         }
     ], 

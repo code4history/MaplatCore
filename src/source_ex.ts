@@ -142,10 +142,28 @@ function dropGlobalZoomKeys(options: any) {
 // 対象から除外する（isProviderMapType の定義は source/mixin.ts が正本。addCommonOptions 経由で
 // mapbox/maplibre にも同じ判定を効かせる必要があるため）
 
+/**
+ * 組み込みの地図をオブジェクトで書いた要素か（例: { "mapID": "osm", "minZoom": 10 }）。
+ * maptype・settingFile・noload のどれかがあれば、自前の地図の定義なので組み込みとして扱わない。
+ */
+function isBundledBaseObject(options: any): boolean {
+  return (
+    !!options &&
+    typeof options.mapID === "string" &&
+    Object.prototype.hasOwnProperty.call(baseDict, options.mapID) &&
+    options.maptype == null &&
+    options.settingFile == null &&
+    !options.noload
+  );
+}
+
 export async function mapSourceFactory(options: any, commonOptions: any) {
   if (typeof options === "string") {
     // baseDict エントリを破壊的に書き換えない
     options = { ...(baseDict as any)[options] };
+  } else if (isBundledBaseObject(options)) {
+    // 組み込みの地図（"osm"・"gsi" など）のオブジェクトの書き方。組み込みの定義に、書かれた鍵を重ねる
+    options = { ...(baseDict as any)[options.mapID], ...options };
   }
 
   options = normalizeArg(Object.assign(options, commonOptions));

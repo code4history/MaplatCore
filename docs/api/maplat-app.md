@@ -187,6 +187,16 @@ you use `zoomRestriction`, write those values in each source's own per-layer
 settings. If you do not use `zoomRestriction`, the global values were never
 used, so just delete the two keys (adding them to a source would change that
 source's tile zoom range).
+A bundled base map written as a string (`"gsi"`, `"osm"`, ...) takes the values
+in object form:
+
+```json
+"sources": [
+  { "mapID": "my_tms_map", "minZoom": 10, "maxZoom": 18 },
+  { "mapID": "gsi", "minZoom": 10 },
+  { "mapID": "osm", "minZoom": 10 }
+]
+```
 
 The `MaplatApp` class still reads these keys from the setting file but warns
 that this is deprecated and will be removed in the next major version (2.0).

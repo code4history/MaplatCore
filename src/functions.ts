@@ -75,8 +75,9 @@ export function warnGlobalZoomSettingsDeprecated(
     if (globalZoomSettingsWarned.has(key)) continue;
     globalZoomSettingsWarned.add(key);
     console.warn(
-      `MaplatCore: the app setting "${key}" is deprecated and will be removed in the next major version. ` +
-        `Set "${key}" on each source instead (per-layer zoom settings).`
+      `MaplatCore: the app setting "${key}" is deprecated and will be removed in 2.0. ` +
+        `Set "${key}" on each source instead (per-layer zoom settings). ` +
+        `If the app does not use "zoomRestriction", just delete the key.`
     );
   }
 }

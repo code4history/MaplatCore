@@ -5,6 +5,7 @@
 // 古地図（HistMap）は画像から maxZoom を決め、minZoom は地図の設定が正本なので、全体の値を写さない
 // （写すと表示が変わるため）。表示が従来と同じことを、写し・制限の両方で固定する。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
 
 const registerMap = vi.hoisted(() =>
   vi.fn(async (mapID: string) => ({
@@ -43,7 +44,8 @@ describe("warnGlobalZoomSettingsDeprecated（非推奨の警告）", () => {
     expect(warns).toHaveLength(2);
     expect(warns[0]).toContain('"minZoom"');
     expect(warns[0]).toContain("deprecated");
-    expect(warns[0]).toContain("next major version");
+    expect(warns[0]).toContain("will be removed in 2.0");
+    expect(warns[0]).toContain('If the app does not use "zoomRestriction", just delete the key.');
     expect(warns[1]).toContain('"maxZoom"');
   });
 
@@ -157,6 +159,64 @@ describe("mapSourceFactory: 全体のズームをレイヤ単位の設定へ写�
     expect(source.minZoom).toBeUndefined();
     expect(source.mercMinZoom).toBeUndefined();
     expect(source.mercMaxZoom).toBeUndefined();
+  });
+});
+
+describe("mapSourceFactory: 組み込みの地図をオブジェクトで書いて、レイヤ単位の値を持たせる", () => {
+  const noGlobal = { enableCache: false, zoomRestriction: true };
+
+  it("{ mapID: \"gsi\", minZoom } は、文字列の \"gsi\" に全体の minZoom を写したときと同じになる", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const byObject: any = await mapSourceFactory({ mapID: "gsi", minZoom: 10 }, noGlobal);
+    const byString: any = await mapSourceFactory("gsi", {
+      ...noGlobal,
+      mercMinZoom: 10,
+      mercMaxZoom: 18
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(byObject.mapID).toBe("gsi");
+    expect(byObject.minZoom).toBe(10);
+    expect(byObject.maxZoom).toBe(18);
+    expect(byObject.minZoom).toBe(byString.minZoom);
+    expect(byObject.maxZoom).toBe(byString.maxZoom);
+    expect(byObject.title).toEqual(byString.title);
+    expect(byObject.thumbnail).toBe(byString.thumbnail);
+  });
+
+  it("{ mapID: \"osm\", minZoom } は、組み込みの maxZoom（19）のまま minZoom を持つ", async () => {
+    const source: any = await mapSourceFactory({ mapID: "osm", minZoom: 10 }, noGlobal);
+    expect(source.minZoom).toBe(10);
+    expect(source.maxZoom).toBe(19);
+  });
+
+  it("書いた鍵は組み込みの定義より強い（maxZoom を下げられる）", async () => {
+    const source: any = await mapSourceFactory({ mapID: "osm", maxZoom: 17 }, noGlobal);
+    expect(source.maxZoom).toBe(17);
+  });
+
+  it("settingFile がある要素は組み込みとして扱わず、設定ファイルを読む", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue({ ok: false } as Response);
+    await expect(
+      mapSourceFactory({ mapID: "osm", settingFile: "maps/my-osm.json" }, noGlobal)
+    ).rejects.toThrow("Fail to load map json");
+    expect(fetchSpy).toHaveBeenCalledWith("maps/my-osm.json");
+  });
+});
+
+describe("同梱の見本（public/apps）", () => {
+  const files = readdirSync("public/apps").filter(name => name.endsWith(".json"));
+
+  it("全体の minZoom・maxZoom を書いていない（開いても非推奨の警告が出ない）", () => {
+    expect(files.length).toBeGreaterThan(0);
+    for (const name of files) {
+      const setting = JSON.parse(readFileSync(`public/apps/${name}`, "utf8"));
+      expect(setting.minZoom, name).toBeUndefined();
+      expect(setting.maxZoom, name).toBeUndefined();
+      warnGlobalZoomSettingsDeprecated(setting);
+    }
+    expect(warns).toEqual([]);
   });
 });
 
