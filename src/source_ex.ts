@@ -114,6 +114,26 @@ const baseDict = {
 };
 
 const checkMapTypeIsWMTS = (maptype?: string) => (maptype || '').match(/^(?:base|overlay|google(?:_(?:roadmap|satellite|hybrid|terrain))?|mapbox|maplibre|osm)$/);
+
+/**
+ * 全体の最大・最小ズーム（mercMinZoom / mercMaxZoom。アプリの設定の minZoom / maxZoom の写し）を、
+ * 持たないレイヤの minZoom / maxZoom に写す。zoomRestriction のときだけ（表示を従来のまま保つため）。
+ * 写すのは WMTS 系のレイヤだけで、古地図は画像から maxZoom を決め、minZoom は地図の設定が正本なので写さない。
+ * ここでのみ全体の値を使い、以降はレイヤ単位の設定だけを見る（dropGlobalZoomKeys で全体の鍵を落とす）。
+ */
+function writeGlobalZoomIntoLayer(options: any) {
+  if (options.zoomRestriction) {
+    options.maxZoom = options.maxZoom || options.mercMaxZoom;
+    options.minZoom = options.minZoom || options.mercMinZoom;
+  }
+}
+
+/** 全体の最大・最小ズームの鍵（mercMinZoom / mercMaxZoom / zoomRestriction）を options から落とす */
+function dropGlobalZoomKeys(options: any) {
+  delete options.zoomRestriction;
+  delete options.mercMaxZoom;
+  delete options.mercMinZoom;
+}
 // provider（google/mapbox/maplibre）は
 // Maplat 同梱タイルのテンプレート url を持たない。自動補完すると ol/source/Google.js の
 // baseUrl(= options.url || 'https://tile.googleapis.com/') を汚染し、Google Maps Platform への
@@ -157,14 +177,8 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
     }
     delete options.homePos;
     delete options.defZoom;
-    if (options.zoomRestriction) {
-      options.maxZoom = options.maxZoom || options.mercMaxZoom;
-      options.minZoom = options.minZoom || options.mercMinZoom;
-    }
-    options.zoomRestriction =
-      options.mercMaxZoom =
-      options.mercMinZoom =
-      undefined;
+    writeGlobalZoomIntoLayer(options);
+    dropGlobalZoomKeys(options);
     if (!options.imageExtension) options.imageExtension = "jpg";
     if (isProviderMapType(options.maptype)) {
       // 自動補完を止めるだけでは足りない。data.url に手動値が
@@ -186,7 +200,7 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
     await obj.initialWait;
     return obj;
   } else if (options.noload) {
-    options.mercMaxZoom = options.mercMinZoom = undefined;
+    dropGlobalZoomKeys(options);
     // IIIF Image の地図だけ、URL の関数を解決してから作る（それ以外は await を挟まない）
     const iiifNoload = wantsIiifDelivery(options);
     if (iiifNoload) {
@@ -233,14 +247,8 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
     }
     delete options.homePos;
     delete options.defZoom;
-    if (options.zoomRestriction) {
-      options.maxZoom = options.maxZoom || options.mercMaxZoom;
-      options.minZoom = options.minZoom || options.mercMinZoom;
-    }
-    options.zoomRestriction =
-      options.mercMaxZoom =
-      options.mercMinZoom =
-      undefined;
+    writeGlobalZoomIntoLayer(options);
+    dropGlobalZoomKeys(options);
     if (!options.imageExtension) options.imageExtension = "jpg";
     if (isProviderMapType(options.maptype)) {
       // 手動値からの汚染防止（上の分岐と同型。設定 json 経由の読み込み経路）
@@ -265,6 +273,7 @@ export async function mapSourceFactory(options: any, commonOptions: any) {
     }
   }
 
+  dropGlobalZoomKeys(options);
   delete options.homePos;
   delete options.defZoom;
   if (!options.imageExtension) options.imageExtension = "jpg";

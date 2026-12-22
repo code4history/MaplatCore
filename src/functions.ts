@@ -58,6 +58,38 @@ export function resetMaplatAppDeprecationWarning(): void {
   maplatAppDeprecationWarned = false;
 }
 
+// アプリの設定の全体の最大・最小ズーム（minZoom / maxZoom）の非推奨警告（キーごとに 1 回）。
+// この 2 キーはレイヤ単位の設定（各ソースの minZoom / maxZoom）へ寄せる。次のメジャー版（2.0）で削除する。
+const globalZoomSettingsWarned = new Set<string>();
+
+/**
+ * アプリの設定の全体の最大・最小ズーム（minZoom / maxZoom）が書かれているとき、
+ * キーごとに 1 回だけ「非推奨で次のメジャー版（2.0）で削除する」旨を知らせる。
+ * 呼ぶのは prepareMap（アプリの設定を読むところ）だけ。
+ */
+export function warnGlobalZoomSettingsDeprecated(
+  appData: { minZoom?: unknown; maxZoom?: unknown } | null | undefined
+): void {
+  for (const key of ["minZoom", "maxZoom"] as const) {
+    if (appData?.[key] == null) continue;
+    if (globalZoomSettingsWarned.has(key)) continue;
+    globalZoomSettingsWarned.add(key);
+    console.warn(
+      `MaplatCore: the app setting "${key}" is deprecated and will be removed in the next major version. ` +
+        `Set "${key}" on each source instead (per-layer zoom settings).`
+    );
+  }
+}
+
+/**
+ * 「1 回だけ」の記憶を戻す（テストの間の初期化用）。
+ * warnGlobalZoomSettingsDeprecated の付属品で、公開面ではない（@maplat/core の入口からは出さない）。
+ * @internal
+ */
+export function resetGlobalZoomSettingsDeprecationWarnings(): void {
+  globalZoomSettingsWarned.clear();
+}
+
 export function createElement(domStr: string) {
   const context = document;
   const fragment = context.createDocumentFragment();

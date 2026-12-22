@@ -178,6 +178,13 @@ file; a file that still has one gets one warning per key:
 `fakeGps` / `fakeRadius` are not read either (silently; the fake GPS is decided
 by `fake` alone).
 
+The setting-file keys `minZoom` / `maxZoom` (the global zoom range) will also be
+removed in the next major version (2.0). A file that still has one gets one
+warning per key; in this version they still work as before: under
+`zoomRestriction` they are written into the `minZoom` / `maxZoom` of WMTS-style
+sources that do not have their own (the display is unchanged). To migrate,
+write those values in each source's own per-layer settings.
+
 The `MaplatApp` class still reads these keys from the setting file but warns
 that this is deprecated and will be removed in the next major version (2.0).
 

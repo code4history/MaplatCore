@@ -160,6 +160,11 @@ import '@maplat/core/element';    // <maplat-app> を登録する（副作用 im
 
 `fakeGps` / `fakeRadius` も読みません（警告なし。偽 GPS は `fake` だけで決まります）。
 
+設定ファイルの `minZoom`・`maxZoom`（全体の最大・最小ズーム）も次のメジャー版（2.0）で
+削除します。書かれているとキーごとに 1 回だけ警告し、この版では従来どおり、`zoomRestriction`
+のときに持たない WMTS 系のソースの `minZoom`・`maxZoom` へ写して使います（表示は変わりません）。
+移行は、これらの値を各ソースの設定（レイヤ単位の `minZoom`・`maxZoom`）に書くこと。
+
 `MaplatApp` クラスは設定ファイルのこれらのキーを読み続けますが、次のメジャー版（2.0）で
 廃止する旨を警告します。
 

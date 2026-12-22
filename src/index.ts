@@ -8,6 +8,7 @@ import {
   createMapInfo,
   normalizeArg,
   isUsableTransparency,
+  warnGlobalZoomSettingsDeprecated,
   warnMaplatAppDeprecated
 } from "./functions";
 import EventTarget from "ol/events/Target";
@@ -138,7 +139,9 @@ interface AppData {
   homePosition?: Coordinate;
   defaultZoom?: number;
   zoomRestriction?: boolean;
+  /** @deprecated 全体の最大・最小ズームは非推奨。レイヤ単位の設定（各ソースの minZoom）へ寄せる。2.0 で削除 */
   minZoom?: number;
+  /** @deprecated 全体の最大・最小ズームは非推奨。レイヤ単位の設定（各ソースの maxZoom）へ寄せる。2.0 で削除 */
   maxZoom?: number;
   appName?: string;
   fakeGps?: Coordinate;
@@ -976,6 +979,9 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     const homePos = this.appData!.homePosition;
     const defZoom = this.appData!.defaultZoom;
     const zoomRestriction = this.appData!.zoomRestriction;
+    // 全体の最大・最小ズームは非推奨（レイヤ単位の設定へ寄せる）。書かれていればキーごとに 1 回だけ知らせる。
+    // 値そのものは従来どおりレイヤ単位の設定へ写して使う（source_ex.ts の writeGlobalZoomIntoLayer）。
+    warnGlobalZoomSettingsDeprecated(this.appData);
     const mercMinZoom = this.appData!.minZoom;
     const mercMaxZoom = this.appData!.maxZoom;
     this.appName = this.appData!.appName;
