@@ -23,16 +23,27 @@ export interface IiifBindingSelector {
  * 結び付けられる鍵 → IIIF の項目の既定の対応。
  * Editor はこれを読んで「写す鍵」の欄を作り、対応を自分で書かない。
  * ライセンスの注記（licenseNote・dataLicenseNote）は license・dataLicense に付いて動くので入れない。
+ * officialTitle は Editor が 1.0.0 で廃止したので入れない（Viewer は旧データのために読むが、写しの対象ではない）。
  */
 export const IIIF_BINDABLE_KEYS: Readonly<Record<string, IiifProperty>> = {
   title: "label",
-  officialTitle: "label",
   attr: "requiredStatement",
   dataAttr: "requiredStatement",
   license: "rights",
   dataLicense: "rights",
   description: "summary",
   contributor: "provider"
+};
+
+/**
+ * ライセンスの注記の鍵の対応（写す鍵 → 注記の鍵）。
+ * license → licenseNote・dataLicense → dataLicenseNote を、ここ 1 か所の表で決める。
+ * Editor が文字の規約「鍵の名前 ＋ Note」で決めるのと同じ結果になる（試験で固定する）。
+ * 注記の鍵は IIIF_BINDABLE_KEYS に持たず、ライセンスの写しのあとにこの表で付けて動かす。
+ */
+export const IIIF_LICENSE_NOTE_KEYS: Readonly<Record<string, string>> = {
+  license: "licenseNote",
+  dataLicense: "dataLicenseNote"
 };
 
 /** 写す鍵 → 写す元（鍵が許可されているものに限る） */
@@ -69,7 +80,7 @@ const NONE = "none";
 /** 言語ごとに HTML として入る鍵（それ以外の鍵は文字として入る） */
 const HTML_KEYS = new Set(["attr", "dataAttr", "description", "contributor"]);
 
-/** 文字として入る鍵（title・officialTitle）の値のつなぎ方 */
+/** 文字として入る鍵（title）の値のつなぎ方 */
 const TEXT_JOINER = " / ";
 /** HTML として入る鍵と metadata の値のつなぎ方 */
 const HTML_JOINER = "<br>";
@@ -639,7 +650,7 @@ export function resolveIiifMetadata(
       }
       const converted = iiifRightsToLicense(raw);
       values[key] = converted.license;
-      const noteKey = key === "license" ? "licenseNote" : key === "dataLicense" ? "dataLicenseNote" : undefined;
+      const noteKey = IIIF_LICENSE_NOTE_KEYS[key];
       if (noteKey !== undefined && converted.licenseNote !== undefined) {
         values[noteKey] = converted.licenseNote;
       }

@@ -12,8 +12,16 @@ export interface IiifBindingSelector {
  * 結び付けられる鍵 → IIIF の項目の既定の対応。
  * Editor はこれを読んで「写す鍵」の欄を作り、対応を自分で書かない。
  * ライセンスの注記（licenseNote・dataLicenseNote）は license・dataLicense に付いて動くので入れない。
+ * officialTitle は Editor が 1.0.0 で廃止したので入れない（Viewer は旧データのために読むが、写しの対象ではない）。
  */
 export declare const IIIF_BINDABLE_KEYS: Readonly<Record<string, IiifProperty>>;
+/**
+ * ライセンスの注記の鍵の対応（写す鍵 → 注記の鍵）。
+ * license → licenseNote・dataLicense → dataLicenseNote を、ここ 1 か所の表で決める。
+ * Editor が文字の規約「鍵の名前 ＋ Note」で決めるのと同じ結果になる（試験で固定する）。
+ * 注記の鍵は IIIF_BINDABLE_KEYS に持たず、ライセンスの写しのあとにこの表で付けて動かす。
+ */
+export declare const IIIF_LICENSE_NOTE_KEYS: Readonly<Record<string, string>>;
 /** 写す鍵 → 写す元（鍵が許可されているものに限る） */
 export type IiifBindings = Partial<Record<string, IiifBindingSelector>>;
 /** 地図データの iiif 節 */

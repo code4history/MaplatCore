@@ -2,7 +2,7 @@
 
 [日本語](iiif-manifest.ja.md)
 
-This page describes how the functions in `src/iiif/manifest.ts` (`listIiifCanvases`, `proposeIiifBindings`, `resolveIiifMetadata`, `compareIiifCopy`, `iiifRightsToLicense`, `IIIF_BINDABLE_KEYS`) read a manifest. They are not part of the package's public API: they are not in the public entry points (`exports`) of `package.json`, and their compatibility is not guaranteed. They are internal functions used by authoring tools such as MaplatEditor.
+This page describes how the functions in `src/iiif/manifest.ts` (`listIiifCanvases`, `proposeIiifBindings`, `resolveIiifMetadata`, `compareIiifCopy`, `iiifRightsToLicense`, `IIIF_BINDABLE_KEYS`, `IIIF_LICENSE_NOTE_KEYS`) read a manifest. They are not part of the package's public API: they are not in the public entry points (`exports`) of `package.json`, and their compatibility is not guaranteed. They are internal functions used by authoring tools such as MaplatEditor.
 
 Image delivery and normalization of already copied bibliography are public
 functions in [`@maplat/core/common`](maplat-core.md#iiif-functions-in-maplatcorecommon):
@@ -20,6 +20,16 @@ A canvas's `width` and `height` are the size of the drawing area. They are not n
 ## Default bindings (`proposeIiifBindings`)
 
 `proposeIiifBindings` uses the manifest's `label` for the title. If it cannot be read, the title binding is omitted instead of falling back to the canvas label (such as `page 1`). An empty language array is not copied as a value, and a language value made only of whitespace is not taken as a reason to create a default binding.
+
+## The table of copyable keys (`IIIF_BINDABLE_KEYS`)
+
+`IIIF_BINDABLE_KEYS` maps each key that can be copied to its IIIF property. It holds the seven keys `title`, `attr`, `dataAttr`, `license`, `dataLicense`, `description` and `contributor`. `officialTitle` is not in it: MaplatEditor retired that key in 1.0.0. The path where the viewer still reads it for old data (`src/meta_keys.ts`, `src/source/mixin.ts`) remains, but it is not a copy target. A binding for a key outside the table is not copied; the key is left unresolved (`unresolved`) with the warning `鍵 〈key〉 に IIIF の項目 〈property〉 は写せません` (the IIIF property cannot be copied into the key).
+
+The license note keys (`licenseNote`, `dataLicenseNote`) are not in the table either. After `license` / `dataLicense` is copied, the note is written under the key decided by the note table (`IIIF_LICENSE_NOTE_KEYS`).
+
+## The license note table (`IIIF_LICENSE_NOTE_KEYS`)
+
+`IIIF_LICENSE_NOTE_KEYS` maps a copied key to its license note key. It decides `license` → `licenseNote` and `dataLicense` → `dataLicenseNote` in this one place, and `resolveIiifMetadata` writes the note under the key from this table (for a URI that is not in the vocabulary table, the note keeps the URI itself). The note key comes out the same as MaplatEditor's string rule "the key name + `Note`"; `spec/iiif-manifest.spec.ts` pins that agreement.
 
 ## Reading values (`resolveIiifMetadata`)
 

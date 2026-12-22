@@ -6,7 +6,7 @@
 //   proposeIiifBindings … 既定の selector
 //   resolveIiifMetadata … 写す値を取り出す（取得しない・sanitize は呼び出し側が渡す）
 //   iiifRightsToLicense … rights の URI → ライセンスの語彙
-//   IIIF_BINDABLE_KEYS・IIIF_METADATA_DISPLAY_DEFAULT … 対応の表と既定値
+//   IIIF_BINDABLE_KEYS・IIIF_LICENSE_NOTE_KEYS・IIIF_METADATA_DISPLAY_DEFAULT … 対応の表と既定値
 //
 // 期待値は資料の JSON と仕様から手で作った（実装の出力を写していない）。
 import { describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   IIIF_BINDABLE_KEYS,
+  IIIF_LICENSE_NOTE_KEYS,
   IIIF_METADATA_DISPLAY_DEFAULT,
   iiifRightsToLicense,
   listIiifCanvases,
@@ -60,7 +61,6 @@ const V3_PROVIDER = { en: "Sample Library", ja: "見本図書館" };
 /** Manifest の書誌を写す、全部の鍵の結び付け。 */
 const MANIFEST_BINDINGS = {
   title: { from: "manifest", property: "label" },
-  officialTitle: { from: "manifest", property: "label" },
   attr: { from: "manifest", property: "requiredStatement" },
   dataAttr: { from: "manifest", property: "requiredStatement" },
   license: { from: "manifest", property: "rights" },
@@ -508,7 +508,6 @@ describe("resolveIiifMetadata — v2（NDL）", () => {
     expect(result.version).toBe("2");
     expect(result.values).toEqual({
       title: "新潟市圖",
-      officialTitle: "新潟市圖",
       attr: NDL_ATTRIBUTION,
       dataAttr: NDL_ATTRIBUTION,
       license: "Custom",
@@ -576,7 +575,6 @@ describe("resolveIiifMetadata — v3（手書き）", () => {
     expect(result.version).toBe("3");
     expect(result.values).toEqual({
       title: V3_LABEL,
-      officialTitle: V3_LABEL,
       attr: V3_ATTRIBUTION,
       dataAttr: V3_ATTRIBUTION,
       license: "CC BY-SA",
@@ -710,15 +708,11 @@ describe("resolveIiifMetadata — 言語", () => {
 });
 
 describe("resolveIiifMetadata — 複数の値のつなぎ方", () => {
-  it('文字として入る鍵（title・officialTitle）は " / " でつなぐ', () => {
+  it('文字として入る鍵（title）は " / " でつなぐ', () => {
     const result = resolved(
       resolveIiifMetadata(V3, { bindings: MANIFEST_BINDINGS }, "ja", identity)
     );
     expect(result.values.title).toEqual({
-      en: "Sample Town Map",
-      ja: "見本町全図 / 附 町名索引"
-    });
-    expect(result.values.officialTitle).toEqual({
       en: "Sample Town Map",
       ja: "見本町全図 / 附 町名索引"
     });
@@ -754,14 +748,14 @@ describe("resolveIiifMetadata — canvas が見つからないとき", () => {
           canvas: "https://dl.ndl.go.jp/api/iiif/948741/canvas/99",
           bindings: {
             title: { from: "canvas", property: "label" },
-            officialTitle: { from: "canvas", property: "label" }
+            attr: { from: "canvas", property: "requiredStatement" }
           }
         },
         "ja",
         identity
       )
     );
-    expect([...result.unresolved].sort()).toEqual(["officialTitle", "title"]);
+    expect([...result.unresolved].sort()).toEqual(["attr", "title"]);
     expect(result.values).toEqual({});
     expect(result.copiedValues).toEqual({});
     expect(result.warnings).toHaveLength(1);
@@ -1144,7 +1138,6 @@ describe("resolveIiifMetadata — sanitize は呼び出し側が渡す", () => {
       resolveIiifMetadata(NDL, { bindings: MANIFEST_BINDINGS }, "ja", sanitize)
     );
     expect(result.values.title).toBe("新潟市圖");
-    expect(result.values.officialTitle).toBe("新潟市圖");
     expect(result.values.attr).toBe(`<S>${NDL_ATTRIBUTION}</S>`);
     expect(result.values.dataAttr).toBe(`<S>${NDL_ATTRIBUTION}</S>`);
     expect(result.copiedMetadata[0]).toEqual({
@@ -1178,7 +1171,6 @@ describe("copiedValues", () => {
     );
     expect(result.copiedValues).toEqual({
       title: { ja: "新潟市圖" },
-      officialTitle: { ja: "新潟市圖" },
       attr: { ja: NDL_ATTRIBUTION },
       dataAttr: { ja: NDL_ATTRIBUTION },
       license: { ja: "Custom" },
@@ -1233,7 +1225,6 @@ describe("copiedValues", () => {
       "dataLicenseNote",
       "license",
       "licenseNote",
-      "officialTitle",
       "title"
     ]);
     const v3 = resolved(
@@ -1246,7 +1237,6 @@ describe("copiedValues", () => {
       "dataLicense",
       "description",
       "license",
-      "officialTitle",
       "title"
     ]);
   });
@@ -1298,10 +1288,9 @@ describe("iiifRightsToLicense", () => {
 });
 
 describe("IIIF_BINDABLE_KEYS", () => {
-  it("IIIF の property に対応する 8 鍵だけを持つ", () => {
+  it("IIIF の property に対応する 7 鍵だけを持つ", () => {
     expect(IIIF_BINDABLE_KEYS).toEqual({
       title: "label",
-      officialTitle: "label",
       attr: "requiredStatement",
       dataAttr: "requiredStatement",
       license: "rights",
@@ -1315,9 +1304,91 @@ describe("IIIF_BINDABLE_KEYS", () => {
     for (const key of Object.keys(IIIF_BINDABLE_KEYS)) {
       expect(META_KEYS).toContain(key);
     }
-    expect(Object.keys(IIIF_BINDABLE_KEYS)).toHaveLength(8);
+    expect(Object.keys(IIIF_BINDABLE_KEYS)).toHaveLength(7);
     expect(Object.keys(IIIF_BINDABLE_KEYS)).not.toContain("licenseNote");
     expect(Object.keys(IIIF_BINDABLE_KEYS)).not.toContain("dataLicenseNote");
+  });
+
+  it("officialTitle は写しの対象にしない（Viewer は旧データのために読む）", () => {
+    // MaplatEditor は 1.0.0 で officialTitle を廃止した。Viewer が旧データのために
+    // 読む経路（META_KEYS・source/mixin.ts）は残るが、写しの表には入れない。
+    expect(IIIF_BINDABLE_KEYS).not.toHaveProperty("officialTitle");
+    expect(META_KEYS).toContain("officialTitle");
+  });
+
+  it("officialTitle への結び付けは写せず、unresolved にして 1 行の警告を出す", () => {
+    const result = resolved(
+      resolveIiifMetadata(
+        NDL,
+        {
+          canvas: ndlCanvas(3),
+          bindings: {
+            title: { from: "manifest", property: "label" },
+            officialTitle: { from: "manifest", property: "label" }
+          }
+        },
+        "ja",
+        identity
+      )
+    );
+    expect(result.values).toEqual({ title: "新潟市圖" });
+    expect(result.unresolved).toEqual(["officialTitle"]);
+    expect(result.warnings).toEqual([
+      "鍵 officialTitle に IIIF の項目 label は写せません"
+    ]);
+    expect(result.values).not.toHaveProperty("officialTitle");
+    expect(result.copiedValues).not.toHaveProperty("officialTitle");
+  });
+});
+
+describe("IIIF_LICENSE_NOTE_KEYS", () => {
+  it("license → licenseNote・dataLicense → dataLicenseNote を 1 か所の表で決める", () => {
+    expect(IIIF_LICENSE_NOTE_KEYS).toEqual({
+      license: "licenseNote",
+      dataLicense: "dataLicenseNote"
+    });
+    expect(Object.keys(IIIF_LICENSE_NOTE_KEYS)).toHaveLength(2);
+  });
+
+  it("Editor の規則「鍵の名前 ＋ Note」と同じ結果になる", () => {
+    // MaplatEditor は注記の鍵を文字の規約で決めている。Core の表が同じ鍵を指すことを固定する。
+    for (const [key, noteKey] of Object.entries(IIIF_LICENSE_NOTE_KEYS)) {
+      expect(noteKey).toBe(`${key}Note`);
+    }
+  });
+
+  it("表の鍵は写しの対象（rights）で、注記の鍵は写しの対象に入らない", () => {
+    for (const key of Object.keys(IIIF_LICENSE_NOTE_KEYS)) {
+      expect(IIIF_BINDABLE_KEYS[key]).toBe("rights");
+    }
+    for (const noteKey of Object.values(IIIF_LICENSE_NOTE_KEYS)) {
+      expect(META_KEYS).toContain(noteKey);
+      expect(IIIF_BINDABLE_KEYS).not.toHaveProperty(noteKey);
+    }
+  });
+
+  it("表にある URI でないライセンスは、表の注記の鍵に URI を書く", () => {
+    const result = resolved(
+      resolveIiifMetadata(
+        NDL,
+        {
+          canvas: ndlCanvas(3),
+          bindings: {
+            license: { from: "manifest", property: "rights" },
+            dataLicense: { from: "manifest", property: "rights" }
+          }
+        },
+        "ja",
+        identity
+      )
+    );
+    expect(result.values.license).toBe("Custom");
+    expect(result.values.dataLicense).toBe("Custom");
+    expect(result.values[IIIF_LICENSE_NOTE_KEYS.license]).toBe(NDL_LICENSE_URI);
+    expect(result.values[IIIF_LICENSE_NOTE_KEYS.dataLicense]).toBe(
+      NDL_LICENSE_URI
+    );
+    expect(result.values).not.toHaveProperty("title");
   });
 });
 
