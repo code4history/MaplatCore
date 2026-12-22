@@ -193,7 +193,7 @@ describe("文言の辞書（ja・en）", () => {
     for (const k of keys(oldMapDict.ja)) expect(used.has(k), k).toBe(true);
   });
 
-  it("型の呼び名は、三角網＋扇形外挿と従来型（V2）。英語は TIN + fan extrapolation と legacy（横断設計の 2.y 用語）", () => {
+  it("型の呼び名は、三角網＋扇形外挿と従来型（V2）。英語は TIN + fan extrapolation と legacy", () => {
     expect(commonDict.ja["type.c"]).toBe("三角網＋扇形外挿");
     expect(commonDict.ja["type.d"]).toBe("従来型");
     expect(oldMapDict.ja["old.form_legacy"]).toBe("従来型（V2）");

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // demo/layered-map.ts: 変換の形（CRS・三角網＋大域外挿・三角網＋扇形外挿・従来型）のデモ。layered-map.html の操作。
-// 設計書: 2026-11-26-jan27-layered-map-demo-redesign.md。人間が「要望どおりか」を画面で見るためのもの（関門ではない）。
+// 人間が「要望どおりか」を画面で見るためのもの（関門ではない）。
 //
 // 1 つのデモは 1 つの比較だけ（2 つの型の切り替え）。見せ方の文法（色・太さ・線種）は demo/layered-map/grammar.ts だけから取る。
 // 素材（紙・GCP・地図 JSON・meta）は demo/layered-map/generate.mjs が作る。座標や閾値は画面のコードに書かず meta から読む。
@@ -83,7 +83,7 @@ interface Meta {
 interface PaperLines { size: number; coast: Line[]; grid: Line[] }
 interface TrueLines { p1: { coast: Line[]; grid: Line[] }; p2: { coast: Line[]; grid: Line[] }; p3: { coast: Line[]; grid: Line[] } }
 
-// ---- 画面の文言（設計書 §6.3・§6.2）は、すべて辞書（demo/i18n/common.ts・demo/i18n/layered-map.ts。ja・en）に置く ----
+// ---- 画面の文言は、すべて辞書（demo/i18n/common.ts・demo/i18n/layered-map.ts。ja・en）に置く ----
 // 型の呼び名は、地図 JSON の鍵（a・b・c・d）とは別に、辞書だけで決める
 const lang = detectLang();
 const tr = makeTranslate(mergeDicts(commonDict, dict), lang);
@@ -279,7 +279,7 @@ function renderPaperFace(): void {
   });
 }
 
-// 領域の名前は、紙の面の図の上に直接書く（設計書 §4.2）
+// 領域の名前は、紙の面の図の上に直接書く
 function regionLabels(g: Geom, u: (px: number) => number): string {
   if (g.kind === "none") return "";
   const W = meta.paper.size;

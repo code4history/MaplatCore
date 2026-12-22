@@ -1,5 +1,5 @@
 // 地図 JSON 最上位の viewpointMode を store_handler が Transform の LayeredMapData へ
-// 素通しする試験（設計書 §3.2・AT-8①）。副層（sub_maps）には持ち込まない。
+// 素通しする試験。副層（sub_maps）には持ち込まない。
 import { MapTransform, type LayeredMapData } from "@maplat/transform";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { store2HistMap4Core } from "../src/source/store_handler";

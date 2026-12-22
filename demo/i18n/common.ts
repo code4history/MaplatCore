@@ -1,6 +1,5 @@
 // demo/i18n/common.ts: ページをまたいで共通の文言（言語の切り替え・目次への戻り・変換の型の呼び名と説明）。
-// ページごとの辞書に mergeDicts で足す。型の呼び名は横断設計の「2.y 用語」の表どおり
-// （2026-11-25-jan27-crs-global-model-design.md。MaplatEditor の用語集 docs/i18n/editor-glossary.json に合わせる）。
+// ページごとの辞書に mergeDicts で足す。型の呼び名は MaplatEditor の用語集 docs/i18n/editor-glossary.json に合わせる。
 // 値のうち {名前} は t() の引数で置き換える。鍵が _html で終わる値は HTML（innerHTML で出す。引数は数値と自前の文字列だけ）。
 import type { Dict } from "./core";
 

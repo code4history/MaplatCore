@@ -233,7 +233,7 @@ describe("修正前後で出力が完全一致する（バンドル伝播不要�
   // 期待値 spec/expect/pois-bare-url-unchanged-baseline.json は **修正前の実装を実行して採取した値**
   // であり、これと一致することが「現行データは伝播しなくても無影響」の直接証拠になる。
   const cases: [string, unknown][] = [
-    // Editor が t2/t3 で出力する形（上書きレイヤの配列）
+    // Editor が出力する形（上書きレイヤの配列）
     [
       "editorOutput",
       [
