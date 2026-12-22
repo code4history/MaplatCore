@@ -2397,7 +2397,6 @@ const Fr = [
   { attr: "enable-border", prop: "enableBorder", kind: "boolean" },
   { attr: "enable-hide-marker", prop: "enableHideMarker", kind: "boolean" },
   { attr: "enable-marker-list", prop: "enableMarkerList", kind: "boolean" },
-  { attr: "enable-search", prop: "enableSearch", kind: "boolean" },
   { attr: "enable-poi-html-no-scroll", prop: "enablePoiHtmlNoScroll", kind: "boolean" },
   { attr: "presentation-mode", prop: "presentationMode", kind: "boolean" },
   { attr: "state-url", prop: "stateUrl", kind: "boolean", startup: !0 },
