@@ -31,6 +31,7 @@ import {
   type EnvelopeSpec,
   type LngLat,
   type MapListItem,
+  type MaplatAppAttributionExtrasMethods,
   type MaplatAppElement as MaplatAppElementContract,
   type Viewpoint
 } from "./element_contract";
@@ -75,7 +76,10 @@ function prefersReducedMotion(): boolean {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export class MaplatAppElement extends MaplatAppElementBase implements MaplatAppElementContract {
+export class MaplatAppElement
+  extends MaplatAppElementBase
+  implements MaplatAppElementContract, MaplatAppAttributionExtrasMethods
+{
   /** 実装の種別。有償版は "core-pro"。 */
   readonly implementation = "core" as const;
   /** 実装の版（@maplat/core の版）。 */
@@ -88,6 +92,8 @@ export class MaplatAppElement extends MaplatAppElementBase implements MaplatAppE
   #viewExtent: LngLat[] | null = null;
   #viewExtentSeq = 0;
   #unhookMove: (() => void) | null = null;
+  // 足した帰属表記（setExtraAttributions。owner → 値）。地図を作り直しても出し続ける
+  #extraAttributions = new Map<string, string[]>();
   // 互換モード（旧クラス MaplatApp の読み方・警告に合わせる）。appOption.__maplatCompat = true のときだけ
   #compat = false;
 
@@ -151,11 +157,32 @@ export class MaplatAppElement extends MaplatAppElementBase implements MaplatAppE
    * 層 A の契約の外の Core だけの読み取り（他の実装には無いことがある）。
    */
   get providerAttributions(): ProviderAttribution[] {
+    const display = this.#attributionDisplay();
+    return display ? display.providerAttributions : [];
+  }
+
+  /** 今の地図の帰属表記の表示（地図の準備前は undefined）。 */
+  #attributionDisplay(): AttributionDisplay | undefined {
     // MaplatApp の prototype は公開面として固定しているので、メソッドを足さず内部の表示を直接読む
     // （内部の名前が変わったら spec/element-real-core.spec.ts の試験が落ちる）
     const impl = this.currentImplementation() as { __attribution?: AttributionDisplay } | null;
-    const display = impl?.__attribution;
-    return display ? display.providerAttributions : [];
+    return impl?.__attribution;
+  }
+
+  /**
+   * 地図の帰属表記の欄に、地図のもの以外の帰属表記（位置検索などの提供元のもの）を足す
+   * （機能名 attribution-extras）。`owner`（呼ぶ側の名前）ごとに置き換え、空の配列でその `owner` の分を外す。
+   * 値は提供元の申告と同じ狭い許可表で洗い、欄のいちばん上の段に 1 つの箱として出す（行数の上限で切る）。
+   * 地図を作る前に呼んだ分は、作った後に出る。`providerAttributions`・`attributionChanged` は変わらない。
+   */
+  setExtraAttributions(owner: string, attributions: readonly string[]): void {
+    const key = String(owner);
+    // 値の仕上げ（空白・重複・洗い）は表示の側がする。ここは文字列だけを控える
+    // （attribution.ts を要素の束へ二重に入れないよう、型だけを読む）
+    const texts = Array.isArray(attributions) ? attributions.filter((v): v is string => typeof v === "string") : [];
+    if (texts.length > 0) this.#extraAttributions.set(key, texts);
+    else this.#extraAttributions.delete(key);
+    this.#attributionDisplay()?.setExtras(key, texts);
   }
 
   /** 地図の範囲（枠線・塗り）を描く。空配列で消す。地図を切り替えると今の地図の座標で描き直す。 */
@@ -255,6 +282,9 @@ export class MaplatAppElement extends MaplatAppElementBase implements MaplatAppE
   protected onImplementationReady(impl: LayerAImplementation): void {
     this.#hookMoveEvents(impl as unknown as CoreApp);
     if (this.#envelopes.length > 0) void this.#drawEnvelopes();
+    // 地図を作る前・作り直す前に足された帰属表記を、新しい表示へ渡す
+    const display = this.#attributionDisplay();
+    if (display) this.#extraAttributions.forEach((texts, owner) => display.setExtras(owner, texts));
   }
 
   protected onImplementationDetached(_impl: LayerAImplementation): void {

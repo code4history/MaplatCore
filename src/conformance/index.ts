@@ -14,6 +14,7 @@ export {
   MockLayerAApp,
   createMockMaplatAppClass,
   defineMockMaplatApp,
-  getMockLayerAController
+  getMockLayerAController,
+  getMockExtraAttributions
 } from "./mock-layer-a";
 export type { MockSource, MockLayerAOptions } from "./mock-layer-a";

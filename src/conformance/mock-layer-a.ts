@@ -17,6 +17,7 @@ import {
   type RuntimeValueResolver
 } from "../element_base";
 import {
+  LAYER_A_FEATURE_METHODS,
   LAYER_A_PRO_EVENTS,
   LIFECYCLE_PHASES,
   MAPLAT_APP_EVENTS,
@@ -24,6 +25,7 @@ import {
   featuresOf,
   type DisplayMode,
   type EnvelopeSpec,
+  type LayerAFeatureMethodName,
   type LngLat,
   type MapListItem,
   type MapMeta,
@@ -753,6 +755,17 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
 
 const CONTROLLERS = new WeakMap<HTMLElement, () => MockLayerAApp | null>();
 
+// 模擬の要素が setExtraAttributions で受けた帰属表記（要素 → owner → 値）
+const EXTRA_ATTRIBUTIONS = new WeakMap<HTMLElement, Map<string, string[]>>();
+
+/**
+ * 模擬の要素が setExtraAttributions で受けた帰属表記（owner → 値。足した順）を試験から読む口
+ * （要素の公開面には足さない）。1 度も呼ばれていなければ空。
+ */
+export function getMockExtraAttributions(el: HTMLElement): Record<string, string[]> {
+  return Object.fromEntries([...(EXTRA_ATTRIBUTIONS.get(el) ?? [])].map(([owner, texts]) => [owner, [...texts]]));
+}
+
 /** 模擬の要素の中身を試験から操る口（要素の公開面には足さない）。作る前・破棄の後は null。 */
 export function getMockLayerAController(el: HTMLElement): MockLayerAApp | null {
   return CONTROLLERS.get(el)?.() ?? null;
@@ -760,7 +773,8 @@ export function getMockLayerAController(el: HTMLElement): MockLayerAApp | null {
 
 /**
  * 模擬の <maplat-app> のクラスを作る。features で supports() の答えを切り替えられる
- * （display-mode を真にすると setDisplayMode / getDisplayMode / modechange・display-mode 属性が付く）。
+ * （display-mode を真にすると setDisplayMode / getDisplayMode / modechange・display-mode 属性が付く。
+ * attribution-extras を真にすると setExtraAttributions が付く）。機能つきのメソッドは、機能が偽なら定義しない。
  */
 export function createMockMaplatAppClass(options: MockLayerAOptions = {}): CustomElementConstructor {
   const implementation = options.implementation ?? "core";
@@ -910,33 +924,41 @@ export function createMockMaplatAppClass(options: MockLayerAOptions = {}): Custo
     }
   }
 
-  if (displayMode) {
-    // Pro 固有のメソッドは supports("display-mode") が真のときだけ定義する
-    Object.defineProperties(MockMaplatAppElement.prototype, {
-      setDisplayMode: {
-        configurable: true,
-        writable: true,
-        value(this: MockMaplatAppElement, mode: DisplayMode) {
-          // 切り替えた表示モードは modechange を受けた基底が display-mode 属性へ書き戻す
-          const app = getMockLayerAController(this);
-          if (!app) {
-            throw new DOMException("<maplat-app>.setDisplayMode(): the map is not created yet.", "InvalidStateError");
-          }
-          if (app.displayMode !== mode) {
-            app.displayMode = mode;
-            app.fire("modechange", { mode });
-          }
-          return Promise.resolve();
-        }
-      },
-      getDisplayMode: {
-        configurable: true,
-        writable: true,
-        value(this: MockMaplatAppElement): DisplayMode | null {
-          const app = getMockLayerAController(this);
-          return app ? app.displayMode : null;
-        }
+  // 機能つきのメソッド（LAYER_A_FEATURE_METHODS）の模擬の中身。表の全部の名前をここに持つ
+  // （型が、表に足したメソッドの書き忘れを教える）
+  const featureMethods: Record<LayerAFeatureMethodName, (this: MockMaplatAppElement, ...args: any[]) => unknown> = {
+    setDisplayMode(mode: DisplayMode) {
+      // 切り替えた表示モードは modechange を受けた基底が display-mode 属性へ書き戻す
+      const app = getMockLayerAController(this);
+      if (!app) {
+        throw new DOMException("<maplat-app>.setDisplayMode(): the map is not created yet.", "InvalidStateError");
       }
+      if (app.displayMode !== mode) {
+        app.displayMode = mode;
+        app.fire("modechange", { mode });
+      }
+      return Promise.resolve();
+    },
+    getDisplayMode(): DisplayMode | null {
+      const app = getMockLayerAController(this);
+      return app ? app.displayMode : null;
+    },
+    setExtraAttributions(owner: string, attributions: readonly string[]) {
+      // 模擬は描かない。owner ごとに置き換えた結果を控えるだけ（getMockExtraAttributions で読める）
+      const store = EXTRA_ATTRIBUTIONS.get(this) ?? new Map<string, string[]>();
+      EXTRA_ATTRIBUTIONS.set(this, store);
+      const texts = Array.isArray(attributions) ? attributions.filter((v): v is string => typeof v === "string") : [];
+      if (texts.length > 0) store.set(String(owner), texts);
+      else store.delete(String(owner));
+    }
+  };
+  // 機能つきのメソッドは、その機能が supports() で真のときだけ定義する
+  for (const { method, feature } of LAYER_A_FEATURE_METHODS) {
+    if (features[feature] !== true) continue;
+    Object.defineProperty(MockMaplatAppElement.prototype, method, {
+      configurable: true,
+      writable: true,
+      value: featureMethods[method]
     });
   }
   return MockMaplatAppElement;

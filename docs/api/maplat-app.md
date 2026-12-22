@@ -290,8 +290,9 @@ the next major version (2.0).
     `isOverlay`, `hasEnvelope` and `cacheEnable`. `[]` before the map is ready.
 - `supports(feature: string): boolean`
   - Feature query. Answers before the map is ready; unknown names are `false`.
-    MaplatCore: `tile-cache`, `mapbox`, `pointer-move`, `envelopes` are `true`;
-    `display-mode`, `display-mode:map-warp` are `false`.
+    MaplatCore: `tile-cache`, `mapbox`, `pointer-move`, `envelopes`,
+    `attribution-extras` are `true`; `display-mode`, `display-mode:map-warp`
+    are `false`.
 - `setEnvelopes(items: EnvelopeSpec[]): void`
   - Draws the extent of maps as outlines and fills:
     `{ mapID, stroke?: { color, width?, lineDash? }, fill?: string }`. The
@@ -313,6 +314,54 @@ the next major version (2.0).
 
 Pro-only methods (`setDisplayMode`, `getDisplayMode`) are **not defined** on
 the MaplatCore element; check `supports("display-mode")` before calling them.
+
+### Feature-gated methods (`LAYER_A_FEATURE_METHODS`)
+
+An implementation whose `supports()` answers `false` for the feature does
+**not define** the method on the element (where it is `true`, the method is a
+function). Implementation-independent code should check `supports(feature)`
+before calling.
+
+| Method | Feature | MaplatCore |
+|---|---|---|
+| `setDisplayMode`, `getDisplayMode` | `display-mode` | no |
+| `setExtraAttributions` | `attribution-extras` | yes |
+
+- `setExtraAttributions(owner: string, attributions: readonly string[]): void` (feature `attribution-extras`)
+  - Adds attributions other than the maps' own (for example those of a
+    location-search provider) to the attribution area at the bottom right of
+    the map. Meant for a UI element layered on `<maplat-app>` and for page code.
+  - `owner` names the caller (for example your element's tag name).
+    **Replacement is per `owner`**: calling again with the same `owner`
+    replaces its previous entries and leaves other owners' entries untouched.
+    An empty array removes that owner's entries.
+  - Values are read as HTML and sanitized with the same narrow allowlist as
+    provider-declared attributions (`sanitizeHtml(html, { profile: "iiif" })`:
+    only `a`, `b`, `br`, `i`, `p`, `small`, `span`, `sub`, `sup` remain, with
+    http(s) `href` as the only attribute; images, `class`, `style` and scripts
+    are dropped). Non-string and empty values are ignored.
+  - They are shown as one box (`.maplat-attribution-extra`) on the top row of
+    the area, separate from the maps' attribution boxes, joined with ` | ` in
+    the order added (by owner, then array order). Entries with the same
+    displayed text appear once (if a map attribution box already shows the
+    same text, it is shown only there).
+  - The box is cut at the same number of lines as map attributions (2).
+    **Show the full text on your own screen as well (a map-information
+    screen, for example).**
+  - The entries stay across map switches. The method may be called before the
+    map is created; the entries appear once it is. Removing them is up to the
+    caller.
+  - They are not included in `providerAttributions`, and `attributionChanged`
+    does not fire for them (both cover provider declarations of maps only).
+
+    ```js
+    const el = document.querySelector("maplat-app");
+    if (el.supports("attribution-extras")) {
+      el.setExtraAttributions("my-search", ['© <a href="https://example.org/">Example Geocoder</a>']);
+      // remove them when the results are cleared
+      el.setExtraAttributions("my-search", []);
+    }
+    ```
 
 ### Provider-declared attributions (MaplatCore only)
 
@@ -559,7 +608,9 @@ or a layer-B element on top of `<maplat-app>`:
 
 - Name tables: `MAPLAT_APP_TAG`, `MAPLAT_APP_EVENTS`, `ELEMENT_OWN_EVENTS`,
   `LIFECYCLE_PHASES`, `MAPLAT_APP_METHODS`, `ELEMENT_OWN_METHODS`,
-  `LAYER_A_PRO_METHODS`, `LAYER_A_PRO_EVENTS`, `LAYER_A_STATE_PROPERTIES`,
+  `LAYER_A_FEATURE_METHODS` (all feature-gated methods),
+  `LAYER_A_PRO_METHODS` (the Pro-only ones among them), `LAYER_A_PRO_EVENTS`,
+  `LAYER_A_STATE_PROPERTIES`,
   `ELEMENT_ATTRIBUTES`, `ELEMENT_PROPERTIES`, `LAYER_A_PRO_ATTRIBUTES`,
   `LAYER_A_PRO_PROPERTIES`, `ELEMENT_STARTUP_KEYS`, `APP_OPTION_ALIASES`,
   `LAYER_A_FEATURES` / `LAYER_A_FEATURE_NAMES` / `featuresOf(implementation)`,
@@ -669,8 +720,11 @@ element without a map.
   - The error thrown by a failing case.
 - Mock layer A: `defineMockMaplatApp(tagName?, options?)`,
   `createMockMaplatAppClass(options?)`, `getMockLayerAController(el)`,
-  `MockLayerAApp`; types `MockSource`, `MockLayerAOptions`
-  (`{ implementation?, version?, features? }`).
+  `getMockExtraAttributions(el)`, `MockLayerAApp`; types `MockSource`,
+  `MockLayerAOptions` (`{ implementation?, version?, features? }`). The mock
+  defines a feature-gated method only when its feature is `true` in
+  `features` (`setExtraAttributions` for `attribution-extras`; the values it
+  received are returned per owner by `getMockExtraAttributions(el)`).
 
 ```typescript
 import { describe, it } from 'vitest';
