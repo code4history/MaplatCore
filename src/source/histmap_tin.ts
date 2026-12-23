@@ -123,7 +123,7 @@ export class HistMap_tin extends HistMap {
 
     if (!this.mercZoom) {
       // 既定の mercZoom は、紙の中心で xy2MercWithLayer が選んだ層の縮尺 s から出す
-      // （設計書 §7.2 OQ-3）。モード 2（"grid" / 未指定）は格子を作らずに紙の中心の
+      // モード 2（"grid" / 未指定）は格子を作らずに紙の中心の
       // 十字 4 点（半径 150 px、ignoreBounds = true）で測り、モード 1（"constant"）は
       // その層の全体の値 s0 を使う。一様（相似）の図では、旧式（4 点の距離平均
       // delta = 300 * s）と厳密に一致する。モード 2 の計測が失敗したときは中心の

@@ -1,5 +1,5 @@
 // demo/i18n/layered-map.ts: 変換の形のデモ（layered-map.html・demo/layered-map.ts）の文言の辞書（ja・en）。
-// 画面のコードにも HTML にも文言を直書きしない。英語の用語は横断設計の「2.y 用語」の表に合わせる:
+// 画面のコードにも HTML にも文言を直書きしない。英語の用語は MaplatEditor の用語集に合わせる:
 //   型 CRS only / TIN + global extrapolation / TIN + fan extrapolation / legacy（demo/i18n/common.ts）
 //   部品 GCP / corresponding line / bend point / proportional point / supplement point /
 //        extrapolation quadrilateral / auxiliary vertex

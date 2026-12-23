@@ -1,5 +1,5 @@
 // demo/i18n/index-page.ts: デモの目次（index.html・demo/index.ts）の文言の辞書（ja・en）。
-// 型の呼び名と型の説明は、変換の形のデモと共通なので demo/i18n/common.ts にある。用語は横断設計の「2.y 用語」の表に合わせる。
+// 型の呼び名と型の説明は、変換の形のデモと共通なので demo/i18n/common.ts にある。用語は MaplatEditor の用語集に合わせる。
 // 値の {名前} は t() の引数で置き換える。
 import type { Dict } from "./core";
 
