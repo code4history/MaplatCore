@@ -257,7 +257,7 @@ Maplat の内部用です。使わないでください。
 - `supports(feature: string): boolean`
   - 機能の問い合わせ。地図の準備前でも答え、未知の名前は `false`。MaplatCore では
     `tile-cache`・`mapbox`・`pointer-move`・`envelopes`・`attribution-extras` が `true`、
-    `display-mode`・`display-mode:map-warp` が `false`。
+    `display-mode`・`display-mode:map-warp` が `false`。MaplatCore-Pro では `attribution-extras` も `true`。
 - `setEnvelopes(items: EnvelopeSpec[]): void`
   - 地図の範囲を枠線と塗りで描きます:
     `{ mapID, stroke?: { color, width?, lineDash? }, fill?: string }`。現在の古地図は画像の 4 隅、
@@ -282,10 +282,10 @@ Pro 専用のメソッド（`setDisplayMode`・`getDisplayMode`）は MaplatCore
 対応する機能が `supports()` で偽の実装は、このメソッドを要素に**定義しません**（真の実装では関数です）。
 実装に依らないコードは、呼ぶ前に `supports(機能名)` を確かめてください。
 
-| メソッド | 機能名 | MaplatCore |
-|---|---|---|
-| `setDisplayMode`・`getDisplayMode` | `display-mode` | 無し |
-| `setExtraAttributions` | `attribution-extras` | 有り |
+| メソッド | 機能名 | MaplatCore | MaplatCore-Pro |
+|---|---|---|---|
+| `setDisplayMode`・`getDisplayMode` | `display-mode` | 無し | 有り |
+| `setExtraAttributions` | `attribution-extras` | 有り | 有り |
 
 - `setExtraAttributions(owner: string, attributions: readonly string[]): void`（機能名 `attribution-extras`）
   - 地図の右下の帰属表記の欄に、地図のもの以外の帰属表記（位置検索などの提供元の帰属表記）を足します。

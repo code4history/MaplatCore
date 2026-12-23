@@ -2281,7 +2281,7 @@ const pA = "maplat-app", Xr = "maplat-ui", xC = [
   "pointer-move": { core: !0, "core-pro": !0 },
   envelopes: { core: !0, "core-pro": !0 },
   // 地図の帰属表記の欄へ、地図のもの以外の表記を足せる（setExtraAttributions）
-  "attribution-extras": { core: !0, "core-pro": !1 }
+  "attribution-extras": { core: !0, "core-pro": !0 }
 }, nr = Object.keys(tt);
 function Ur(A) {
   const C = {};
