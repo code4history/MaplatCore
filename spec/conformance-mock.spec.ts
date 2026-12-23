@@ -99,23 +99,22 @@ describe("模擬の層 A: 公開面以外を持たない", () => {
     expect(typeof core.setExtraAttributions).toBe("function");
     expect(typeof core.setDisplayMode).toBe("undefined");
     expect(typeof core.getDisplayMode).toBe("undefined");
-    // 有償版の列: attribution-extras は偽なので、メソッドが無い（"in" でも見えない）
+    // 有償版の列: attribution-extras も display-mode も真なので、どちらのメソッドも在る
     defineMockMaplatApp("maplat-app-pro-mock", { implementation: "core-pro" });
     const pro = document.createElement("maplat-app-pro-mock") as any;
-    expect(pro.supports("attribution-extras")).toBe(false);
-    expect(typeof pro.setExtraAttributions).toBe("undefined");
-    expect("setExtraAttributions" in pro).toBe(false);
+    expect(pro.supports("attribution-extras")).toBe(true);
+    expect(typeof pro.setExtraAttributions).toBe("function");
     expect(typeof pro.setDisplayMode).toBe("function");
     // 上書きで出し入れできる
     defineMockMaplatApp("maplat-app-no-extras", { features: { "attribution-extras": false } });
     const off = document.createElement("maplat-app-no-extras") as any;
     expect(off.supports("attribution-extras")).toBe(false);
     expect("setExtraAttributions" in off).toBe(false);
-    defineMockMaplatApp("maplat-app-pro-extras", { implementation: "core-pro", features: { "attribution-extras": true } });
-    const on = document.createElement("maplat-app-pro-extras") as any;
-    expect(on.supports("attribution-extras")).toBe(true);
-    expect(typeof on.setExtraAttributions).toBe("function");
-    expect(typeof on.setDisplayMode).toBe("function");
+    defineMockMaplatApp("maplat-app-pro-no-extras", { implementation: "core-pro", features: { "attribution-extras": false } });
+    const proOff = document.createElement("maplat-app-pro-no-extras") as any;
+    expect(proOff.supports("attribution-extras")).toBe(false);
+    expect("setExtraAttributions" in proOff).toBe(false);
+    expect(typeof proOff.setDisplayMode).toBe("function");
   });
 
   it("模擬の setExtraAttributions は owner ごとに置き換えた結果を控える（地図を作る前でも）", () => {
@@ -387,7 +386,7 @@ describe("適合テスト群の形", () => {
       expect([...ELEMENT_OWN_METHODS, ...MAPLAT_APP_METHODS] as string[], method).not.toContain(method);
     }
     expect(featuresOf("core")["attribution-extras"]).toBe(true);
-    expect(featuresOf("core-pro")["attribution-extras"]).toBe(false);
+    expect(featuresOf("core-pro")["attribution-extras"]).toBe(true);
   });
 
   it("委譲メソッド 46・新設メソッド 8 の表", () => {

@@ -292,7 +292,7 @@ the next major version (2.0).
   - Feature query. Answers before the map is ready; unknown names are `false`.
     MaplatCore: `tile-cache`, `mapbox`, `pointer-move`, `envelopes`,
     `attribution-extras` are `true`; `display-mode`, `display-mode:map-warp`
-    are `false`.
+    are `false`. On MaplatCore-Pro `attribution-extras` is `true` as well.
 - `setEnvelopes(items: EnvelopeSpec[]): void`
   - Draws the extent of maps as outlines and fills:
     `{ mapID, stroke?: { color, width?, lineDash? }, fill?: string }`. The
@@ -322,10 +322,10 @@ An implementation whose `supports()` answers `false` for the feature does
 function). Implementation-independent code should check `supports(feature)`
 before calling.
 
-| Method | Feature | MaplatCore |
-|---|---|---|
-| `setDisplayMode`, `getDisplayMode` | `display-mode` | no |
-| `setExtraAttributions` | `attribution-extras` | yes |
+| Method | Feature | MaplatCore | MaplatCore-Pro |
+|---|---|---|---|
+| `setDisplayMode`, `getDisplayMode` | `display-mode` | no | yes |
+| `setExtraAttributions` | `attribution-extras` | yes | yes |
 
 - `setExtraAttributions(owner: string, attributions: readonly string[]): void` (feature `attribution-extras`)
   - Adds attributions other than the maps' own (for example those of a

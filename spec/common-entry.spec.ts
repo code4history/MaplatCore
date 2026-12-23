@@ -404,7 +404,7 @@ describe("@maplat/core/common の公開物", () => {
       envelopes: true,
       "attribution-extras": true
     });
-    expect(common.featuresOf("core-pro")["attribution-extras"]).toBe(false);
+    expect(common.featuresOf("core-pro")["attribution-extras"]).toBe(true);
     expect(common.LAYER_A_FEATURE_METHODS.map(d => d.method)).toEqual([
       "setDisplayMode",
       "getDisplayMode",
