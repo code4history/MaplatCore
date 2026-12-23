@@ -52,6 +52,11 @@ pnpm add @maplat/core
 npm install @maplat/core
 ```
 
+バンドラーを使わずに ES モジュール版を自分で配信するときは、`dist/` をまとめて
+置いてください。`dist/maplat_core.js` は、EPSG:3857・EPSG:4326 以外の CRS の地図で
+同じディレクトリの chunk（`dist/index-*.js`）を読み込みます。`maplat_core.js` だけを
+置くと、その chunk が 404 になります。UMD 版（`dist/maplat_core.umd.js`）は 1 ファイルです。
+
 ### 最小利用例
 
 ```typescript
@@ -295,6 +300,8 @@ Google の copyright は、利用条件が "in full as provided" で出すよう
 ### 古地図の座標変換データ
 
 一つの地図に world file の層と三角網の層を混在させられます。
+world file の層（三角網なし）は `tinEnabled: false`・`crs`・`worldFile` で書き、
+三角網の層は三角網を `compiled` に置いて `crs` を添えられます。
 EPSG:3857 と EPSG:4326 は内蔵式で変換し、ES 版では他の CRS を使うときに
 proj4js を取得します。UMD 版は proj4js を同梱します。画素の原点・CRS・
 副層の書き方は [地図データの仕様](docs/map-data.ja.md) を参照してください。
