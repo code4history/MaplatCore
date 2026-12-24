@@ -17,6 +17,21 @@ export declare const LAYER_A_PRO_EVENTS: readonly [{
     readonly event: "viewchange";
     readonly feature: "display-mode";
 }];
+/**
+ * 機能つきのイベントの全部（Pro 固有のものを含む）。対応する機能が supports() で偽の実装は出さない。
+ * LAYER_A_PRO_EVENTS は Pro 固有の分だけの表のまま（中身を変えない。この表を自分のイベントの一覧と
+ * 比べている実装を壊さないため）。
+ */
+export declare const LAYER_A_FEATURE_EVENTS: readonly [{
+    readonly event: "modechange";
+    readonly feature: "display-mode";
+}, {
+    readonly event: "viewchange";
+    readonly feature: "display-mode";
+}, {
+    readonly event: "clickText";
+    readonly feature: "text-layer";
+}];
 /** ライフサイクルの段階（旧と同順）。 */
 export declare const LIFECYCLE_PHASES: readonly ["setting-loaded", "appdata-ready", "ui-configure", "core-dom-ready", "ui-dom-ready", "core-ready", "ui-ready"];
 export type LifecyclePhaseId = (typeof LIFECYCLE_PHASES)[number];
@@ -49,6 +64,21 @@ export declare const LAYER_A_FEATURE_METHODS: readonly [{
 }, {
     readonly method: "setExtraAttributions";
     readonly feature: "attribution-extras";
+}, {
+    readonly method: "setTextLayer";
+    readonly feature: "text-layer";
+}, {
+    readonly method: "removeTextLayer";
+    readonly feature: "text-layer";
+}, {
+    readonly method: "showTextLayer";
+    readonly feature: "text-layer";
+}, {
+    readonly method: "hideTextLayer";
+    readonly feature: "text-layer";
+}, {
+    readonly method: "listTextLayers";
+    readonly feature: "text-layer";
 }];
 export type LayerAFeatureMethodName = (typeof LAYER_A_FEATURE_METHODS)[number]["method"];
 /** 層 A の状態の読み取り（読み取り専用プロパティ）。 */
@@ -230,6 +260,8 @@ export interface Restore {
     transparency?: number;
     hideMarker?: number;
     hideLayer?: string;
+    /** 隠している文字のレイヤーの id を「,」でつないだもの（空なら ""。機能 text-layer） */
+    hideTextLayer?: string;
     [extension: string]: unknown;
 }
 /** updateState の detail と state プロパティ。 */
@@ -395,6 +427,7 @@ export interface MaplatAppEventDetailMap {
     viewchange: {
         viewState: unknown;
     };
+    clickText: TextClickDetail;
 }
 export type MaplatAppEvent<K extends keyof MaplatAppEventDetailMap> = CustomEvent<MaplatAppEventDetailMap[K]>;
 export type DisplayMode = "maplat" | "map-warp";
@@ -542,6 +575,179 @@ export interface MaplatAppAttributionExtrasMethods {
 /** 層 A の公開面（`<maplat-app>`）。 */
 export interface MaplatAppElement extends HTMLElement, MaplatAppElementSettings, MaplatAppElementState, MaplatAppDelegatedMethods, MaplatAppOwnMethods {
 }
+/** 文字のレイヤーの文字 1 件。 */
+export interface TextLayerItem {
+    /** レイヤーの中の id（省くと並びの番号の文字列 "0"・"1"…）。clickText の detail に載る */
+    id?: string;
+    /** 描く文字（1 つの文字列。"\n" で改行。HTML ではなく文字として描く） */
+    text: string;
+    /** 経緯度（[経度, 緯度]） */
+    lnglat?: [number, number];
+    /** 古地図の画像の座標（両方があれば lnglat より強い。レイヤーに mapID が要る） */
+    x?: number;
+    y?: number;
+    /** 見える拡大（mercZoom。両端を含む）。レイヤーの範囲をさらに絞る */
+    minZoom?: number;
+    maxZoom?: number;
+    /** 押せるか（既定 false。false の文字は地図のクリックを遮らない） */
+    clickable?: boolean;
+}
+/** 文字のレイヤー 1 つ（setTextLayer に渡す）。 */
+export interface TextLayerSpec {
+    items: readonly TextLayerItem[];
+    /** 指すと、その地図を表示しているときだけ描く（x・y の文字には必須） */
+    mapID?: string;
+    /** 最初に足すときに隠すか（置き換えのときは読まない） */
+    hide?: boolean;
+    minZoom?: number;
+    maxZoom?: number;
+    /** 文字の色（#rgb・#rrggbb。既定 #2a2a2a） */
+    color?: string;
+    /** 文字の大きさ（CSS の px。10〜32。既定 14） */
+    size?: number;
+    /** 文字の言語（BCP 47）。書体の並びを選ぶのに使う（日・中・韓で字形が変わるため） */
+    lang?: string;
+}
+/** listTextLayers の要素。 */
+export interface TextLayerInfo {
+    id: string;
+    hide: boolean;
+    mapID?: string;
+    /** 受け取った文字の件数（形の合わないものを捨てた後） */
+    count: number;
+}
+/** clickText の detail。 */
+export interface TextClickDetail {
+    /** 文字のレイヤーの id */
+    layer: string;
+    /** 文字の id */
+    id: string;
+}
+/**
+ * 文字のレイヤーのメソッド。supports("text-layer") が真の実装だけが持つ
+ * （偽の実装は要素に定義しない。呼ぶ前に supports() を見る）。
+ * 旧クラス MaplatApp にはメソッドもイベントも足さない（層 A の要素だけの口）。
+ */
+export interface MaplatAppTextLayerMethods {
+    /** 足す。同じ id が在れば丸ごと置き換える（隠した状態は保つ）。地図を作る前に呼んでもよい */
+    setTextLayer(id: string, layer: TextLayerSpec): void;
+    /** 外す。在れば true。隠した状態の覚えも消す */
+    removeTextLayer(id: string): boolean;
+    showTextLayer(id: string): void;
+    hideTextLayer(id: string): void;
+    /** 足した順。地図を作る前でも答える */
+    listTextLayers(): TextLayerInfo[];
+}
+/** 文字のレイヤーの id（POI のレイヤーの id とは別の名前空間）。 */
+export declare const TEXT_LAYER_ID_PATTERN: RegExp;
+/** 文字のレイヤーの上限。超えた分は捨てて警告する。 */
+export declare const TEXT_LAYER_LIMITS: Readonly<{
+    /** レイヤーの数 */
+    layers: 64;
+    /** 1 レイヤーの文字の件数 */
+    itemsPerLayer: 5000;
+    /** 全レイヤーの文字の件数 */
+    items: 10000;
+    /** 1 件の文字数（コードポイント） */
+    textLength: 200;
+    /** 1 件の行数（"\n" で区切る） */
+    textLines: 8;
+}>;
+/** 文字の色・大きさの既定と範囲。 */
+export declare const TEXT_LAYER_DEFAULTS: Readonly<{
+    color: "#2a2a2a";
+    size: 14;
+    sizeMin: 10;
+    sizeMax: 32;
+}>;
+/**
+ * 文字の見た目の取り決め。実装（OpenLayers 版の Core・有償版）が同じ見た目に揃えるための定数で、
+ * 値は版で変わりうる（実装は版ごとにこの表を読む。画素までの一致は求めない）。
+ *
+ * 下地は文字の外接の箱に左右 paddingX・上下 paddingY を足した矩形。箱の下端の中央が、地点の anchorGap
+ * 上に来る。地点の dotCenterOffset 上に半径 dotRadius の点（文字の色・縁 dotStrokeColor・縁の幅 dotStrokeWidth）。
+ * 複数行は "\n" で分け、中央ぞろえ。文字は画面に水平のまま（地図を回しても回らない）。
+ */
+export declare const TEXT_LAYER_STYLE: Readonly<{
+    fontWeight: 600;
+    strokeColor: "#ffffff";
+    strokeWidth: 3.5;
+    strokeLineJoin: "round";
+    plateColor: "#ffffff";
+    plateOpacity: 0.55;
+    paddingX: 5;
+    paddingY: 7;
+    anchorGap: 10;
+    dotRadius: 3;
+    dotStrokeColor: "#ffffff";
+    dotStrokeWidth: 1.5;
+    dotCenterOffset: 4;
+    textAlign: "center";
+}>;
+/** 言語ごとの書体の並び（日・簡体・繁体・韓・その他）。 */
+export declare const TEXT_LAYER_FONT_STACKS: Readonly<{
+    ja: "'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif";
+    "zh-hans": "'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','SimHei',sans-serif";
+    "zh-hant": "'PingFang TC','Noto Sans CJK TC','Source Han Sans TC','Microsoft JhengHei',sans-serif";
+    ko: "'Apple SD Gothic Neo','Noto Sans CJK KR','Source Han Sans K','Malgun Gothic',sans-serif";
+    other: "system-ui,'Helvetica Neue','Segoe UI','Noto Sans',Arial,'Hiragino Sans','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif";
+}>;
+/** 言語（BCP 47 の簡単な形）から書体の並びを選ぶ。lang が無ければ日本語の並び。 */
+export declare function textLayerFontStack(lang?: string): string;
+/** CSS の font の値（太さ・大きさ・言語ごとの書体の並び）。 */
+export declare function textLayerFont(size: number, lang?: string): string;
+/** 形を確かめて写した文字 1 件（呼び手の値とは別のもの。凍結している）。 */
+export interface NormalizedTextItem {
+    readonly id: string;
+    /** 描く文字（"\n" 改行。上限で切った後） */
+    readonly text: string;
+    readonly lnglat?: readonly [number, number];
+    readonly x?: number;
+    readonly y?: number;
+    readonly minZoom?: number;
+    readonly maxZoom?: number;
+    readonly clickable: boolean;
+}
+/** 形を確かめて写した文字のレイヤー（呼び手の値とは別のもの。凍結している）。 */
+export interface NormalizedTextLayer {
+    readonly id: string;
+    readonly mapID?: string;
+    readonly minZoom?: number;
+    readonly maxZoom?: number;
+    readonly color: string;
+    readonly size: number;
+    readonly lang?: string;
+    readonly items: readonly NormalizedTextItem[];
+}
+/** normalizeTextLayerSpec が捨てた・切ったものの数。 */
+export interface TextLayerNormalizeReport {
+    /** 形の合わない文字（文字が空・座標が有限の数でない・x・y なのに mapID が無い 等） */
+    malformed: number;
+    /** 上限（1 レイヤー・全体）を超えて捨てた文字 */
+    overLimit: number;
+    /** 文字数・行数の上限で切った文字 */
+    truncated: number;
+}
+/** 文字のレイヤーの id として使えるか（POI のレイヤーの id とは別の名前空間）。 */
+export declare function isTextLayerId(value: unknown): value is string;
+/**
+ * setTextLayer の引数を、信頼できない入力として写す（呼び手の値は変えず、凍結した値でも例外にしない）。
+ * 形の合わない文字（文字が空・座標が有限の数でない・x・y なのに mapID が無い）は捨て、上限を超えた分と、
+ * 文字数・行数の上限で切った分は数に入れて report に返す（警告は呼び手が 1 回にまとめる）。
+ * `itemsLeft` は、ほかのレイヤーの分を引いた、このレイヤーに残せる全体の件数。
+ * `raw` が（配列でない）オブジェクトでなければ null。
+ */
+export declare function normalizeTextLayerSpec(id: string, raw: unknown, itemsLeft?: number): {
+    layer: NormalizedTextLayer;
+    hide: boolean;
+    report: TextLayerNormalizeReport;
+} | null;
+/** state.hideTextLayer・restore.hideTextLayer の値（「,」でつないだ id）を id の並びにする。合わない id・重複は除く。 */
+export declare function parseHiddenTextLayers(value: unknown): string[];
+/** 隠している id の集まりを state.hideTextLayer の値（「,」でつないだ文字列。空なら ""）にする。 */
+export declare function formatHiddenTextLayers(ids: Iterable<string>): string;
+/** clickText の detail の形。 */
+export declare function isTextClickDetail(v: unknown): v is TextClickDetail;
 /**
  * 層 B の公開面（`<maplat-ui>`）。
  * 注: 文言の訳のメソッドは translateText（HTMLElement の translate＝真偽のグローバル属性の

@@ -58,6 +58,8 @@ import {
 import { Geolocation } from './geolocation';
 import { ViewportOffsetCache, measureViewportOffset } from "./viewport_offset";
 import { AttributionDisplay, displayedAttributionSources, resolveAttributionLang } from "./attribution";
+import { TextLayerDisplay } from "./text_layer";
+import { notTextLayer } from "./text_layer_style";
 
 import { Coordinate } from "ol/coordinate";
 import BaseEvent from "ol/events/Event";
@@ -167,6 +169,7 @@ interface Restore {
   transparency?: number;
   hideMarker?: number;
   hideLayer?: string;
+  hideTextLayer?: string;
 }
 
 // 切替前の地図の視点（地図の座標系の値）。変換核
@@ -390,6 +393,9 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
   // 表示中の現代の地図の出典の表示（src/attribution.ts）と、appOption.lang（言語の候補の 1 つ）
   private __attribution?: AttributionDisplay;
   private __attributionLangOption?: unknown;
+  // 文字のレイヤーの描画（src/text_layer.ts）。レイヤーの写しと隠した状態は要素が持ち、地図を作ったときに渡す。
+  // MaplatApp の prototype は公開面として固定しているので、メソッドにせず要素がこのフィールドを直接読む
+  private __textLayer?: TextLayerDisplay;
 
   lastClickEvent: any;
 
@@ -583,6 +589,9 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
         );
         this.initialRestore.hideLayer =
           localStorage.getItem("hideLayer") || undefined;
+        // 文字のレイヤー（<maplat-app> の text-layer）の隠している id（「,」でつないだもの）
+        this.initialRestore.hideTextLayer =
+          localStorage.getItem("hideTextLayer") || undefined;
         // restoreExtensionKeys: 層 B の拡張キー（showBorder 等）も同じ期限で読む。
         // 値は localStorage の文字列のまま（型は書いた側が知っている）。無いキーは載せない。
         const extensionKeys = appOption.restoreExtensionKeys;
@@ -716,6 +725,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     if ("hideOutsidePois" in values) {
       this.__hideOutsidePois = values.hideOutsidePois === true;
       redraw = true;
+      // 文字のレイヤーも、範囲外を描くかに従う
+      this.__textLayer?.refresh();
     }
     // 描き直しは 1 回だけ（今の要素の applyRuntimeChanges と同じ）
     if (redraw && this.from) this.redrawMarkers();
@@ -1120,6 +1131,9 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     this.__attribution = new AttributionDisplay(this.mapDivDocument!, () =>
       resolveAttributionLang(this.mapDivDocument, this.__attributionLangOption, this.appData?.lang)
     );
+    // 文字のレイヤーの描画（前面・背面の text 層へ描く。レイヤーは要素が地図の準備の後に渡す）
+    this.__textLayer?.dispose();
+    this.__textLayer = new TextLayerDisplay(this);
     // 地図の設定に attr が無い現代の地図と、Google の地図（attr があっても）の、提供元の申告の出典を読む。
     // 読むのは提供元の申告の型の source だけ（Google の copyright・TileJSON の attribution。attribution.ts の
     // providerAttributionKind）。ほかの source の出典（OpenLayers の既定値など）は読まない。
@@ -1279,10 +1293,15 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
       this.logger.debug(evt.pixel);
       this.lastClickEvent = evt;
       const features: any[] = [];
-      evt.target.forEachFeatureAtPixel(evt.pixel, (feature: any) => {
-        this.logger.debug(evt.pixel);
-        if (feature.get("datum")) features.push(feature.get("datum"));
-      });
+      // 文字のレイヤーの層は POI の当たり判定に入れない（POI の datum を持たない。判定の費用も掛けない）
+      evt.target.forEachFeatureAtPixel(
+        evt.pixel,
+        (feature: any) => {
+          this.logger.debug(evt.pixel);
+          if (feature.get("datum")) features.push(feature.get("datum"));
+        },
+        { layerFilter: notTextLayer }
+      );
       // 前面で当たらなければ、紙の外の点では背面の地図のピンも見る
       if (features.length === 0) features.push(...backMarkerDataAt(this, evt));
       if (features.length > 0) {
@@ -1449,14 +1468,15 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     const moveHandler = (evt: any) => {
       // evt.pixel は OL がイベントに取っておく値。getEventPixel で測り直さない
       const pixel = evt.pixel;
-      const hit = evt.target.hasFeatureAtPixel(pixel);
+      const hit = evt.target.hasFeatureAtPixel(pixel, { layerFilter: notTextLayer });
       const target = evt.target.getTarget();
       if (hit) {
         const feature = evt.target.forEachFeatureAtPixel(
           pixel,
           (feature: any) => {
             if (feature.get("datum")) return feature;
-          }
+          },
+          { layerFilter: notTextLayer }
         );
         setCursor(target, feature ? "pointer" : "");
         return;
@@ -1549,6 +1569,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
       const rotation = normalizeDegree((view.getRotation() * 180) / Math.PI);
       const mercs = await this.from!.viewpoint2MercsAsync();
       const viewpoint = await this.mercSrc!.mercs2ViewpointAsync(mercs);
+      // 文字のレイヤーの拡大の範囲（変わったときだけ描き直す）
+      this.__textLayer?.setMercZoom(viewpoint[1]!);
       if (
         this.mobileMapMoveBuffer &&
         this.mobileMapMoveBuffer[0]![0] == viewpoint[0]![0] &&
@@ -2291,6 +2313,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
             // This must be here: Because, render process works after view.setCenter,
             // and Changing "from" content must be finished before "postrender" event
             this.from = to;
+            // 文字のレイヤー: 前の地図の座標の文字を 1 コマも描かないよう、同じ同期の区間で全部消す
+            this.__textLayer?.mapSwitched();
             this.dispatchPoiNumber();
             const view = this.mapObject.getView();
             if (this.appData!.zoomRestriction) {
@@ -2356,6 +2380,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
             } else {
               this.redrawMarkers();
             }
+            // 文字のレイヤー: 新しい地図の位置を判定して描く（POI の描き直しと同じ契機）
+            this.__textLayer?.refresh();
             this.resetVector();
             // 登録簿に残っている線・面だけを新しい地図の座標で描き直す
             this.__vectorStore().forEach(entry => this.__drawVectorEntry(entry));
@@ -2895,6 +2921,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     // 出典の表示を外し、言語（lang 属性）の監視をやめる
     this.__attribution?.dispose();
     this.__attribution = undefined;
+    this.__textLayer?.dispose();
+    this.__textLayer = undefined;
     // 今まで要素の経路だけが塞いでいた漏れを旧クラスでも塞ぐ。
     // OL の Map を target から外して内部の ResizeObserver・リスナを解放し、MapLibre の地図も消す。
     this.mapObject?.setTarget?.(undefined);

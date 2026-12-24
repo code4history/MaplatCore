@@ -514,6 +514,115 @@ describe("setExtraAttributions（機能名 attribution-extras）", () => {
   });
 });
 
+describe("文字のレイヤー（機能名 text-layer）", () => {
+  const items = (n: number) => Array.from({ length: n }, (_, i) => ({ text: `文字${i}`, lnglat: [141.15 + i * 0.001, 39.7] as [number, number] }));
+  const displayOf = (el: any) => (el.app as any).__textLayer;
+
+  it("supports() は真で、5 つのメソッドは関数。旧クラスの prototype には足さない", async () => {
+    const el = await bootElement();
+    expect(el.supports("text-layer")).toBe(true);
+    for (const name of ["setTextLayer", "removeTextLayer", "showTextLayer", "hideTextLayer", "listTextLayers"]) {
+      expect(typeof el[name], name).toBe("function");
+      expect(name in MaplatApp.prototype, `MaplatApp.prototype.${name}`).toBe(false);
+    }
+    expect(displayOf(el)).toBeDefined(); // 描画は中身の非公開のフィールド（名前が変わったらこの試験が落ちる）
+  });
+
+  it("レイヤーの写しを要素が持ち、変わるたびに描画へ全体を渡し直す。地図を作る前に足した分も渡る", async () => {
+    const el = await bootElement(e => e.setTextLayer("early", { items: items(2), hide: true }));
+    const display = displayOf(el);
+    const spy = vi.spyOn(display, "setLayers");
+    expect(el.listTextLayers()).toEqual([{ id: "early", hide: true, count: 2 }]);
+    el.setTextLayer("late", { items: items(1) });
+    expect(spy).toHaveBeenCalledTimes(1);
+    const [layers, hidden] = spy.mock.calls[0] as [Array<{ id: string }>, Set<string>];
+    expect(layers.map(l => l.id)).toEqual(["early", "late"]);
+    expect([...hidden]).toEqual(["early"]);
+    el.showTextLayer("early");
+    expect([...(spy.mock.calls[1][1] as Set<string>)]).toEqual([]);
+    expect(el.removeTextLayer("late")).toBe(true);
+    expect((spy.mock.calls[2][0] as Array<{ id: string }>).map(l => l.id)).toEqual(["early"]);
+  });
+
+  it("隠す・見せるは state.hideTextLayer と updateState に出る。hideAllMarkers は変えない", async () => {
+    const el = await bootElement();
+    const states: Array<string | undefined> = [];
+    el.addEventListener("updateState", (e: CustomEvent) => states.push(e.detail.hideTextLayer));
+    el.setTextLayer("a", { items: items(1) });
+    el.setTextLayer("b", { items: items(1) });
+    el.hideTextLayer("a");
+    el.hideTextLayer("b");
+    expect(el.state.hideTextLayer).toBe("a,b");
+    el.showTextLayer("a");
+    expect(el.state.hideTextLayer).toBe("b");
+    el.hideAllMarkers();
+    expect(el.state.hideTextLayer).toBe("b");
+    expect(el.state.hideMarker).toBe(1);
+    await new Promise(r => setTimeout(r, 80));
+    expect(states.at(-1)).toBe("b");
+    expect(el.state.hideLayer).toBeUndefined();
+  });
+
+  it("restore.hideTextLayer で起動すると state に残り、後から足した id は隠れて始まる。localStorage からも読む", async () => {
+    const el = await bootElement(e => {
+      e.restore = { hideTextLayer: "a,zzz" };
+    });
+    expect(el.state.hideTextLayer).toBe("a,zzz");
+    el.setTextLayer("a", { items: items(1) });
+    el.setTextLayer("b", { items: items(1) });
+    expect(el.listTextLayers().map((l: any) => [l.id, l.hide])).toEqual([["a", true], ["b", false]]);
+    // restoreSession: 保存した値を、作り直した要素が initialRestore と state に読む
+    const keys = ["epoch", "hideTextLayer"];
+    const saved = keys.map(k => [k, localStorage.getItem(k)] as const);
+    try {
+      localStorage.setItem("epoch", `${Math.floor(Date.now() / 1000)}`);
+      localStorage.setItem("hideTextLayer", "saved");
+      const session = await bootElement(e => e.setAttribute("restore-session", ""));
+      expect(session.initialRestore.hideTextLayer).toBe("saved");
+      expect(session.state.hideTextLayer).toBe("saved");
+      session.hideTextLayer("other");
+      expect(localStorage.getItem("hideTextLayer")).toBe("saved,other");
+    } finally {
+      for (const [k, v] of saved) {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+    }
+  });
+
+  it("要素を外して付け直しても、レイヤーと隠した状態は残り、新しい中身へ渡し直す", async () => {
+    const el = await bootElement();
+    el.setTextLayer("a", { items: items(3) });
+    el.hideTextLayer("a");
+    const parent = el.parentElement as HTMLElement;
+    const first = displayOf(el);
+    el.remove();
+    await tick();
+    expect(el.listTextLayers()).toEqual([{ id: "a", hide: true, count: 3 }]);
+    parent.appendChild(el);
+    await el.ready;
+    const second = displayOf(el);
+    expect(second).toBeDefined();
+    expect(second).not.toBe(first);
+    expect(el.listTextLayers()).toEqual([{ id: "a", hide: true, count: 3 }]);
+    expect(el.state.hideTextLayer).toBe("a");
+  });
+
+  it("hideOutsidePois の変更で、文字の描き直しを頼む。要素を外すと描画を片付ける", async () => {
+    const el = await bootElement();
+    const display = displayOf(el);
+    const refresh = vi.spyOn(display, "refresh");
+    el.hideOutsidePois = true;
+    await tick();
+    expect(refresh).toHaveBeenCalled();
+    const dispose = vi.spyOn(display, "dispose");
+    el.remove();
+    await tick();
+    await tick();
+    expect(dispose).toHaveBeenCalled();
+  });
+});
+
 describe("providerAttributions と attributionChanged は実物の Core の出典の表示から来る", () => {
   it("要素の値は Core の出典の表示（内部の __attribution）の申告で、事象は要素から出る", async () => {
     const el = await bootElement();

@@ -412,7 +412,7 @@ describe("@maplat/core/common の公開物", () => {
       "pointer-move": true,
       envelopes: true,
       "attribution-extras": true,
-      "text-layer": false
+      "text-layer": true
     });
     expect(common.featuresOf("core-pro")["attribution-extras"]).toBe(true);
     expect(common.featuresOf("core-pro")["text-layer"]).toBe(false);

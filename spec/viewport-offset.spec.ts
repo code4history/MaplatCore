@@ -244,7 +244,11 @@ describe("カーソルの処理はイベントの画素を使い、同じ値を�
       map.dispatchEvent({ type: "pointermove", pixel: [i, i], coordinate: [0, 0], target: map } as any);
     }
     expect(getEventPixel).not.toHaveBeenCalled();
-    expect(map.hasFeatureAtPixel).toHaveBeenLastCalledWith([4, 4]);
+    // 文字のレイヤーの層（name が "text"）は当たり判定に入れない（POI の datum を持たず、判定の費用も掛けない）
+    expect(map.hasFeatureAtPixel).toHaveBeenLastCalledWith([4, 4], { layerFilter: expect.any(Function) });
+    const filter = map.hasFeatureAtPixel.mock.lastCall[1].layerFilter as (layer: { get(k: string): unknown }) => boolean;
+    expect(filter({ get: () => "text" })).toBe(false);
+    expect(filter({ get: () => "marker" })).toBe(true);
     expect(writes).toEqual([]);
     map.hasFeatureAtPixel = vi.fn(() => true);
     map.forEachFeatureAtPixel = vi.fn((_p: number[], cb: (f: any) => any) =>

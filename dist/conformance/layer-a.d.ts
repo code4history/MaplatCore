@@ -21,9 +21,14 @@ export interface LayerAConformanceOptions {
     tagName?: string;
     /** supports() の期待値（既定は機能表 LAYER_A_FEATURES の implementation の列） */
     expectedFeatures?: Record<string, boolean>;
-    /** 環境の能力。layout: 実ブラウザの寸法・CSS がある（jsdom では false） */
+    /**
+     * 環境の能力。layout: 実ブラウザの寸法・CSS がある（jsdom では false）。
+     * textClick: 文字のレイヤーの clickText の検査（T8）を流すか（既定 true。text-layer を持ち、clickText を
+     * まだ出さない実装が、出せるようになるまで false にする）。
+     */
     capabilities?: {
         layout?: boolean;
+        textClick?: boolean;
     };
     /** ready・イベントの待ちの上限（ms。既定 30000） */
     timeout?: number;

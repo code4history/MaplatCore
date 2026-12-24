@@ -291,8 +291,9 @@ the next major version (2.0).
 - `supports(feature: string): boolean`
   - Feature query. Answers before the map is ready; unknown names are `false`.
     MaplatCore: `tile-cache`, `mapbox`, `pointer-move`, `envelopes`,
-    `attribution-extras` are `true`; `display-mode`, `display-mode:map-warp`
-    are `false`. On MaplatCore-Pro `attribution-extras` is `true` as well.
+    `attribution-extras`, `text-layer` are `true`; `display-mode`,
+    `display-mode:map-warp` are `false`. On MaplatCore-Pro
+    `attribution-extras` is `true` as well.
 - `setEnvelopes(items: EnvelopeSpec[]): void`
   - Draws the extent of maps as outlines and fills:
     `{ mapID, stroke?: { color, width?, lineDash? }, fill?: string }`. The
@@ -326,6 +327,7 @@ before calling.
 |---|---|---|---|
 | `setDisplayMode`, `getDisplayMode` | `display-mode` | no | yes |
 | `setExtraAttributions` | `attribution-extras` | yes | yes |
+| `setTextLayer`, `removeTextLayer`, `showTextLayer`, `hideTextLayer`, `listTextLayers` | `text-layer` | yes | no |
 
 - `setExtraAttributions(owner: string, attributions: readonly string[]): void` (feature `attribution-extras`)
   - Adds attributions other than the maps' own (for example those of a
@@ -360,6 +362,85 @@ before calling.
       el.setExtraAttributions("my-search", ['© <a href="https://example.org/">Example Geocoder</a>']);
       // remove them when the results are cleared
       el.setExtraAttributions("my-search", []);
+    }
+    ```
+
+### Text layers (feature `text-layer`)
+
+A text layer puts **text only** on the map (place names, annotations), apart from
+POI layers: no pin, no POI datum, and it does not take part in the marker count,
+`listPoiLayers()` or `state.hideLayer`. The methods are typed by
+`MaplatAppTextLayerMethods` (not part of `MaplatAppElement`) and exist only where
+`supports("text-layer")` is `true`. The `MaplatApp` class gets no new method or
+event.
+
+- `setTextLayer(id: string, layer: TextLayerSpec): void`
+  - Adds a layer. **A layer with the same `id` is replaced as a whole** (the order
+    in which layers were added and the hidden state are kept; `hide` in the new
+    spec is not read). May be called before the map is created; layers and their
+    hidden state also survive map switches and removing/re-attaching the element.
+  - `layer`: `{ items, mapID?, hide?, minZoom?, maxZoom?, color?, size?, lang? }`.
+    `items[]`: `{ text, lnglat?: [lng, lat], x?, y?, id?, minZoom?, maxZoom?, clickable? }`.
+    `text` is plain text (never HTML), `"\n"` breaks lines. `id` defaults to the
+    index in `items` as a string.
+  - `mapID`: draws the layer only while that map is displayed (required for
+    `x`/`y`, which are pixel coordinates of the old map's image; when both `x`/`y`
+    and `lnglat` are given, `x`/`y` win). `hide: true` starts the layer hidden
+    (first add only). `color`: `#rgb` / `#rrggbb` (default `#2a2a2a`). `size`: CSS
+    px, 10 to 32 (default 14). `lang`: BCP 47 tag; it picks the font stack (Japanese,
+    Simplified / Traditional Chinese, Korean, other), so the glyph shapes follow the
+    language. Only fonts installed on the device are used; nothing is fetched.
+  - `minZoom` / `maxZoom` (layer and item) compare against `mercZoom`, ends
+    included. A text is drawn only inside both ranges, and a text with a range is
+    not drawn until `mercZoom` is known.
+  - Position uses the same rule as POIs: inside the foreground map's paper it goes
+    on the foreground map; outside it goes on the background map (or on the
+    foreground when that is a mercator map), and `hide-outside-pois` hides those.
+    `x`/`y` outside the paper are not drawn.
+  - Overlapping texts are always thinned: a text added earlier wins (earlier layer,
+    then earlier in `items`). The box is the plate (see below). Pins are not part of
+    this. Texts stay horizontal when the map rotates, and sit above lines/polygons
+    and below the current position and pins.
+  - Input is treated as untrusted. A copy is made and your values are never changed
+    (frozen values are fine). Items without text, with a non-finite coordinate, or
+    with `x`/`y` but no `mapID` are dropped; limits are 64 layers, 5,000 items per
+    layer, 10,000 in all, 200 characters and 8 lines per text (a longer text is cut).
+    One `console.warn` per call reports the counts. An invalid `id`
+    (`^[A-Za-z0-9_:.-]{1,64}$`; a separate namespace from POI layers) is warned once
+    and ignored; nothing throws.
+- `removeTextLayer(id: string): boolean`: removes the layer (`true` if it existed)
+  and forgets its hidden state.
+- `showTextLayer(id)` / `hideTextLayer(id)`: show / hide a layer. The set of hidden
+  ids is kept apart from the layers, so hiding an id that has no layer yet makes a
+  layer added later start hidden. It is written to `state.hideTextLayer` as the ids
+  joined with `,` (empty string when none), reaches `updateState`, and the
+  `restore` option and `restoreSession` read it back: an id in
+  `restore.hideTextLayer` stays hidden until a layer with that id is added.
+- `listTextLayers(): { id, hide, mapID?, count }[]`: the layers in the order added
+  (answers before the map is created); `count` is the number of items kept.
+- **"Hide markers" does not hide text layers.** `hideAllMarkers()` leaves
+  `state.hideTextLayer` untouched.
+- The look is a set of constants (`TEXT_LAYER_STYLE`, `TEXT_LAYER_FONT_STACKS`,
+  `TEXT_LAYER_LIMITS` in `@maplat/core/common`; the values can change between
+  versions): weight 600, white 3.5px round outline, a white plate at 0.55 opacity
+  with 5px / 7px padding (left-right / top-bottom), the plate's bottom edge 10px
+  above the point, and a 3px dot just above the point.
+- Clicks: `clickable` is part of the interface, and `clickText` (detail
+  `{ layer, id }`) is listed in `LAYER_A_FEATURE_EVENTS`, but this version of
+  MaplatCore does not dispatch it yet.
+
+    ```js
+    const el = document.querySelector("maplat-app");
+    if (el.supports("text-layer")) {
+      el.setTextLayer("labels", {
+        lang: "ja",
+        items: [
+          { id: "castle", text: "盛岡城", lnglat: [141.1527, 39.7012] },
+          { text: "上の橋\n（中津川）", lnglat: [141.1561, 39.7044], minZoom: 15 }
+        ]
+      });
+      el.hideTextLayer("labels"); // el.state.hideTextLayer === "labels"
+      el.showTextLayer("labels");
     }
     ```
 
@@ -431,6 +512,8 @@ are exported from `@maplat/core/common` (`MaplatAppEventDetailMap`,
 | **new** `moveStart` / `moveEnd` | `{}` / `Viewpoint \| null` | A continuous viewpoint change began / stopped for 150 ms |
 
 MaplatCore-Pro also fires `modechange` and `viewchange`; MaplatCore does not.
+`clickText` (`{ layer, id }`, feature `text-layer`) is in `LAYER_A_FEATURE_EVENTS`;
+MaplatCore does not dispatch it yet (see [Text layers](#text-layers-feature-text-layer)).
 
 ## `uiHooks`
 
@@ -610,6 +693,7 @@ or a layer-B element on top of `<maplat-app>`:
   `LIFECYCLE_PHASES`, `MAPLAT_APP_METHODS`, `ELEMENT_OWN_METHODS`,
   `LAYER_A_FEATURE_METHODS` (all feature-gated methods),
   `LAYER_A_PRO_METHODS` (the Pro-only ones among them), `LAYER_A_PRO_EVENTS`,
+  `LAYER_A_FEATURE_EVENTS` (all feature-gated events, `clickText` included),
   `LAYER_A_STATE_PROPERTIES`,
   `ELEMENT_ATTRIBUTES`, `ELEMENT_PROPERTIES`, `LAYER_A_PRO_ATTRIBUTES`,
   `LAYER_A_PRO_PROPERTIES`, `ELEMENT_STARTUP_KEYS`, `APP_OPTION_ALIASES`,
@@ -620,7 +704,10 @@ or a layer-B element on top of `<maplat-app>`:
   `propToAttributeName`, `attributeToPropName`, `unsupportedKeyMessage`.
 - Types: `MaplatAppElement`, `MaplatUiElement`, `Viewpoint`, `MapMeta`,
   `MapListItem`, `Restore` / `AppState`, `EnvelopeSpec`, `MaplatPoi`,
-  `PoiLayer`, `MaplatAppEventDetailMap`, plugin manifest and context types
+  `PoiLayer`, `MaplatAppEventDetailMap`, the text layer types (`TextLayerSpec`,
+  `TextLayerItem`, `TextLayerInfo`, `TextClickDetail`, `MaplatAppTextLayerMethods`)
+  and tables (`TEXT_LAYER_LIMITS`, `TEXT_LAYER_STYLE`, `TEXT_LAYER_FONT_STACKS`,
+  `normalizeTextLayerSpec`, …), plugin manifest and context types
   (`PluginManifest`, `PluginKind`, `PluginSlotName`, `PluginCommandPlace`,
   `PluginCommand`, `EditorContributions`, `EditorActionDeclaration`,
   `EditorSourceDeclaration`, `EditorPanelDeclaration`, `EditorPanelContributions`,
@@ -715,7 +802,9 @@ element without a map.
   - `implementation` (expected value), `register` (a function that registers the
     element; called more than once), `fixture: { attributes?, properties?,
     initialMapId, otherMapId, envelopeMapId? }`, optional `tagName`,
-    `expectedFeatures`, `capabilities: { layout? }`, `timeout`.
+    `expectedFeatures`, `capabilities: { layout?, textClick? }` (`textClick: false`
+    skips the `clickText` case of `text-layer`, for an implementation that has the
+    feature but does not dispatch the event yet), `timeout`.
 - `ConformanceError`
   - The error thrown by a failing case.
 - Mock layer A: `defineMockMaplatApp(tagName?, options?)`,
@@ -724,7 +813,8 @@ element without a map.
   `MockLayerAOptions` (`{ implementation?, version?, features? }`). The mock
   defines a feature-gated method only when its feature is `true` in
   `features` (`setExtraAttributions` for `attribution-extras`; the values it
-  received are returned per owner by `getMockExtraAttributions(el)`).
+  received are returned per owner by `getMockExtraAttributions(el)`; the five
+  text layer methods for `text-layer`, which also forwards `clickText`).
 
 ```typescript
 import { describe, it } from 'vitest';

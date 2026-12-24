@@ -26,8 +26,8 @@ import { TextLayerRegistry, type TextLayerChange } from "../src/text_layer_regis
 const item = (text: string, extra: Record<string, unknown> = {}) => ({ text, lnglat: [139.7, 35.7], ...extra });
 
 describe("文字のレイヤー: 機能の表・メソッド・イベントの表", () => {
-  it("機能名は text-layer。どの実装の列も偽で始まる（描く実装が真にする）", () => {
-    expect(LAYER_A_FEATURES["text-layer"]).toEqual({ core: false, "core-pro": false });
+  it("機能名は text-layer。Core の列は真（C2 で描く）、有償版の列は追随するまで偽", () => {
+    expect(LAYER_A_FEATURES["text-layer"]).toEqual({ core: true, "core-pro": false });
   });
   it("機能つきのメソッドの表に 5 行足す。Pro 固有の表は中身を変えない", () => {
     expect(LAYER_A_FEATURE_METHODS.filter(m => m.feature === "text-layer").map(m => m.method)).toEqual([

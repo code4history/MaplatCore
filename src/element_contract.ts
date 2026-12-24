@@ -206,7 +206,7 @@ export const LAYER_A_FEATURES: Readonly<Record<string, Readonly<Record<LayerAImp
   // 地図の帰属表記の欄へ、地図のもの以外の表記を足せる（setExtraAttributions）
   "attribution-extras": { core: true, "core-pro": true },
   // 地図の上に文字だけを置く口（setTextLayer ほか 5 つのメソッド・clickText・state.hideTextLayer）
-  "text-layer": { core: false, "core-pro": false }
+  "text-layer": { core: true, "core-pro": false }
 };
 export const LAYER_A_FEATURE_NAMES = Object.keys(LAYER_A_FEATURES);
 

@@ -1,5 +1,5 @@
 import { ElementStartupConfig, LayerAImplementation } from '../element_base';
-import { DisplayMode, EnvelopeSpec, LngLat, MapMeta, MaplatPoi, PoiLayer, Restore, TileCacheProgress, TileCacheProgressType, TileCacheStats } from '../element_contract';
+import { DisplayMode, EnvelopeSpec, LngLat, MapMeta, MaplatPoi, NormalizedTextLayer, PoiLayer, Restore, TileCacheProgress, TileCacheProgressType, TileCacheStats } from '../element_contract';
 /** 模擬の設定ファイルの sources の 1 件（文字列なら mapID だけのベースマップ）。 */
 export interface MockSource {
     mapID: string;
@@ -53,6 +53,11 @@ export declare class MockLayerAApp extends EventTarget implements LayerAImplemen
     displayMode: DisplayMode;
     /** 要素の setEnvelopes で最後に指定された枠線（試験から読む） */
     envelopes: EnvelopeSpec[];
+    /** 文字のレイヤーの登録簿の読み口（要素が渡す。クリックの当たりに使う）。無ければ文字は無い */
+    textHost: {
+        layers(): readonly NormalizedTextLayer[];
+        hidden(): ReadonlySet<string>;
+    } | null;
     /** 視点の連続変化の始まり・止まり（要素が moveStart / moveEnd に変える） */
     onMove: ((kind: "start" | "end") => void) | null;
     constructor(config: ElementStartupConfig);

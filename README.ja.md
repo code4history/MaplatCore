@@ -382,6 +382,36 @@ proj4js を取得します。UMD 版は proj4js を同梱します。画素の�
 - **`hide-outside-pois`** は描画を止めます。ほかの真偽値の属性と同じく起動後にも変えられ
   （マーカーを描き直します）、旧 `appOption.hideOutsidePois` と同じフィールドに書きます。
 
+### 文字のレイヤー（`setTextLayer`）
+
+`<maplat-app>` は、地図の上に**文字だけ**（地名・注記）を置けます。POI とは別のもので、ピンは無く、マーカーの件数・
+`listPoiLayers()`・`state.hideLayer` にも入りません。使う前に `supports("text-layer")` を確かめてください。
+
+```js
+const el = document.querySelector('maplat-app');
+if (el.supports('text-layer')) {
+  el.setTextLayer('labels', {
+    lang: 'ja', // 書体の並びを選び、字形が言語に合う
+    items: [
+      { id: 'castle', text: '盛岡城', lnglat: [141.1527, 39.7012] },
+      { text: '上の橋\n（中津川）', lnglat: [141.1561, 39.7044], minZoom: 15 }
+    ]
+  });
+  el.hideTextLayer('labels'); // el.state.hideTextLayer === 'labels'
+}
+```
+
+- 位置は POI と同じ決まりです（紙の内なら前面の地図、紙の外なら背面の地図。`hide-outside-pois` に従う）。
+  `mapID` を持つレイヤーは、その地図を表示しているときだけ描き、`x`・`y`（古地図の画像の座標）で置くにはこれが要ります。
+- 重なる文字は間引き、先に足したものが残ります。地図を回しても文字は水平のままで、線・面の上、現在地とピンの下に重なります。
+- `minZoom`・`maxZoom` は `mercZoom` と比べます（両端を含む）。隠しているレイヤーの集まりは `state.hideTextLayer`
+  に入り（`restore`・`restoreSession` で戻る）、「マーカーを隠す」は文字を隠しません。
+- 入力は信頼できない値として扱います。呼び手の値は写して使い、形の合わない文字は捨て、上限（レイヤー 64・1 レイヤー
+  5,000 件・全体 10,000 件・1 件 200 字・8 行）を超えた分は、呼び出し 1 回につき 1 回だけ警告します。使う書体は端末に
+  ある書体だけです（取りに行きません）。
+
+全文の決まりは [`docs/api/maplat-app.ja.md`](docs/api/maplat-app.ja.md#文字のレイヤー機能名-text-layer) にあります。
+
 ### IIIF の書誌の写し（`iiif`・`iiifMetadata`）
 
 地図の設定（`maps/<mapID>.json`）に、その地図の元の IIIF Presentation の Manifest と、

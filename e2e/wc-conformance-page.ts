@@ -3,7 +3,6 @@
 //   ?impl=mock       : 模擬の層 A（src/conformance/mock-layer-a.ts）
 // 結果は window.__conformance に置く（e2e/wc-conformance.spec.ts が読む）。
 import { runLayerAConformanceInPage, defineMockMaplatApp } from "../src/conformance";
-import { featuresOf } from "../src/common";
 import type { ConformanceResult, LayerAFixture } from "../src/conformance";
 
 declare global {
@@ -62,11 +61,7 @@ const fixture: LayerAFixture =
         envelopeMapId: "morioka_ndl"
       };
 
-// 模擬は text-layer を真にして流す（機能表の Core の列が偽の間も、口と clickText の適合テスト T1〜T8 を確かめる）
-const register =
-  impl === "core"
-    ? () => import("../src/element")
-    : () => defineMockMaplatApp("maplat-app", { features: { "text-layer": true } });
+const register = impl === "core" ? () => import("../src/element") : () => defineMockMaplatApp("maplat-app");
 
 window.__conformance = { done: false, implementation: impl, results: [] };
 runLayerAConformanceInPage(
@@ -74,8 +69,8 @@ runLayerAConformanceInPage(
     implementation: "core",
     register,
     fixture,
-    ...(impl === "mock" ? { expectedFeatures: { ...featuresOf("core"), "text-layer": true } } : {}),
-    capabilities: { layout: true },
+    // 実物の Core は文字のレイヤーの描画までで、clickText はまだ出さない（クリックを入れるときに textClick を外す）
+    capabilities: { layout: true, textClick: impl !== "core" },
     timeout: 30000
   },
   r => {

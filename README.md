@@ -449,6 +449,40 @@ not flash empty while it changes.
   others, it can be changed after startup (the markers are redrawn), and it writes the
   same field as the legacy `appOption.hideOutsidePois`.
 
+### Text layers (`setTextLayer`)
+
+`<maplat-app>` can put **text only** on the map (place names, annotations), apart
+from POIs: no pin, and not counted by the marker count, `listPoiLayers()` or
+`state.hideLayer`. Check `supports("text-layer")` first.
+
+```js
+const el = document.querySelector('maplat-app');
+if (el.supports('text-layer')) {
+  el.setTextLayer('labels', {
+    lang: 'ja', // picks the font stack so the glyph shapes follow the language
+    items: [
+      { id: 'castle', text: '盛岡城', lnglat: [141.1527, 39.7012] },
+      { text: '上の橋\n（中津川）', lnglat: [141.1561, 39.7044], minZoom: 15 }
+    ]
+  });
+  el.hideTextLayer('labels'); // el.state.hideTextLayer === 'labels'
+}
+```
+
+- The position follows the POI rules (inside the paper → foreground map, outside → the
+  background map; `hide-outside-pois` applies). A layer with `mapID` is drawn only while
+  that map is displayed, and is the way to place texts by `x`/`y` (pixels of the old map).
+- Overlapping texts are thinned: the one added earlier stays. Texts stay horizontal when
+  the map rotates, and sit above lines and polygons and below the current position and pins.
+- `minZoom` / `maxZoom` compare against `mercZoom` (ends included). The set of hidden
+  layers is kept in `state.hideTextLayer` (restored by `restore` / `restoreSession`), and
+  "hide markers" does not hide texts.
+- Input is untrusted: your values are copied, malformed items are dropped, and the limits
+  (64 layers, 5,000 items per layer, 10,000 in all, 200 characters and 8 lines per text)
+  warn once per call. Only fonts installed on the device are used (nothing is fetched).
+
+See [`docs/api/maplat-app.md`](docs/api/maplat-app.md#text-layers-feature-text-layer) for the full rules.
+
 ### Copied IIIF metadata (`iiif`, `iiifMetadata`)
 
 A map setting (`maps/<mapID>.json`) can record the IIIF Presentation manifest the
