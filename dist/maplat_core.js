@@ -6130,7 +6130,7 @@ function Ti(e) {
     const t = Object.assign({}, e.properties || {});
     t.lnglat = e.geometry.coordinates, t.id || (t.id = e.id), t.name || (t.name = e.name), e = t;
   }
-  return e.lnglat || (e.lnglat = [e.lng || e.longitude, e.lat || e.latitude]), delete e.lng, delete e.lat, delete e.longitude, delete e.latitude, e;
+  return e.lnglat || (e.lnglat = [e.lng ?? e.longitude, e.lat ?? e.latitude]), delete e.lng, delete e.lat, delete e.longitude, delete e.latitude, e;
 }
 function jo(e, t, n) {
   if (!e[t]) return;
@@ -16490,7 +16490,7 @@ class Vp {
     this.#r = !1, this.#o?.disconnect(), this.#o = void 0, this.#e.un?.("change:size", this.#i), this.#s.un?.("change:size", this.#i), this.#n?.removeEventListener("pointerenter", this.#i), this.#n = void 0, this.#t = void 0;
   }
 }
-const Tl = "marker", Hp = (e) => e.lnglat || [e.lng || e.longitude, e.lat || e.latitude];
+const Tl = "marker", Hp = (e) => e.lnglat || [e.lng ?? e.longitude, e.lat ?? e.latitude];
 async function yr(e, t) {
   const n = e.from;
   if (!n) return { kind: "skip" };
@@ -16499,7 +16499,7 @@ async function yr(e, t) {
     const o = await n.merc2SysCoordAsync_ignoreBackground(t.coordinates);
     return i(o) ? { kind: "inside", xy: o } : { kind: "outside", merc: t.coordinates };
   }
-  if (t.x && t.y) {
+  if (Number.isFinite(t.x) && Number.isFinite(t.y)) {
     const o = n.xy2SysCoord([t.x, t.y]);
     return i(o) ? { kind: "inside", xy: o } : { kind: "skip" };
   }

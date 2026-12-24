@@ -72,7 +72,7 @@ export interface MarkerLayers {
 }
 
 const lnglatOf = (data: any): number[] =>
-  data.lnglat || [data.lng || data.longitude, data.lat || data.latitude];
+  data.lnglat || [data.lng ?? data.longitude, data.lat ?? data.latitude];
 
 /**
  * POI が今の地図（前面）の範囲にあるかを判定する。
@@ -92,7 +92,7 @@ export async function classifyMarker(
     if (inside(xy)) return { kind: "inside", xy: xy as number[] };
     return { kind: "outside", merc: data.coordinates };
   }
-  if (data.x && data.y) {
+  if (Number.isFinite(data.x) && Number.isFinite(data.y)) {
     const xy = src.xy2SysCoord([data.x, data.y]);
     if (inside(xy)) return { kind: "inside", xy };
     return { kind: "skip" };
