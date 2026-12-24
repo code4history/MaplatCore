@@ -32,7 +32,9 @@ import {
   isMaplatPoi,
   isPoiLayer,
   isSourceLoadedDetail,
+  isTextClickDetail,
   isViewpoint,
+  TEXT_LAYER_LIMITS,
   type AttrDef,
   type MaplatAppElement
 } from "../element_contract";
@@ -61,8 +63,12 @@ export interface LayerAConformanceOptions {
   tagName?: string;
   /** supports() の期待値（既定は機能表 LAYER_A_FEATURES の implementation の列） */
   expectedFeatures?: Record<string, boolean>;
-  /** 環境の能力。layout: 実ブラウザの寸法・CSS がある（jsdom では false） */
-  capabilities?: { layout?: boolean };
+  /**
+   * 環境の能力。layout: 実ブラウザの寸法・CSS がある（jsdom では false）。
+   * textClick: 文字のレイヤーの clickText の検査（T8）を流すか（既定 true。text-layer を持ち、clickText を
+   * まだ出さない実装が、出せるようになるまで false にする）。
+   */
+  capabilities?: { layout?: boolean; textClick?: boolean };
   /** ready・イベントの待ちの上限（ms。既定 30000） */
   timeout?: number;
 }
@@ -240,6 +246,7 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
   const fx = options.fixture;
   const timeout = options.timeout ?? 30000;
   const layout = options.capabilities?.layout === true;
+  const textClick = options.capabilities?.textClick !== false;
   const expectedFeatures = options.expectedFeatures ?? featuresOf(options.implementation);
   let registered: Promise<void> | null = null;
   const ensureRegistered = () => {
@@ -278,6 +285,7 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
   });
 
   add("A-形", "light DOM（shadowRoot が null）で、操作ボタン（押せる要素）を持たない", async ctx => {
+    if (!hasTextLayer()) return;
     const el = await ctx.mountReady();
     assert(el.shadowRoot === null, "shadowRoot is not null (layer A must use light DOM)");
     const clickable = el.querySelectorAll('button, input, select, textarea, [role="button"], .ol-control');
@@ -982,6 +990,78 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     });
   }
 
+  if (layout && textClick) {
+    add("A-イベント", "押せる文字（clickable）を押すと clickText だけが出る（clickMap は出ない）。押せない文字・隠した文字は出ない", async ctx => {
+      if (!(document.createElement(tag) as El).supports("text-layer")) return;
+      const el = await ctx.mountReady();
+      await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
+      await sleep(400); // 起動時の動きを落ち着かせる
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const center = await el.clientPointToLngLat(cx, cy);
+      assert(center, "clientPointToLngLat(center) is null");
+      const texts: unknown[] = [];
+      let maps = 0;
+      const onText = (e: Event) => texts.push((e as CustomEvent).detail);
+      const onMap = () => maps++;
+      el.addEventListener("clickText", onText);
+      el.addEventListener("clickMap", onMap);
+      ctx.onCleanup(() => {
+        el.removeEventListener("clickText", onText);
+        el.removeEventListener("clickMap", onMap);
+      });
+      const place = (clickable: boolean) =>
+        el.setTextLayer("conformance-click", {
+          items: [{ id: "target", text: "押す文字", lnglat: [center.longitude, center.latitude], clickable }]
+        });
+      // 文字は地点の上へ描かれる（下端の中央が地点の 10px 上）∴ 少し上を押す。描画の済むまで押し直す
+      const tap = () => tapAt(cx, cy - 22);
+      /** 押して、clickText が出るまで押し直す（出たら、その押しの間の clickText・clickMap の数を返す） */
+      const tapUntilText = async () => {
+        for (let i = 0; i < 15; i++) {
+          const text0 = texts.length;
+          const map0 = maps;
+          tap();
+          await sleep(400);
+          if (texts.length > text0) return { texts: texts.length - text0, maps: maps - map0 };
+        }
+        return null;
+      };
+      // 押せる文字: clickText が 1 回、detail は { layer, id }、clickMap は出ない
+      place(true);
+      const hit = await tapUntilText();
+      assert(hit, "clickText was not dispatched for a clickable text");
+      same(hit.texts, 1, "clickText count for one tap");
+      same(hit.maps, 0, "clickMap count for a tap on a clickable text");
+      assert(isTextClickDetail(texts[texts.length - 1]), `clickText detail: ${JSON.stringify(texts[texts.length - 1])}`);
+      same(texts[texts.length - 1], { layer: "conformance-click", id: "target" }, "clickText detail");
+      // 押せない文字: clickMap が出て、clickText は出ない
+      place(false);
+      const textsBefore = texts.length;
+      let mapHit = false;
+      for (let i = 0; i < 15 && !mapHit; i++) {
+        const map0 = maps;
+        tap();
+        await sleep(400);
+        mapHit = maps > map0;
+      }
+      assert(mapHit, "clickMap was not dispatched for a text that is not clickable");
+      same(texts.length, textsBefore, "clickText count for a text that is not clickable");
+      // 隠した文字: clickText は出ない。見せると、また出る
+      place(true);
+      el.hideTextLayer("conformance-click");
+      await sleep(400);
+      for (let i = 0; i < 3; i++) {
+        tap();
+        await sleep(300);
+      }
+      same(texts.length, textsBefore, "clickText count for a hidden text layer");
+      el.showTextLayer("conformance-click");
+      assert(await tapUntilText(), "clickText was not dispatched after the layer was shown again");
+    });
+  }
+
   // ---- A-機能 ----
   add("A-機能", "supports() は機能表どおりで、未知の名前は false、作る前でも答える", async () => {
     const el = document.createElement(tag) as El;
@@ -1011,6 +1091,302 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     el.setExtraAttributions("conformance", []);
     el.setExtraAttributions("conformance-2", []);
     el.setExtraAttributions("conformance-none", []);
+  });
+
+  // ---- 文字のレイヤー（supports("text-layer") が偽なら、どれも何もせず通す）----
+  const textItems = (n: number, prefix = "t") =>
+    Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, text: `文字${i}`, lnglat: [139.7 + (i % 100) * 0.001, 35.7 + Math.floor(i / 100) * 0.001] as [number, number] }));
+  const hasTextLayer = () => (document.createElement(tag) as El).supports("text-layer");
+  const textInfo = (el: El) => el.listTextLayers().map((l: { id: string; hide: boolean; count: number }) => [l.id, l.hide, l.count]);
+
+  add("A-文字", "setTextLayer() は地図を作る前でも例外にならず listTextLayers() に出る。作った後も残る", async ctx => {
+    const bare = document.createElement(tag) as El;
+    if (!bare.supports("text-layer")) return;
+    same(bare.setTextLayer("conformance", { items: textItems(2) }), undefined, "return value");
+    same(textInfo(bare), [["conformance", false, 2]], "listTextLayers() before the map is created");
+    // 接続した直後（地図の作成の途中）に足した分も、作った後に残る
+    const el = ctx.mount();
+    el.setTextLayer("early", { items: textItems(3) });
+    await el.ready;
+    same(textInfo(el), [["early", false, 3]], "listTextLayers() after the map is created");
+    el.setTextLayer("late", { items: textItems(1) });
+    same(textInfo(el), [["early", false, 3], ["late", false, 1]], "listTextLayers() with a layer added after");
+  });
+
+  add("A-文字", "listTextLayers() の形。置き換えは件数だけが替わり、順と隠した状態を保つ。形の合わない文字は数えない", async () => {
+    const el = document.createElement(tag) as El;
+    if (!el.supports("text-layer")) return;
+    el.setTextLayer("a", { items: textItems(3), mapID: fx.initialMapId });
+    el.setTextLayer("b", { items: textItems(1) });
+    const first = el.listTextLayers();
+    same(first, [
+      { id: "a", hide: false, mapID: fx.initialMapId, count: 3 },
+      { id: "b", hide: false, count: 1 }
+    ], "listTextLayers()");
+    el.hideTextLayer("a");
+    // 置き換え: 形の合わない文字（空・座標が無い・有限の数でない・x・y なのに mapID が無い・オブジェクトでない）は数えない
+    const warn = captureWarnings();
+    try {
+      el.setTextLayer("a", {
+        items: [
+          { text: "ok1", lnglat: [139.7, 35.7] },
+          { text: "", lnglat: [139.7, 35.7] },
+          { text: "no position" },
+          { text: "nan", lnglat: [Number.NaN, 35.7] },
+          { text: "inf", lnglat: [139.7, Number.POSITIVE_INFINITY] },
+          null,
+          5,
+          "str",
+          { lnglat: [139.7, 35.7] },
+          { text: "ok2", lnglat: [139.7, 35.7], clickable: true }
+        ]
+      } as never);
+      same(warn.messages.length, 1, "warnings for one call with malformed items");
+      el.setTextLayer("b", { items: textItems(1), mapID: undefined, hide: true });
+      el.setTextLayer("mapless", { items: [{ text: "x", x: 10, y: 20 }, { text: "y", lnglat: [139.7, 35.7] }] });
+    } finally {
+      warn.restore();
+    }
+    same(textInfo(el), [["a", true, 2], ["b", false, 1], ["mapless", false, 1]], "after replacing (order and hidden state are kept; hide in the spec is not read on replace)");
+    same(el.listTextLayers()[0].mapID, undefined, "the replaced layer has no mapID (the new spec has none)");
+    // 凍結した入力でも例外にしない。呼び手の値は変えない
+    const frozen = Object.freeze({
+      items: Object.freeze([Object.freeze({ text: "f", lnglat: Object.freeze([139.7, 35.7]), clickable: true })])
+    });
+    el.setTextLayer("frozen", frozen as never);
+    same(textInfo(el)[3], ["frozen", false, 1], "frozen input");
+    same(frozen.items[0].text, "f", "the caller's value is untouched");
+    // 形の合わない第 2 引数・合わない id は、1 回警告して無視する（例外にしない）
+    const before = JSON.stringify(el.listTextLayers());
+    for (const bad of [undefined, null, 1, "x", []]) {
+      const w = captureWarnings();
+      try {
+        el.setTextLayer("bad-spec", bad as never);
+        same(w.messages.length, 1, "warnings for a non-object spec");
+      } finally {
+        w.restore();
+      }
+    }
+    for (const id of ["", "has space", "a/b", "日本語", "x".repeat(65), undefined, null, 1]) {
+      const w = captureWarnings();
+      try {
+        el.setTextLayer(id as never, { items: textItems(1) });
+        same(w.messages.length, 1, `warnings for the id ${JSON.stringify(id)}`);
+      } finally {
+        w.restore();
+      }
+    }
+    same(JSON.stringify(el.listTextLayers()), before, "the list after ignored calls");
+    // 文字の id・色・大きさ・言語・範囲に変な値があっても例外にしない
+    el.setTextLayer("weird", {
+      items: [{ text: "w", lnglat: [139.7, 35.7], id: 5 as never, minZoom: "z" as never, maxZoom: Number.NaN, clickable: "yes" as never }],
+      color: "red",
+      size: 1000,
+      lang: "not a lang!",
+      minZoom: Number.NEGATIVE_INFINITY,
+      mapID: 7 as never,
+      hide: "no" as never
+    });
+    same(el.listTextLayers().find((l: { id: string }) => l.id === "weird"), { id: "weird", hide: false, count: 1 }, "weird values");
+  });
+
+  add("A-文字", "hideTextLayer・showTextLayer は state.hideTextLayer と updateState に載る。removeTextLayer は在れば true", async ctx => {
+    if (!hasTextLayer()) return;
+    const el = await ctx.mountReady();
+    el.setTextLayer("a", { items: textItems(2) });
+    el.setTextLayer("b", { items: textItems(2) });
+    /** 操作して、updateState に期待の値が載るのを待つ */
+    const expectState = async (operate: () => void, expected: string) => {
+      const got = nextEvent(el, "updateState", timeout, e => e.detail?.hideTextLayer === expected);
+      operate();
+      await got;
+      same(el.state.hideTextLayer, expected, "state.hideTextLayer");
+    };
+    await expectState(() => el.hideTextLayer("a"), "a");
+    same(textInfo(el), [["a", true, 2], ["b", false, 2]], "after hide a");
+    await expectState(() => el.hideTextLayer("b"), "a,b");
+    await expectState(() => el.showTextLayer("a"), "b");
+    same(textInfo(el), [["a", false, 2], ["b", true, 2]], "after show a");
+    // 同じ値の hide・show は状態を変えない（例外にもしない）
+    el.hideTextLayer("b");
+    el.showTextLayer("a");
+    await sleep(120);
+    same(el.state.hideTextLayer, "b", "state after redundant calls");
+    // 外す: 在れば true・無ければ false。隠した状態の覚えも消す
+    await expectState(() => same(el.removeTextLayer("b"), true, "removeTextLayer(existing)"), "");
+    same(textInfo(el), [["a", false, 2]], "after removing b");
+    same(el.removeTextLayer("b"), false, "removeTextLayer(missing)");
+    same(el.removeTextLayer("never-added"), false, "removeTextLayer(never added)");
+    // レイヤーが無い id も、隠す集まりに持てる（足す前の隠すを、足した後の見えない状態に引き継ぐ）
+    await expectState(() => el.hideTextLayer("later"), "later");
+    el.setTextLayer("later", { items: textItems(1) });
+    same(textInfo(el), [["a", false, 2], ["later", true, 1]], "a layer added after its id was hidden starts hidden");
+    // 外すと、隠した状態の覚えも消える（足し直しても隠れない）
+    await expectState(() => el.removeTextLayer("later"), "");
+    el.setTextLayer("later", { items: textItems(1) });
+    same(textInfo(el)[1], ["later", false, 1], "a re-added layer is not hidden");
+    // hide: true で足すと、隠して始まり、状態にも載る
+    await expectState(() => el.setTextLayer("starts-hidden", { items: textItems(1), hide: true }), "starts-hidden");
+    same(textInfo(el)[2], ["starts-hidden", true, 1], "hide: true on first add");
+  });
+
+  add("A-文字", "文字のレイヤーは listPoiLayers()・state.hideLayer・poi_number を変えない。hideAllMarkers() は state.hideTextLayer を変えない", async ctx => {
+    if (!hasTextLayer()) return;
+    const el = await ctx.mountReady();
+    await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
+    await sleep(400); // 起動時の動きを落ち着かせる
+    const poiLayers = () => JSON.stringify(el.listPoiLayers().map((l: { namespaceID: string; hide?: boolean; pois: unknown[] }) => [l.namespaceID, !!l.hide, l.pois.length]));
+    const layersBefore = poiLayers();
+    const hideLayerBefore = el.state.hideLayer;
+    let poiNumbers = 0;
+    const onPoiNumber = () => poiNumbers++;
+    el.addEventListener("poi_number", onPoiNumber);
+    ctx.onCleanup(() => el.removeEventListener("poi_number", onPoiNumber));
+    el.setTextLayer("t", { items: textItems(5) });
+    el.hideTextLayer("t");
+    el.showTextLayer("t");
+    el.hideTextLayer("t");
+    await waitFor(() => el.state.hideTextLayer === "t", timeout, "state.hideTextLayer");
+    await sleep(200);
+    same(poiLayers(), layersBefore, "listPoiLayers() after text layer operations");
+    same(el.state.hideLayer, hideLayerBefore, "state.hideLayer after text layer operations");
+    same(poiNumbers, 0, "poi_number events during text layer operations");
+    // hideAllMarkers は文字を隠さず、文字の隠した状態も変えない
+    const updated = nextEvent(el, "updateState", timeout, e => e.detail?.hideMarker === 1);
+    el.hideAllMarkers();
+    await updated;
+    same(el.state.hideTextLayer, "t", "state.hideTextLayer after hideAllMarkers()");
+    same(textInfo(el), [["t", true, 5]], "text layers after hideAllMarkers()");
+    el.showTextLayer("t");
+    await waitFor(() => el.state.hideTextLayer === "", timeout, "state.hideTextLayer after show");
+    same(el.state.hideMarker, 1, "hideMarker is not changed by showTextLayer()");
+    el.showAllMarkers();
+  });
+
+  add("A-優先", "restore.hideTextLayer で起動すると state.hideTextLayer が残り、後から足した id は隠れて始まる", async ctx => {
+    if (!hasTextLayer()) return;
+    const el = await ctx.mountReady({ properties: { restore: { hideTextLayer: "a" } } });
+    same(el.initialRestore.hideTextLayer, "a", "initialRestore.hideTextLayer");
+    same(el.state.hideTextLayer, "a", "state.hideTextLayer at startup");
+    el.setTextLayer("a", { items: textItems(1) });
+    el.setTextLayer("b", { items: textItems(1) });
+    same(textInfo(el), [["a", true, 1], ["b", false, 1]], "a restored hidden id starts hidden; the others are shown");
+    same(el.state.hideTextLayer, "a", "state.hideTextLayer after adding layers");
+    // 起動の前に足した分も、復元の値と合わさる（呼び手が先に触れた id は呼び手の指定を保つ）
+    const early = ctx.mount({ properties: { restore: { hideTextLayer: "x,y" } } });
+    early.setTextLayer("x", { items: textItems(1) });
+    early.showTextLayer("y");
+    await early.ready;
+    same(early.state.hideTextLayer, "x", "restored hidden ids minus the ones the caller touched first");
+    same(textInfo(early), [["x", true, 1]], "layer x is hidden by the restored value");
+  });
+
+  add("A-優先", "restoreSession の localStorage から hideTextLayer も読む", async ctx => {
+    if (!hasTextLayer()) return;
+    const probe = await ctx.mountReady({ attributes: { "restore-session": "" } });
+    const keys = ["epoch", "mapID", "sourceID", "x", "y", "zoom", "rotation", "transparency", "hideMarker", "hideLayer", "hideTextLayer", "backgroundID", "backID"];
+    const saved = keys.map(k => [k, localStorage.getItem(k)] as const);
+    ctx.onCleanup(() => {
+      for (const [k, v] of saved) {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+    });
+    for (const k of keys) localStorage.removeItem(k);
+    probe.remove();
+    await sleep(50);
+    // 1 つ目の要素で隠す（restoreSession が localStorage に書く）
+    let first: El | null = await ctx.mountReady({ attributes: { "restore-session": "" } });
+    await waitFor(() => first!.getViewpoint(), timeout, "a viewpoint");
+    first.setTextLayer("saved", { items: textItems(1) });
+    const updated = nextEvent(first, "updateState", timeout, e => e.detail?.hideTextLayer === "saved");
+    first.hideTextLayer("saved");
+    await updated;
+    same(localStorage.getItem("hideTextLayer"), "saved", "localStorage.hideTextLayer");
+    first.remove();
+    first = null;
+    await sleep(50);
+    // 作り直した要素は、保存した値を initialRestore と state に読み、後から足した id を隠して始める
+    if (!hasTextLayer()) return;
+    const el = await ctx.mountReady({ attributes: { "restore-session": "" } });
+    same(el.initialRestore.hideTextLayer, "saved", "initialRestore.hideTextLayer");
+    same(el.state.hideTextLayer, "saved", "state.hideTextLayer");
+    el.setTextLayer("saved", { items: textItems(1) });
+    same(textInfo(el), [["saved", true, 1]], "the saved id starts hidden");
+  });
+
+  add("A-文字", "地図を切り替えても、要素を外して付け直しても、listTextLayers() と隠した状態が保たれる", async ctx => {
+    if (!hasTextLayer()) return;
+    const el = await ctx.mountReady({ attributes: { "map-id": fx.initialMapId } });
+    el.setTextLayer("a", { items: textItems(2), mapID: fx.initialMapId });
+    el.setTextLayer("b", { items: textItems(1) });
+    const got = nextEvent(el, "updateState", timeout, e => e.detail?.hideTextLayer === "a");
+    el.hideTextLayer("a");
+    await got;
+    const expected = [["a", true, 2], ["b", false, 1]];
+    // 地図の切り替え（別の地図に結んだレイヤーも、レイヤーとしては残る）
+    await el.changeMap(fx.otherMapId);
+    await waitFor(() => el.currentMapId === fx.otherMapId, timeout, "map switched by changeMap()");
+    same(textInfo(el), expected, "after changeMap");
+    same(el.state.hideTextLayer, "a", "state.hideTextLayer after changeMap");
+    await el.changeMap(fx.initialMapId);
+    await waitFor(() => el.currentMapId === fx.initialMapId, timeout, "map switched back");
+    same(textInfo(el), expected, "after changing the map back");
+    // 外して付け直す（中身は作り直す）
+    const parent = el.parentElement!;
+    el.remove();
+    await sleep(50);
+    same(textInfo(el), expected, "while the element is detached");
+    parent.appendChild(el);
+    await withTimeout(el.ready, timeout, "ready after re-append");
+    same(textInfo(el), expected, "after re-append");
+    await waitFor(() => el.state.hideTextLayer === "a", timeout, "state.hideTextLayer after re-append");
+    // 付け直した後も、操作が効く
+    el.showTextLayer("a");
+    await waitFor(() => el.state.hideTextLayer === "", timeout, "state.hideTextLayer after show");
+    same(textInfo(el), [["a", false, 2], ["b", false, 1]], "after show on the re-created map");
+  });
+
+  add("A-文字", "3,000 件を渡して例外にならず count が 3,000。上限（1 レイヤー・全体・レイヤー数・文字数・行数）を超えた分は数えない", async () => {
+    const el = document.createElement(tag) as El;
+    if (!el.supports("text-layer")) return;
+    el.setTextLayer("many", { items: textItems(3000) });
+    same(el.listTextLayers()[0].count, 3000, "3,000 items");
+    const warn = captureWarnings();
+    try {
+      // 1 レイヤーの上限
+      el.setTextLayer("many", { items: textItems(TEXT_LAYER_LIMITS.itemsPerLayer + 1) });
+      same(el.listTextLayers()[0].count, TEXT_LAYER_LIMITS.itemsPerLayer, "per-layer limit");
+      same(warn.messages.length, 1, "warnings for one call over the per-layer limit");
+      // 全体の上限（ほかのレイヤーの分を引いた残り。自分の分は数えない）
+      el.setTextLayer("more", { items: textItems(TEXT_LAYER_LIMITS.itemsPerLayer) });
+      el.setTextLayer("over", { items: textItems(10) });
+      const counts = Object.fromEntries(el.listTextLayers().map((l: { id: string; count: number }) => [l.id, l.count]));
+      same(counts, { many: 5000, more: 5000, over: 0 }, "total limit");
+      el.setTextLayer("many", { items: textItems(100) });
+      el.setTextLayer("over", { items: textItems(10) });
+      same(el.listTextLayers().map((l: { id: string; count: number }) => l.count), [100, 5000, 10], "replacing frees the budget");
+      // 文字数・行数の上限は文字を切る（件数は変わらない）
+      el.setTextLayer("long", {
+        items: [
+          { text: "あ".repeat(TEXT_LAYER_LIMITS.textLength + 50), lnglat: [139.7, 35.7] },
+          { text: Array.from({ length: TEXT_LAYER_LIMITS.textLines + 4 }, (_, i) => `l${i}`).join("\n"), lnglat: [139.7, 35.7] }
+        ]
+      });
+      same(el.listTextLayers().find((l: { id: string }) => l.id === "long")?.count, 2, "texts over the length limits are kept (cut)");
+    } finally {
+      warn.restore();
+    }
+    // レイヤー数の上限
+    const bare = document.createElement(tag) as El;
+    const w = captureWarnings();
+    try {
+      for (let i = 0; i < TEXT_LAYER_LIMITS.layers + 1; i++) bare.setTextLayer(`layer-${i}`, { items: textItems(1) });
+      same(w.messages.length, 1, "warnings for the layer over the limit");
+    } finally {
+      w.restore();
+    }
+    same(bare.listTextLayers().length, TEXT_LAYER_LIMITS.layers, "layer count limit");
   });
 
   add("A-機能", "未対応の Pro 固有の属性・プロパティはキーごとに 1 回警告して無視する", async ctx => {

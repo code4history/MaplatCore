@@ -171,7 +171,16 @@ describe("@maplat/core/common の公開物", () => {
       (owner: string, attributions: readonly string[]) => void
     >();
     expectTypeOf<MaplatAppElementContract>().not.toHaveProperty("setExtraAttributions");
-    expectTypeOf<LayerAFeatureMethodName>().toEqualTypeOf<"setDisplayMode" | "getDisplayMode" | "setExtraAttributions">();
+    expectTypeOf<LayerAFeatureMethodName>().toEqualTypeOf<
+      | "setDisplayMode"
+      | "getDisplayMode"
+      | "setExtraAttributions"
+      | "setTextLayer"
+      | "removeTextLayer"
+      | "showTextLayer"
+      | "hideTextLayer"
+      | "listTextLayers"
+    >();
     expectTypeOf<MaplatUiElement["enableSearch"]>().toEqualTypeOf<boolean | undefined>();
     expectTypeOf<CorePluginContext["manifest"]>().toEqualTypeOf<PluginManifest>();
     expectTypeOf<UiPluginContext["i18n"]>().toEqualTypeOf<Pick<MaplatUiElement, "t" | "translateText" | "currentLang">>();
@@ -402,13 +411,20 @@ describe("@maplat/core/common の公開物", () => {
       mapbox: true,
       "pointer-move": true,
       envelopes: true,
-      "attribution-extras": true
+      "attribution-extras": true,
+      "text-layer": false
     });
     expect(common.featuresOf("core-pro")["attribution-extras"]).toBe(true);
+    expect(common.featuresOf("core-pro")["text-layer"]).toBe(false);
     expect(common.LAYER_A_FEATURE_METHODS.map(d => d.method)).toEqual([
       "setDisplayMode",
       "getDisplayMode",
-      "setExtraAttributions"
+      "setExtraAttributions",
+      "setTextLayer",
+      "removeTextLayer",
+      "showTextLayer",
+      "hideTextLayer",
+      "listTextLayers"
     ]);
     expect(common.LAYER_A_PRO_METHODS.map(d => d.method)).toEqual(["setDisplayMode", "getDisplayMode"]);
     expect(common.MAPLAT_UI_ATTRIBUTES.find(d => d.attr === "enable-search")).toEqual({

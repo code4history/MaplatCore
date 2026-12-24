@@ -16,9 +16,10 @@ import {
   type LayerAImplementation,
   type RuntimeValueResolver
 } from "../element_base";
+import { TextLayerRegistry } from "../text_layer_registry";
 import {
+  LAYER_A_FEATURE_EVENTS,
   LAYER_A_FEATURE_METHODS,
-  LAYER_A_PRO_EVENTS,
   LIFECYCLE_PHASES,
   MAPLAT_APP_EVENTS,
   MAPLAT_APP_TAG,
@@ -30,10 +31,13 @@ import {
   type MapListItem,
   type MapMeta,
   type MaplatPoi,
+  type NormalizedTextLayer,
   type PoiLayer,
   type Restore,
   type TileCacheProgress,
   type TileCacheProgressType,
+  type TextLayerInfo,
+  type TextLayerSpec,
   type TileCacheStats,
   type Viewpoint
 } from "../element_contract";
@@ -189,6 +193,8 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
   /** 自動の id の連番（clear では戻さない。Core の __vectorSeq と同じ）。 */
   #vectorSeq = 0;
   #removed = false;
+  /** 文字のレイヤーの登録簿の読み口（要素が渡す。クリックの当たりに使う）。無ければ文字は無い */
+  textHost: { layers(): readonly NormalizedTextLayer[]; hidden(): ReadonlySet<string> } | null = null;
   /** 視点の連続変化の始まり・止まり（要素が moveStart / moveEnd に変える） */
   onMove: ((kind: "start" | "end") => void) | null = null;
 
@@ -237,6 +243,7 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
       out.transparency = parseFloat(localStorage.getItem("transparency") || "0");
       out.hideMarker = parseInt(localStorage.getItem("hideMarker") || "0", 10);
       out.hideLayer = localStorage.getItem("hideLayer") || undefined;
+      out.hideTextLayer = localStorage.getItem("hideTextLayer") || undefined;
       // 層 B の拡張キーは既にあるキーを上書きしない（値は文字列のまま・無いキーは載せない）
       if (Array.isArray(extensionKeys)) {
         for (const key of extensionKeys) {
@@ -692,12 +699,49 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
       this.#emit("clickMarkers", hits);
       return;
     }
+    // ピンに当たらなければ、押せる文字（clickable）に当たるかを見る。当たれば clickText だけを出す
+    const text = this.#textHitAt(clientX, clientY, rect, res);
+    if (text) {
+      this.#emit("clickText", text);
+      return;
+    }
     const mx = this.#center[0] + (clientX - rect.left - rect.width / 2) * res;
     const my = this.#center[1] - (clientY - rect.top - rect.height / 2) * res;
     this.#emit("clickMapXy", [mx, my]);
     this.#emit("clickMapMerc", [mx, my]);
     const [longitude, latitude] = mercToLngLat(mx, my);
     this.#emit("clickMap", { longitude, latitude });
+  }
+
+  /**
+   * 押した点にある、押せる文字（clickable）の { layer, id }。模擬は文字を描かないので、箱は大きさの見積もり
+   * （下端の中央が地点の 10px 上・字の幅は 1 字 = 大きさ・上下 7px・左右 5px の余白）で当てる。隠している
+   * レイヤー・ほかの地図に結んだレイヤー・拡大の範囲の外・x・y の文字（模擬は紙の座標を知らない）は当たらない。
+   * 間引きは模擬では行わない（並びが先の文字が先に当たる）。
+   */
+  #textHitAt(clientX: number, clientY: number, rect: DOMRect, res: number): { layer: string; id: string } | null {
+    const host = this.textHost;
+    if (!host || !this.#current) return null;
+    const hidden = host.hidden();
+    const inRange = (min: number | undefined, max: number | undefined) =>
+      (min === undefined || this.#zoom >= min) && (max === undefined || this.#zoom <= max);
+    for (const layer of host.layers()) {
+      if (hidden.has(layer.id)) continue;
+      if (layer.mapID !== undefined && layer.mapID !== this.#current.mapID) continue;
+      if (!inRange(layer.minZoom, layer.maxZoom)) continue;
+      for (const item of layer.items) {
+        if (!item.clickable || !item.lnglat || item.x !== undefined) continue;
+        if (!inRange(item.minZoom, item.maxZoom)) continue;
+        const [mx, my] = lngLatToMerc(item.lnglat[0], item.lnglat[1]);
+        const dx = clientX - (rect.left + rect.width / 2 + (mx - this.#center[0]) / res);
+        const dy = clientY - (rect.top + rect.height / 2 - (my - this.#center[1]) / res);
+        const lines = item.text.split("\n");
+        const width = Math.max(...lines.map(line => Array.from(line).length)) * layer.size + 10;
+        const height = lines.length * Math.round(layer.size * 1.3) + 14;
+        if (Math.abs(dx) <= width / 2 && dy <= -10 && dy >= -10 - height) return { layer: layer.id, id: item.id };
+      }
+    }
+    return null;
   }
 
   zoomBy(delta: number) {
@@ -755,6 +799,25 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
 
 const CONTROLLERS = new WeakMap<HTMLElement, () => MockLayerAApp | null>();
 
+// 模擬の要素ごとの文字のレイヤーの登録簿（地図を作り直しても残る。要素の公開面には足さない）
+const TEXT_REGISTRIES = new WeakMap<HTMLElement, TextLayerRegistry>();
+
+/** 要素の文字のレイヤーの登録簿（無ければ作る）。変わった隠す集まりは、中身が在れば状態へ出す。 */
+function textRegistryOf(el: HTMLElement): TextLayerRegistry {
+  let registry = TEXT_REGISTRIES.get(el);
+  if (!registry) {
+    const created = new TextLayerRegistry({
+      label: `<${el.localName}>`,
+      onChange: change => {
+        if (change.hidden) getMockLayerAController(el)?.requestUpdateState({ hideTextLayer: created.hiddenValue() });
+      }
+    });
+    registry = created;
+    TEXT_REGISTRIES.set(el, registry);
+  }
+  return registry;
+}
+
 // 模擬の要素が setExtraAttributions で受けた帰属表記（要素 → owner → 値）
 const EXTRA_ATTRIBUTIONS = new WeakMap<HTMLElement, Map<string, string[]>>();
 
@@ -786,6 +849,7 @@ export function createMockMaplatAppClass(options: MockLayerAOptions = {}): Custo
     ) as Record<string, boolean>)
   });
   const displayMode = features["display-mode"] === true;
+  const textLayer = features["text-layer"] === true;
 
   class MockMaplatAppElement extends MaplatAppElementBase {
     readonly implementation = implementation;
@@ -828,12 +892,18 @@ export function createMockMaplatAppClass(options: MockLayerAOptions = {}): Custo
     }
 
     protected forwardedEvents(): readonly string[] {
-      return displayMode ? [...MAPLAT_APP_EVENTS, ...LAYER_A_PRO_EVENTS.map(e => e.event)] : MAPLAT_APP_EVENTS;
+      // 機能つきのイベント（display-mode の modechange・viewchange、text-layer の clickText）は、機能が真のときだけ
+      const extra = LAYER_A_FEATURE_EVENTS.filter(e => features[e.feature] === true).map(e => e.event);
+      return extra.length > 0 ? [...MAPLAT_APP_EVENTS, ...extra] : MAPLAT_APP_EVENTS;
     }
 
     protected createImplementation(config: ElementStartupConfig): LayerAImplementation {
       const app = new MockLayerAApp(config);
       app.envelopes = this.#envelopes;
+      if (textLayer) {
+        const registry = textRegistryOf(this);
+        app.textHost = { layers: () => registry.layers, hidden: () => registry.hiddenIds() };
+      }
       if (displayMode && typeof config.values.displayMode === "string") {
         app.displayMode = config.values.displayMode as DisplayMode;
       }
@@ -855,6 +925,15 @@ export function createMockMaplatAppClass(options: MockLayerAOptions = {}): Custo
         }, 150);
       };
       return app;
+    }
+
+    protected onImplementationReady(impl: LayerAImplementation): void {
+      if (!textLayer) return;
+      // 起動時の復元の値を、隠す集まりの初めの値にする（最初の 1 回だけ）。作り直した後は、集まりが今の状態を
+      // 持っているので、新しい中身の state へ書き直す
+      const registry = textRegistryOf(this);
+      registry.seed((impl as MockLayerAApp).initialRestore.hideTextLayer);
+      if (registry.hasHidden) (impl as MockLayerAApp).requestUpdateState({ hideTextLayer: registry.hiddenValue() });
     }
 
     protected onImplementationEvent(type: string, detail: unknown): void {
@@ -950,6 +1029,22 @@ export function createMockMaplatAppClass(options: MockLayerAOptions = {}): Custo
       const texts = Array.isArray(attributions) ? attributions.filter((v): v is string => typeof v === "string") : [];
       if (texts.length > 0) store.set(String(owner), texts);
       else store.delete(String(owner));
+    },
+    // 文字のレイヤー: 模擬は描かない。登録簿（作り直しても残る）と状態・クリックの当たりだけを真似る
+    setTextLayer(id: string, layer: TextLayerSpec) {
+      textRegistryOf(this).set(id, layer);
+    },
+    removeTextLayer(id: string): boolean {
+      return textRegistryOf(this).remove(id);
+    },
+    showTextLayer(id: string) {
+      textRegistryOf(this).show(id);
+    },
+    hideTextLayer(id: string) {
+      textRegistryOf(this).hide(id);
+    },
+    listTextLayers(): TextLayerInfo[] {
+      return textRegistryOf(this).list();
     }
   };
   // 機能つきのメソッドは、その機能が supports() で真のときだけ定義する
