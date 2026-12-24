@@ -2,7 +2,7 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
-## [Unreleased]
+## [1.4.0-rc.1] - 2026-12-24
 
 ### Added
 - 地図 JSON で、三角網を使わない地図（world file だけ）と、EPSG:3857 以外の CRS の三角網の地図を読めるようにした（#200）。world file だけの層は `tinEnabled: false`・`crs`・`worldFile` と、本図では `width`／`height`、副層では `bounds` で書く。`tinEnabled: false` と `compiled` を同じ層に書いた地図、非正則・鏡像の world file、判定できない CRS は、地図 ID つきの読み込みエラーになる。三角網の層は、`compiled` と同じ階層（最上位と `sub_maps[i]`）の `crs` を読み、`compiled.outerTransform`・`compiled.worldFile`（四辺形の外を world file で変換する形）も読む。EPSG:3857・4326 以外の CRS は `crs.proj4` の定義が要り、proj4js で変換する（ES モジュール版は必要なときだけ chunk を読み、UMD 版は同梱）。`crs` の無い今までの地図は変わらない。詳しくは [地図データの仕様](docs/map-data.ja.md)

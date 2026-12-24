@@ -22,14 +22,14 @@ importers:
   .:
     dependencies:
       '@c4h/quyuan':
-        specifier: ^1.1.2
-        version: 1.1.2
+        specifier: ^2.0.0-rc.1
+        version: 2.0.0-rc.1
       '@c4h/weiwudi':
         specifier: ^1.2.0
         version: 1.2.0(workbox-routing@7.4.1)
       '@maplat/transform':
-        specifier: ^1.1.1
-        version: 1.1.1
+        specifier: ^1.2.0-rc.1
+        version: 1.2.0-rc.1(proj4@2.22.0)
       '@turf/turf':
         specifier: ^7.4.0
         version: 7.4.0
@@ -142,11 +142,11 @@ packages:
     resolution: {integrity: sha512-0GEz8qJWokkUVYQYRukmkSHIFNoBH8QTreeHrAFbvz1XFYc3Y+puhMs8PQ5x8GNugiC2l5jvDBXKLbBIByeSBw==}
     hasBin: true
 
-  '@c4h/quyuan@1.1.2':
-    resolution: {integrity: sha512-2Jgg3rxUdtHUlJTJJzIEbrAjVzmH5dy7AMOdE7ufkBcKVTSeea1WoWiMCttZJPfR5W6uWL0bphhbx/QUUEAOFA==}
+  '@c4h/quyuan@2.0.0-rc.1':
+    resolution: {integrity: sha512-c2ojhOJQFJLqb6UPXoQqkJP+81hebQf628oMNw6ptXlUMrNzGel3JY+ZDKJeUsvyByMWhAIb1tCz9DErupEvDA==}
     engines: {node: '>=20.0.0', pnpm: '>=9.0.0'}
     peerDependencies:
-      '@c4h/chuci': ^1.0.3
+      '@c4h/chuci': ^2.0.0-rc.1
     peerDependenciesMeta:
       '@c4h/chuci':
         optional: true
@@ -470,9 +470,14 @@ packages:
   '@mapbox/vector-tile@3.0.0':
     resolution: {integrity: sha512-Qf10S1uIHMk20ri/IVBnpS+esUEkVaR5Hftmz88jTInrpmWgPGJfPe3LVjjlE77trLx8tH6qjTG7uWH9hIq/0Q==}
 
-  '@maplat/transform@1.1.1':
-    resolution: {integrity: sha512-JGB9G/S571yoZcjpzUHZcrwR5z6Q4xvl0k8yhjB7SCz5VSYKMBf76Wwm0/KTYxyAuaLX9tSp4lI/pOULAbrLkQ==}
+  '@maplat/transform@1.2.0-rc.1':
+    resolution: {integrity: sha512-sLJbj4npXLpn7oVBI1WX9CDID/3H6hxp9+ASM/AEiY1SpdEqmXjh6OenYzrQ891nTuxmQ5ddwxWYyzABbfBHEA==}
     engines: {node: '>=20', pnpm: '>=9'}
+    peerDependencies:
+      proj4: ^2.22.0
+    peerDependenciesMeta:
+      proj4:
+        optional: true
 
   '@maplibre/geojson-vt@6.1.2':
     resolution: {integrity: sha512-2ZYhobdAY+y4/P/z1xe0698165LywD0yDdWugdu3NRUrajgVWut+tLkcz7i/RJguMTURwK7gxwmwYMFJbgbQFw==}
@@ -2075,7 +2080,7 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
-  '@c4h/quyuan@1.1.2':
+  '@c4h/quyuan@2.0.0-rc.1':
     dependencies:
       nunjucks: 3.2.4
     transitivePeerDependencies:
@@ -2296,10 +2301,12 @@ snapshots:
       '@types/geojson': 7946.0.16
       pbf: 5.1.2
 
-  '@maplat/transform@1.1.1':
+  '@maplat/transform@1.2.0-rc.1(proj4@2.22.0)':
     dependencies:
       '@turf/turf': 7.4.0
       '@types/geojson': 7946.0.16
+    optionalDependencies:
+      proj4: 2.22.0
 
   '@maplibre/geojson-vt@6.1.2':
     dependencies:
