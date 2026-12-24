@@ -47,6 +47,7 @@ import {
   locateMerc,
   backMercAtPixel,
   classifyMarker,
+  lnglatOf,
   placeMarkerLayers,
   pullBackInside,
   replaceMarkers,
@@ -1873,19 +1874,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     this.__pullBackTimer = undefined;
     // 範囲の判定が終わるまで縁への引き戻しを止める（範囲外の POI は縁の外に居る）
     this.__outsideSelection = { id, pending: true };
-    const latlng = {
-      latitude: data.lnglat
-        ? data.lnglat[1]
-        : data.lat
-          ? data.lat
-          : data.latitude,
-      longitude: data.lnglat
-        ? data.lnglat[0]
-        : data.lng
-          ? data.lng
-          : data.longitude
-    };
-    this.setViewpoint(latlng);
+    const [longitude, latitude] = lnglatOf(data);
+    this.setViewpoint({ latitude, longitude });
     this.redrawMarkers();
     classifyMarker(this, data).then(classified => {
       // 途中で別の POI を選んだ・選択を外したときは触らない

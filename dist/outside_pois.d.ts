@@ -53,6 +53,8 @@ export interface MarkerLayers {
     front: MarkerItem[];
     back: MarkerItem[];
 }
+/** POI の経緯度。0（赤道・本初子午線）も座標として扱う */
+export declare const lnglatOf: (data: any) => number[];
 /**
  * POI が今の地図（前面）の範囲にあるかを判定する。
  * 座標の与え方が `coordinates`（メルカトル）・経緯度なら、範囲外をメルカトルで返す。
