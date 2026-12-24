@@ -71,8 +71,17 @@ export interface MarkerLayers {
   back: MarkerItem[];
 }
 
-const lnglatOf = (data: any): number[] =>
-  data.lnglat || [data.lng || data.longitude, data.lat || data.latitude];
+/** POI の経緯度。0（赤道・本初子午線）も座標として扱う */
+export const lnglatOf = (data: any): number[] =>
+  data.lnglat || [data.lng ?? data.longitude, data.lat ?? data.latitude];
+
+/** 画像の座標の値。0 も座標として扱う。設定ファイルで文字列で書かれた数も、今までどおり受ける */
+const pixelOf = (value: any): number | undefined => {
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  if (typeof value !== "number" && typeof value !== "string") return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+};
 
 /**
  * POI が今の地図（前面）の範囲にあるかを判定する。
@@ -92,8 +101,10 @@ export async function classifyMarker(
     if (inside(xy)) return { kind: "inside", xy: xy as number[] };
     return { kind: "outside", merc: data.coordinates };
   }
-  if (data.x && data.y) {
-    const xy = src.xy2SysCoord([data.x, data.y]);
+  const x = pixelOf(data.x);
+  const y = pixelOf(data.y);
+  if (x !== undefined && y !== undefined) {
+    const xy = src.xy2SysCoord([x, y]);
     if (inside(xy)) return { kind: "inside", xy };
     return { kind: "skip" };
   }
@@ -372,10 +383,8 @@ export function settleOutsideSelection(
     delete app.__outsideSelection;
     const data = app.getMarker ? app.getMarker(selection.id) : undefined;
     if (recenter && data && app.setViewpoint) {
-      app.setViewpoint({
-        latitude: data.lnglat ? data.lnglat[1] : data.lat ?? data.latitude,
-        longitude: data.lnglat ? data.lnglat[0] : data.lng ?? data.longitude
-      });
+      const [longitude, latitude] = lnglatOf(data);
+      app.setViewpoint({ latitude, longitude });
     }
     return;
   }

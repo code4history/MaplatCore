@@ -697,3 +697,54 @@ describe("ポインタの移動の merc は地図のクリックと同じ規則"
     expect(h.mercs).toEqual([[100, 200], [500, 600]]);
   });
 });
+
+describe("classifyMarker: 座標 0（#240）", () => {
+  it.each([
+    [0, 5],
+    [5, 0],
+    [0, 0]
+  ])("画像の座標 x=%i, y=%i は画像の座標として扱う（例外にならない）", async (x, y) => {
+    const a = makeApp({ inside: () => true });
+    expect(await classifyMarker(a.app, { x, y })).toEqual({
+      kind: "inside",
+      xy: [x, y]
+    });
+    const b = makeApp({ inside: () => false });
+    expect(await classifyMarker(b.app, { x, y })).toEqual({ kind: "skip" });
+  });
+
+  it("文字列で書かれた画像の座標も、今までどおり数として扱う", async () => {
+    const a = makeApp({ inside: () => true });
+    expect(await classifyMarker(a.app, { x: "12", y: "0" })).toEqual({
+      kind: "inside",
+      xy: [12, 0]
+    });
+  });
+
+  it.each([null, "", "abc", NaN, true])(
+    "x が %s のときは画像の座標として扱わない",
+    async x => {
+      const a = makeApp({ inside: () => false });
+      const r = await classifyMarker(a.app, { x, y: 5, lnglat: [139, 35] });
+      expect(r.kind).toBe("outside");
+    }
+  );
+
+  it("経度 0・緯度 0 の POI を経緯度として扱う（lng/lat・longitude/latitude）", async () => {
+    for (const data of [
+      { lng: 0, lat: 0 },
+      { longitude: 0, latitude: 0 },
+      { lng: 0, lat: 35 }
+    ]) {
+      const a = makeApp({ inside: () => false });
+      const r: any = await classifyMarker(a.app, data);
+      const lat = (data as any).lat ?? (data as any).latitude;
+      expect(r.kind).toBe("outside");
+      expect(r.merc[0]).toBeCloseTo(0, 6);
+      expect(r.merc[1]).toBeCloseTo(
+        transform([0, lat], "EPSG:4326", "EPSG:3857")[1],
+        6
+      );
+    }
+  });
+});

@@ -229,7 +229,7 @@ export function normalizePoi(poi: any) {
     poi = buffer;
   }
   if (!poi.lnglat)
-    poi.lnglat = [poi.lng || poi.longitude, poi.lat || poi.latitude];
+    poi.lnglat = [poi.lng ?? poi.longitude, poi.lat ?? poi.latitude];
   delete poi.lng;
   delete poi.lat;
   delete poi.longitude;

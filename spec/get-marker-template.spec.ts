@@ -125,6 +125,18 @@ describe("getMarker はテンプレートを当てた複製を返す", () => {
     expect(self.setViewpoint).toHaveBeenCalled();
   });
 
+  it("selectMarker は経度 0・緯度 0 の POI へも視点を移す（#240）", () => {
+    const self: any = {
+      ...appWith({ pois: [{ id: "p1", namespaceID: "p1", name: "x", lng: 0, lat: 0 }] }),
+      setViewpoint: vi.fn(),
+      stateBuffer: {},
+      mapObject: undefined
+    };
+    self.getMarker = (id: any) => proto.getMarker.call(self, id);
+    selectMarker(self, "p1");
+    expect(self.setViewpoint).toHaveBeenCalledWith({ latitude: 0, longitude: 0 });
+  });
+
   it("無い id・無い名前空間は undefined", () => {
     const self = appWith({ pois: [{ id: "p1", namespaceID: "p1" }] });
     expect(getMarker(self, "nope")).toBeUndefined();
