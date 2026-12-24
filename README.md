@@ -52,6 +52,12 @@ pnpm add @maplat/core
 npm install @maplat/core
 ```
 
+If you serve the ES module build yourself instead of using a bundler, put the
+whole `dist/` directory on your server. `dist/maplat_core.js` loads a chunk
+(`dist/index-*.js`) from the same directory for maps in a CRS other than
+EPSG:3857 and EPSG:4326, and serving only `maplat_core.js` makes that chunk 404.
+The UMD build (`dist/maplat_core.umd.js`) is a single file.
+
 ### Minimal usage
 
 ```typescript
@@ -348,7 +354,9 @@ Without the key, or with `noCache: false`, the map is cached as before.
 
 ### Coordinate data for historical maps
 
-World-file layers can be mixed with TIN layers in the same map. Core uses
+World-file layers can be mixed with TIN layers in the same map. A world-file
+layer (no TIN) is written with `tinEnabled: false`, `crs` and `worldFile`; a
+TIN layer keeps its triangulation in `compiled` and may carry a `crs`. Core uses
 EPSG:3857 and EPSG:4326 directly and loads proj4js on demand in the ES build
 for other CRS definitions. The UMD build includes proj4js. See the
 [map data format](docs/map-data.md) for the pixel origin, CRS and inset settings.
