@@ -25,8 +25,17 @@ export declare class TextLayerRegistry {
     hiddenValue(): string;
     /** 隠している id が 1 つでも在るか。 */
     get hasHidden(): boolean;
+    /**
+     * 隠した状態を、状態（state.hideTextLayer・保存）へ出す必要が在るか。一度も隠していなければ偽（キーは無いまま）。
+     * 一度でも隠したなら、隠したものを全部戻した後も真（空の文字列を出す）。呼び手は、地図の準備のたびにこれが
+     * 真なら hiddenValue() を出し直す（外している間に変わった分を取りこぼさない）。
+     */
+    get hasHiddenState(): boolean;
     list(): TextLayerInfo[];
-    /** setTextLayer。合わない id・形の合わない引数は警告して無視する（例外にしない）。 */
+    /**
+     * setTextLayer。合わない id・形の合わない引数は警告して無視する（例外にしない。読み取りで例外が出る入力
+     * ── 投げる getter・取り消した Proxy など ── も同じ。前の中身は残す）。
+     */
     set(id: unknown, spec: unknown): void;
     /** removeTextLayer。在れば true。隠した状態の覚えも消す。 */
     remove(id: unknown): boolean;

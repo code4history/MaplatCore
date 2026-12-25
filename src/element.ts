@@ -352,7 +352,7 @@ export class MaplatAppElement
     // 今の状態を持っている）。レイヤーと隠した状態を、新しい中身へ渡し直す
     this.#textLayers.seed((impl as unknown as CoreApp).initialRestore?.hideTextLayer);
     this.#pushTextLayers();
-    if (this.#textLayers.hasHidden) this.#pushTextState();
+    if (this.#textLayers.hasHiddenState) this.#pushTextState();
   }
 
   protected onImplementationDetached(_impl: LayerAImplementation): void {

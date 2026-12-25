@@ -32,6 +32,8 @@ import {
   type MapMeta,
   type MaplatPoi,
   type NormalizedTextLayer,
+  TEXT_LAYER_STYLE,
+  textLayerZoomInRange,
   type PoiLayer,
   type Restore,
   type TileCacheProgress,
@@ -715,7 +717,7 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
 
   /**
    * 押した点にある、押せる文字（clickable）の { layer, id }。模擬は文字を描かないので、箱は大きさの見積もり
-   * （下端の中央が地点の 10px 上・字の幅は 1 字 = 大きさ・上下 7px・左右 5px の余白）で当てる。隠している
+   * （下端の中央が地点の TEXT_LAYER_STYLE.anchorGap 上・字の幅は 1 字 = 大きさ・上下左右の余白は TEXT_LAYER_STYLE）で当てる。隠している
    * レイヤー・ほかの地図に結んだレイヤー・拡大の範囲の外・x・y の文字（模擬は紙の座標を知らない）は当たらない。
    * 間引きは模擬では行わない（並びが先の文字が先に当たる）。
    */
@@ -723,22 +725,21 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
     const host = this.textHost;
     if (!host || !this.#current) return null;
     const hidden = host.hidden();
-    const inRange = (min: number | undefined, max: number | undefined) =>
-      (min === undefined || this.#zoom >= min) && (max === undefined || this.#zoom <= max);
     for (const layer of host.layers()) {
       if (hidden.has(layer.id)) continue;
       if (layer.mapID !== undefined && layer.mapID !== this.#current.mapID) continue;
-      if (!inRange(layer.minZoom, layer.maxZoom)) continue;
+      if (!textLayerZoomInRange(layer, this.#zoom)) continue;
       for (const item of layer.items) {
         if (!item.clickable || !item.lnglat || item.x !== undefined) continue;
-        if (!inRange(item.minZoom, item.maxZoom)) continue;
+        if (!textLayerZoomInRange(item, this.#zoom)) continue;
         const [mx, my] = lngLatToMerc(item.lnglat[0], item.lnglat[1]);
         const dx = clientX - (rect.left + rect.width / 2 + (mx - this.#center[0]) / res);
         const dy = clientY - (rect.top + rect.height / 2 - (my - this.#center[1]) / res);
         const lines = item.text.split("\n");
-        const width = Math.max(...lines.map(line => Array.from(line).length)) * layer.size + 10;
-        const height = lines.length * Math.round(layer.size * 1.3) + 14;
-        if (Math.abs(dx) <= width / 2 && dy <= -10 && dy >= -10 - height) return { layer: layer.id, id: item.id };
+        const S = TEXT_LAYER_STYLE;
+        const width = Math.max(...lines.map(line => Array.from(line).length)) * layer.size + S.paddingX * 2;
+        const height = lines.length * Math.round(layer.size * 1.3) + S.paddingY * 2;
+        if (Math.abs(dx) <= width / 2 && dy <= -S.anchorGap && dy >= -S.anchorGap - height) return { layer: layer.id, id: item.id };
       }
     }
     return null;
@@ -933,7 +934,7 @@ export function createMockMaplatAppClass(options: MockLayerAOptions = {}): Custo
       // 持っているので、新しい中身の state へ書き直す
       const registry = textRegistryOf(this);
       registry.seed((impl as MockLayerAApp).initialRestore.hideTextLayer);
-      if (registry.hasHidden) (impl as MockLayerAApp).requestUpdateState({ hideTextLayer: registry.hiddenValue() });
+      if (registry.hasHiddenState) (impl as MockLayerAApp).requestUpdateState({ hideTextLayer: registry.hiddenValue() });
     }
 
     protected onImplementationEvent(type: string, detail: unknown): void {

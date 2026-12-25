@@ -34,7 +34,9 @@ import {
   isSourceLoadedDetail,
   isTextClickDetail,
   isViewpoint,
+  TEXT_LAYER_DEFAULTS,
   TEXT_LAYER_LIMITS,
+  TEXT_LAYER_STYLE,
   type AttrDef,
   type MaplatAppElement
 } from "../element_contract";
@@ -65,8 +67,8 @@ export interface LayerAConformanceOptions {
   expectedFeatures?: Record<string, boolean>;
   /**
    * 環境の能力。layout: 実ブラウザの寸法・CSS がある（jsdom では false）。
-   * textClick: 文字のレイヤーの clickText の検査（T8）を流すか（既定 true。text-layer を持ち、clickText を
-   * まだ出さない実装が、出せるようになるまで false にする）。
+   * textClick: 文字のレイヤーの clickText の検査を流すか（既定 true）。clickText を出す実装が揃うまでの
+   * 一時の指定で、clickText は text-layer と同じ版に入るので、揃ったらこの指定は外す。
    */
   capabilities?: { layout?: boolean; textClick?: boolean };
   /** ready・イベントの待ちの上限（ms。既定 30000） */
@@ -285,7 +287,6 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
   });
 
   add("A-形", "light DOM（shadowRoot が null）で、操作ボタン（押せる要素）を持たない", async ctx => {
-    if (!hasTextLayer()) return;
     const el = await ctx.mountReady();
     assert(el.shadowRoot === null, "shadowRoot is not null (layer A must use light DOM)");
     const clickable = el.querySelectorAll('button, input, select, textarea, [role="button"], .ol-control');
@@ -1015,8 +1016,10 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
         el.setTextLayer("conformance-click", {
           items: [{ id: "target", text: "押す文字", lnglat: [center.longitude, center.latitude], clickable }]
         });
-      // 文字は地点の上へ描かれる（下端の中央が地点の 10px 上）∴ 少し上を押す。描画の済むまで押し直す
-      const tap = () => tapAt(cx, cy - 22);
+      // 文字は地点の上へ描かれる（下端の中央が地点の anchorGap 上。箱の高さは余白と 1 行の大きさ）
+      // ∴ 箱の中ほど（地点から anchorGap ＋ 上下の余白 ＋ 1 行の半分 上）を押す。描画の済むまで押し直す
+      const tapOffset = Math.round(TEXT_LAYER_STYLE.anchorGap + TEXT_LAYER_STYLE.paddingY + TEXT_LAYER_DEFAULTS.size / 2);
+      const tap = () => tapAt(cx, cy - tapOffset);
       /** 押して、clickText が出るまで押し直す（出たら、その押しの間の clickText・clickMap の数を返す） */
       const tapUntilText = async () => {
         for (let i = 0; i < 15; i++) {
@@ -1193,8 +1196,11 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
   add("A-文字", "hideTextLayer・showTextLayer は state.hideTextLayer と updateState に載る。removeTextLayer は在れば true", async ctx => {
     if (!hasTextLayer()) return;
     const el = await ctx.mountReady();
+    // 起動直後（一度も隠していない）: キーが無い（undefined）。読む側は undefined も "" も「何も隠していない」と扱う
+    same(el.state.hideTextLayer, undefined, "state.hideTextLayer at startup (never hidden)");
     el.setTextLayer("a", { items: textItems(2) });
     el.setTextLayer("b", { items: textItems(2) });
+    same(el.state.hideTextLayer, undefined, "state.hideTextLayer after adding layers (still never hidden)");
     /** 操作して、updateState に期待の値が載るのを待つ */
     const expectState = async (operate: () => void, expected: string) => {
       const got = nextEvent(el, "updateState", timeout, e => e.detail?.hideTextLayer === expected);
@@ -1228,6 +1234,110 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     // hide: true で足すと、隠して始まり、状態にも載る
     await expectState(() => el.setTextLayer("starts-hidden", { items: textItems(1), hide: true }), "starts-hidden");
     same(textInfo(el)[2], ["starts-hidden", true, 1], "hide: true on first add");
+    // 隠したものを全部戻した後: 空の文字列（undefined ではない）
+    await expectState(() => el.showTextLayer("starts-hidden"), "");
+    same(el.state.hideTextLayer, "", "state.hideTextLayer after everything hidden was shown again");
+  });
+
+  add("A-文字", "文字の id は、レイヤーの中で一意の 1〜200 字の文字列。形の合わない id・重なる id の文字は捨てて 1 回警告する", async () => {
+    const el = document.createElement(tag) as El;
+    if (!el.supports("text-layer")) return;
+    const at = [139.7, 35.7] as [number, number];
+    const warn = captureWarnings();
+    try {
+      el.setTextLayer("ids", {
+        items: [
+          { id: "a", text: "1", lnglat: at },
+          { id: "a", text: "2", lnglat: at }, // 先の "a" と重なる
+          { id: 7 as never, text: "3", lnglat: at }, // 有限の数は文字列 "7"
+          { text: "4", lnglat: at }, // 並びの番号 "3"
+          { id: "3", text: "5", lnglat: at }, // 並びの番号の "3" と重なる
+          { id: "", text: "6", lnglat: at }, // 空
+          { id: "x".repeat(201), text: "7", lnglat: at }, // 長すぎる
+          { id: true as never, text: "8", lnglat: at },
+          { id: Number.NaN as never, text: "9", lnglat: at },
+          { id: "y".repeat(200), text: "10", lnglat: at }
+        ]
+      });
+    } finally {
+      warn.restore();
+    }
+    same(warn.messages.length, 1, "one warning for the dropped items");
+    same(textInfo(el), [["ids", false, 4]], "kept: a, 7, (index 3), a 200-character id");
+    // 重なる id を入れ替えても、先のものが残る（件数は同じ）
+    el.setTextLayer("ids2", { items: [{ id: "k", text: "x", lnglat: at }, { id: "k", text: "y", lnglat: at }] });
+    same(textInfo(el)[1], ["ids2", false, 1], "duplicate id within a layer");
+    // 別のレイヤーの同じ id は重ならない
+    el.setTextLayer("ids3", { items: [{ id: "k", text: "x", lnglat: at }] });
+    same(textInfo(el)[2], ["ids3", false, 1], "the same id in another layer");
+  });
+
+  add("A-文字", "setTextLayer ほか 5 つのメソッドは、どんな入力でも例外を投げない（投げる getter・取り消した Proxy でも警告して無視し、前の中身は残す）", async () => {
+    const el = document.createElement(tag) as El;
+    if (!el.supports("text-layer")) return;
+    const at = [139.7, 35.7] as [number, number];
+    el.setTextLayer("keep", { items: [{ id: "k", text: "k", lnglat: at }] });
+    const before = JSON.stringify(el.listTextLayers());
+    const boom = () => {
+      throw new Error("boom");
+    };
+    const itemsGetter = [{ text: "ok", lnglat: at }];
+    Object.defineProperty(itemsGetter, 0, { get: boom });
+    const lnglatGetter = [0, 0];
+    Object.defineProperty(lnglatGetter, 0, { get: boom });
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const lengthThrows = new Proxy([at], { get: (t, k, r) => (k === "length" ? boom() : Reflect.get(t, k, r)) });
+    const evil: unknown[] = [
+      { items: itemsGetter },
+      { items: [{ text: "x", lnglat: lnglatGetter }] },
+      revoked.proxy,
+      { items: [revoked.proxy] },
+      { items: [{ text: "x", lnglat: lengthThrows }] },
+      { items: lengthThrows }
+    ];
+    for (const bad of evil) {
+      const warn = captureWarnings();
+      try {
+        el.setTextLayer("keep", bad as never);
+        same(warn.messages.length >= 1, true, "a warning for an unreadable input");
+      } finally {
+        warn.restore();
+      }
+    }
+    same(JSON.stringify(el.listTextLayers()), before, "the previous layer is kept");
+    // 5 つのメソッドに、どんな値を渡しても投げない
+    const warn = captureWarnings();
+    try {
+      for (const v of [revoked.proxy, Symbol("s"), () => 1, { toString: boom }, 10n, new Proxy({}, { get: boom })]) {
+        el.removeTextLayer(v as never);
+        el.showTextLayer(v as never);
+        el.hideTextLayer(v as never);
+        el.setTextLayer(v as never, { items: [] });
+      }
+      el.listTextLayers();
+    } finally {
+      warn.restore();
+    }
+    same(JSON.stringify(el.listTextLayers()), before, "the list after the calls");
+  });
+
+  add("A-文字", "隠せる id の集まりには上限（256）がある。超えた分は捨てて 1 回だけ警告し、先に隠したものを残す", async () => {
+    const el = document.createElement(tag) as El;
+    if (!el.supports("text-layer")) return;
+    const limit = TEXT_LAYER_LIMITS.hiddenIds;
+    const warn = captureWarnings();
+    try {
+      for (let i = 0; i < limit + 30; i++) el.hideTextLayer(`h${i}`);
+    } finally {
+      warn.restore();
+    }
+    same(warn.messages.length, 1, "one warning for the ids over the limit");
+    el.setTextLayer("h0", { items: textItems(1) });
+    el.setTextLayer(`h${limit + 1}`, { items: textItems(1) });
+    const info = el.listTextLayers() as Array<{ id: string; hide: boolean }>;
+    same(info.find(l => l.id === "h0")?.hide, true, "an id hidden first is kept");
+    same(info.find(l => l.id === `h${limit + 1}`)?.hide, false, "an id over the limit is not hidden");
   });
 
   add("A-文字", "文字のレイヤーは listPoiLayers()・state.hideLayer・poi_number を変えない。hideAllMarkers() は state.hideTextLayer を変えない", async ctx => {

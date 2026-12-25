@@ -72,15 +72,24 @@ export {
   TEXT_LAYER_LIMITS,
   TEXT_LAYER_DEFAULTS,
   TEXT_LAYER_STYLE,
+  TEXT_LAYER_ZOOM_EPSILON,
   TEXT_LAYER_FONT_STACKS,
+  textLayerZoomInRange,
+  normalizeTextLayerLang,
   textLayerFontStack,
   textLayerFont,
   isTextLayerId,
   normalizeTextLayerSpec,
   parseHiddenTextLayers,
+  readHiddenTextLayers,
   formatHiddenTextLayers,
   isTextClickDetail
 } from "./element_contract";
+// 文字のレイヤーの登録簿。層 A を実装する側（Core・模擬・有償版）が、正規化・上限・隠した状態の決まりを
+// 1 つの部品で守るためのもの（MaplatAppElementBase と同じ扱い。利用者向けの API ではない）。
+// 依存は element_contract だけ（描画の部品を引き込まない）
+export { TextLayerRegistry } from "./text_layer_registry";
+export type { TextLayerChange, TextLayerRegistryOptions } from "./text_layer_registry";
 export type {
   MaplatAppEventName,
   ElementOwnEventName,
@@ -130,6 +139,7 @@ export type {
   NormalizedTextItem,
   NormalizedTextLayer,
   TextLayerNormalizeReport,
+  HiddenTextLayersParsed,
   LayerAFeatureMethodName,
   MaplatAppElement,
   MaplatUiElement,

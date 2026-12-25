@@ -330,7 +330,7 @@ describe("文字の Style（契約の定数から作る）", () => {
     expect(text.getStroke()!.getColor()).toBe(S.strokeColor);
     expect(text.getStroke()!.getWidth()).toBe(S.strokeWidth);
     expect(text.getStroke()!.getLineJoin()).toBe("round");
-    expect(text.getBackgroundFill()!.getColor()).toBe("rgba(255,255,255,0.55)");
+    expect(text.getBackgroundFill()!.getColor()).toBe(`rgba(255,255,255,${S.plateOpacity})`);
     expect(text.getPadding()).toEqual([S.paddingY, S.paddingX, S.paddingY, S.paddingX]);
     expect(text.getTextAlign()).toBe("center");
     expect(text.getRotateWithView()).toBeFalsy(); // 地図を回しても文字は水平のまま

@@ -2,16 +2,19 @@
 //
 // レイヤーの写しと、隠している id の集まりを持つ。どちらも**地図（中身）より長く生きる**: 地図を作る前に
 // 足した分も、地図を作り直した（要素を外して付け直した）後の分も、ここに残る。中身（描く側）へは、変わるたびに
-// 全体の写しを渡し直す。要素から外へは出さない（公開面ではない）ので、@maplat/core/common には出さない。
+// 全体の写しを渡し直す。要素から外へは出さない（要素の公開面ではない）。
 //
-// 依存は element_contract だけ（OpenLayers を引き込まない）。
+// @maplat/core/common から出す。層 A を実装する側（Core・模擬・有償版）が、同じ決まり（正規化・上限・隠した
+// 状態の扱い）を 1 つの部品で守るためのもの（MaplatAppElementBase と同じ扱い）。利用者向けの API ではない。
+//
+// 依存は element_contract だけ（OpenLayers など描画の部品を引き込まない。common の依存の決まり）。
 import {
   TEXT_LAYER_ID_PATTERN,
   TEXT_LAYER_LIMITS,
   formatHiddenTextLayers,
   isTextLayerId,
   normalizeTextLayerSpec,
-  parseHiddenTextLayers,
+  readHiddenTextLayers,
   type NormalizedTextLayer,
   type TextLayerInfo,
   type TextLayerNormalizeReport
@@ -40,6 +43,9 @@ export class TextLayerRegistry {
   // 呼び手が直接触れた id（起動時の復元の値より、呼び手の指定を強くする）
   #touched = new Set<string>();
   #seeded = false;
+  // 隠した集まりが一度でも空でなくなったか（起動時の復元を含む）。真なら、集まりが空になっても
+  // 状態（state.hideTextLayer）には ""（全部戻した）を出す。偽のあいだは、状態にキーを出さない（undefined）
+  #everHidden = false;
   readonly #label: string;
   readonly #warn: (message: string) => void;
   #onChange: (change: TextLayerChange) => void;
@@ -75,6 +81,15 @@ export class TextLayerRegistry {
     return this.#hidden.size > 0;
   }
 
+  /**
+   * 隠した状態を、状態（state.hideTextLayer・保存）へ出す必要が在るか。一度も隠していなければ偽（キーは無いまま）。
+   * 一度でも隠したなら、隠したものを全部戻した後も真（空の文字列を出す）。呼び手は、地図の準備のたびにこれが
+   * 真なら hiddenValue() を出し直す（外している間に変わった分を取りこぼさない）。
+   */
+  get hasHiddenState(): boolean {
+    return this.#everHidden;
+  }
+
   list(): TextLayerInfo[] {
     return [...this.#layers.values()].map(layer => ({
       id: layer.id,
@@ -84,9 +99,20 @@ export class TextLayerRegistry {
     }));
   }
 
-  /** setTextLayer。合わない id・形の合わない引数は警告して無視する（例外にしない）。 */
+  /**
+   * setTextLayer。合わない id・形の合わない引数は警告して無視する（例外にしない。読み取りで例外が出る入力
+   * ── 投げる getter・取り消した Proxy など ── も同じ。前の中身は残す）。
+   */
   set(id: unknown, spec: unknown): void {
     if (!this.#checkId("setTextLayer", id)) return;
+    try {
+      this.#set(id, spec);
+    } catch (e) {
+      this.#warn(`${this.#label}: setTextLayer("${id}") ignored: the argument could not be read (${describeError(e)}).`);
+    }
+  }
+
+  #set(id: string, spec: unknown): void {
     const existing = this.#layers.get(id);
     if (!existing && this.#layers.size >= TEXT_LAYER_LIMITS.layers) {
       this.#warn(
@@ -107,10 +133,7 @@ export class TextLayerRegistry {
     let hiddenChanged = false;
     if (!existing && normalized.hide) {
       this.#touched.add(id);
-      if (!this.#hidden.has(id)) {
-        this.#hidden.add(id);
-        hiddenChanged = true;
-      }
+      if (!this.#hidden.has(id)) hiddenChanged = this.#addHidden("setTextLayer", id);
     }
     this.#onChange({ layers: true, hidden: hiddenChanged });
   }
@@ -129,7 +152,7 @@ export class TextLayerRegistry {
     if (!this.#checkId("hideTextLayer", id)) return;
     this.#touched.add(id);
     if (this.#hidden.has(id)) return;
-    this.#hidden.add(id);
+    if (!this.#addHidden("hideTextLayer", id)) return;
     this.#onChange({ layers: false, hidden: true });
   }
 
@@ -149,12 +172,48 @@ export class TextLayerRegistry {
     if (this.#seeded) return;
     this.#seeded = true;
     let changed = false;
-    for (const id of parseHiddenTextLayers(value)) {
-      if (this.#touched.has(id) || this.#hidden.has(id)) continue;
-      this.#hidden.add(id);
-      changed = true;
+    let dropped = false;
+    try {
+      const read = readHiddenTextLayers(value);
+      dropped = read.dropped;
+      for (const id of read.ids) {
+        if (this.#touched.has(id) || this.#hidden.has(id)) continue;
+        if (this.#hidden.size >= TEXT_LAYER_LIMITS.hiddenIds) {
+          dropped = true;
+          break;
+        }
+        this.#hidden.add(id);
+        changed = true;
+      }
+    } catch (_e) {
+      // 読めない値は、何も隠していないものとして扱う
     }
-    if (changed) this.#onChange({ layers: false, hidden: true });
+    if (dropped) this.#warnHiddenLimit("the saved hidden state");
+    if (changed) {
+      this.#everHidden = true;
+      this.#onChange({ layers: false, hidden: true });
+    }
+  }
+
+  /** 隠した集まりに足す。上限に達していたら足さず、警告して false。 */
+  #addHidden(method: string, id: string): boolean {
+    if (this.#hidden.size >= TEXT_LAYER_LIMITS.hiddenIds) {
+      this.#warnHiddenLimit(`${method}("${id}")`);
+      return false;
+    }
+    this.#hidden.add(id);
+    this.#everHidden = true;
+    return true;
+  }
+
+  /** 上限を超えた警告は、集まりが満杯になって最初に超えたときの 1 回だけ（その後に超えたものは黙って捨てる）。 */
+  #hiddenLimitWarned = false;
+  #warnHiddenLimit(what: string): void {
+    if (this.#hiddenLimitWarned) return;
+    this.#hiddenLimitWarned = true;
+    this.#warn(
+      `${this.#label}: ${what} ignored: at most ${TEXT_LAYER_LIMITS.hiddenIds} text layers can be hidden at once (the ones hidden first are kept).`
+    );
   }
 
   #checkId(method: string, id: unknown): id is string {
@@ -168,6 +227,7 @@ export class TextLayerRegistry {
   #warnReport(id: string, report: TextLayerNormalizeReport): void {
     const parts: string[] = [];
     if (report.malformed > 0) parts.push(`${report.malformed} malformed item(s) dropped`);
+    if (report.duplicated > 0) parts.push(`${report.duplicated} item(s) with a duplicate id dropped`);
     if (report.overLimit > 0) {
       parts.push(
         `${report.overLimit} item(s) over the limit dropped ` +
@@ -180,5 +240,13 @@ export class TextLayerRegistry {
       );
     }
     if (parts.length > 0) this.#warn(`${this.#label}: setTextLayer("${id}"): ${parts.join("; ")}.`);
+  }
+}
+
+function describeError(e: unknown): string {
+  try {
+    return e instanceof Error ? e.message : String(e);
+  } catch (_e) {
+    return "error";
   }
 }

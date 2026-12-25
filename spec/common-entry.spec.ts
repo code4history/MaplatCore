@@ -69,7 +69,8 @@ describe("@maplat/core/common の入口が OpenLayers 等を引き込まない",
       "src/iiif/section.ts",
       "src/meta_keys.ts",
       "src/sanitize-allowlist.json",
-      "src/sanitize.ts"
+      "src/sanitize.ts",
+      "src/text_layer_registry.ts"
     ]);
   });
 });

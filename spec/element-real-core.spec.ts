@@ -590,6 +590,42 @@ describe("文字のレイヤー（機能名 text-layer）", () => {
     }
   });
 
+  it("起動直後（一度も隠していない）は state.hideTextLayer にキーが無く、隠したものを全部戻した後は空の文字列", async () => {
+    const el = await bootElement();
+    expect(el.state.hideTextLayer).toBeUndefined();
+    el.setTextLayer("a", { items: items(1) });
+    expect(el.state.hideTextLayer).toBeUndefined();
+    el.hideTextLayer("a");
+    expect(el.state.hideTextLayer).toBe("a");
+    el.showTextLayer("a");
+    expect(el.state.hideTextLayer).toBe("");
+  });
+
+  it("restoreSession で隠した分を、外している間に見せても、付け直すと保存の値が追いつく（空の文字列になる）", async () => {
+    const keys = ["epoch", "hideTextLayer"];
+    const saved = keys.map(k => [k, localStorage.getItem(k)] as const);
+    try {
+      localStorage.setItem("epoch", `${Math.floor(Date.now() / 1000)}`);
+      localStorage.setItem("hideTextLayer", "x");
+      const el = await bootElement(e => e.setAttribute("restore-session", ""));
+      expect(el.state.hideTextLayer).toBe("x");
+      const parent = el.parentElement as HTMLElement;
+      el.remove();
+      await tick();
+      el.showTextLayer("x"); // 外している間に、隠した分を全部戻す
+      expect(localStorage.getItem("hideTextLayer")).toBe("x"); // 中身が無いので、まだ書けない
+      parent.appendChild(el);
+      await el.ready;
+      expect(el.state.hideTextLayer).toBe("");
+      expect(localStorage.getItem("hideTextLayer")).toBe("");
+    } finally {
+      for (const [k, v] of saved) {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+    }
+  });
+
   it("要素を外して付け直しても、レイヤーと隠した状態は残り、新しい中身へ渡し直す", async () => {
     const el = await bootElement();
     el.setTextLayer("a", { items: items(3) });

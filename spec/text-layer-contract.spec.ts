@@ -19,14 +19,17 @@ import {
   normalizeTextLayerSpec,
   parseHiddenTextLayers,
   textLayerFont,
-  textLayerFontStack
+  textLayerFontStack,
+  textLayerZoomInRange,
+  TEXT_LAYER_ZOOM_EPSILON,
+  readHiddenTextLayers
 } from "../src/common";
 import { TextLayerRegistry, type TextLayerChange } from "../src/text_layer_registry";
 
 const item = (text: string, extra: Record<string, unknown> = {}) => ({ text, lnglat: [139.7, 35.7], ...extra });
 
 describe("文字のレイヤー: 機能の表・メソッド・イベントの表", () => {
-  it("機能名は text-layer。Core の列は真（C2 で描く）、有償版の列は追随するまで偽", () => {
+  it("機能名は text-layer。Core の列は真（Core が描く）、有償版の列は追随するまで偽", () => {
     expect(LAYER_A_FEATURES["text-layer"]).toEqual({ core: true, "core-pro": false });
   });
   it("機能つきのメソッドの表に 5 行足す。Pro 固有の表は中身を変えない", () => {
@@ -56,7 +59,7 @@ describe("文字のレイヤー: 機能の表・メソッド・イベントの�
 
 describe("文字のレイヤー: 定数（見た目・上限）", () => {
   it("上限・既定は契約の値", () => {
-    expect(TEXT_LAYER_LIMITS).toEqual({ layers: 64, itemsPerLayer: 5000, items: 10000, textLength: 200, textLines: 8 });
+    expect(TEXT_LAYER_LIMITS).toEqual({ layers: 64, itemsPerLayer: 5000, items: 10000, textLength: 200, textLines: 8, hiddenIds: 256 });
     expect(TEXT_LAYER_DEFAULTS).toEqual({ color: "#2a2a2a", size: 14, sizeMin: 10, sizeMax: 32 });
     expect(Object.isFrozen(TEXT_LAYER_LIMITS)).toBe(true);
   });
@@ -67,7 +70,7 @@ describe("文字のレイヤー: 定数（見た目・上限）", () => {
       strokeWidth: 3.5,
       strokeLineJoin: "round",
       plateColor: "#ffffff",
-      plateOpacity: 0.55,
+      plateOpacity: 0.8,
       paddingX: 5,
       paddingY: 7,
       anchorGap: 10,
@@ -86,6 +89,13 @@ describe("文字のレイヤー: 定数（見た目・上限）", () => {
     expect(textLayerFontStack("zh-TW")).toBe(TEXT_LAYER_FONT_STACKS["zh-hant"]);
     expect(textLayerFontStack("ko")).toBe(TEXT_LAYER_FONT_STACKS.ko);
     expect(textLayerFontStack("en")).toBe(TEXT_LAYER_FONT_STACKS.other);
+    // 形の合わない lang は、読める先頭の部分で選ぶ。読めなければ「その他」（日本語へ落とさない）
+    expect(textLayerFontStack("zh-Hans_CN")).toBe(TEXT_LAYER_FONT_STACKS["zh-hans"]);
+    expect(textLayerFontStack("zh-Hant!!")).toBe(TEXT_LAYER_FONT_STACKS["zh-hant"]);
+    expect(textLayerFontStack("ko_KR")).toBe(TEXT_LAYER_FONT_STACKS.ko);
+    expect(textLayerFontStack("en us")).toBe(TEXT_LAYER_FONT_STACKS.other);
+    for (const bad of ["", "x", "english", "!!", "日本語"]) expect(textLayerFontStack(bad), bad).toBe(TEXT_LAYER_FONT_STACKS.other);
+    expect(textLayerFontStack("ja_JP")).toBe(TEXT_LAYER_FONT_STACKS.ja);
     for (const stack of Object.values(TEXT_LAYER_FONT_STACKS)) expect(stack).not.toMatch(/https?:|url\(|@font-face/);
     expect(textLayerFont(14, "ko")).toBe(`600 14px ${TEXT_LAYER_FONT_STACKS.ko}`);
   });
@@ -103,8 +113,34 @@ describe("文字のレイヤー: id と隠す集まりの値", () => {
     expect(parseHiddenTextLayers("")).toEqual([]);
     expect(parseHiddenTextLayers(undefined)).toEqual([]);
     expect(parseHiddenTextLayers(5)).toEqual([]);
+    expect(TEXT_LAYER_LIMITS.hiddenIds).toBe(256);
     expect(formatHiddenTextLayers(new Set(["a", "b"]))).toBe("a,b");
     expect(formatHiddenTextLayers([])).toBe("");
+  });
+  it("隠す集まりの読み取りは上限（256）で打ち切り、長い文字列は読む前に切る（件数に比例する）", () => {
+    const many = Array.from({ length: 60000 }, (_, i) => `id${i}`).join(",");
+    const read = readHiddenTextLayers(many);
+    expect(read.ids).toHaveLength(256);
+    expect(read.ids[0]).toBe("id0");
+    expect(read.ids[255]).toBe("id255");
+    expect(read.dropped).toBe(true);
+    // 重複だらけの長い文字列も、読む長さで切られる（2 乗にならない: 60,000 件が上限の件数分の仕事で済む）
+    const dup = readHiddenTextLayers(Array.from({ length: 60000 }, (_, i) => `d${i % 50}`).join(","));
+    expect(dup.ids).toHaveLength(50);
+    // 上限ちょうどは捨てた扱いにしない
+    expect(readHiddenTextLayers(Array.from({ length: 256 }, (_, i) => `k${i}`).join(",")).dropped).toBe(false);
+    expect(parseHiddenTextLayers(many)).toHaveLength(256);
+    // 途中で切れた最後の id は読まない
+    const cut = readHiddenTextLayers(`${"a".repeat(64)},${"b".repeat(40000)}`);
+    expect(cut.ids).toEqual(["a".repeat(64)]);
+  });
+  it("拡大の範囲の比べは両端を含み、許し（TEXT_LAYER_ZOOM_EPSILON）を持つ", () => {
+    expect(textLayerZoomInRange({}, 5)).toBe(true);
+    expect(textLayerZoomInRange({ minZoom: 5 }, 5)).toBe(true);
+    expect(textLayerZoomInRange({ minZoom: 5 }, 5 - TEXT_LAYER_ZOOM_EPSILON / 2)).toBe(true);
+    expect(textLayerZoomInRange({ minZoom: 5 }, 4.99)).toBe(false);
+    expect(textLayerZoomInRange({ maxZoom: 9 }, 9 + TEXT_LAYER_ZOOM_EPSILON / 2)).toBe(true);
+    expect(textLayerZoomInRange({ maxZoom: 9 }, 9.01)).toBe(false);
   });
   it("clickText の detail は { layer, id }", () => {
     expect(isTextClickDetail({ layer: "a", id: "b" })).toBe(true);
@@ -118,7 +154,7 @@ describe("文字のレイヤー: normalizeTextLayerSpec（信頼できない入�
     const before = JSON.stringify(input);
     const out = normalizeTextLayerSpec("L", input)!;
     expect(JSON.stringify(input)).toBe(before);
-    expect(out.report).toEqual({ malformed: 0, overLimit: 0, truncated: 0 });
+    expect(out.report).toEqual({ malformed: 0, duplicated: 0, overLimit: 0, truncated: 0 });
     expect(out.hide).toBe(false);
     const layer = out.layer;
     expect(layer).toMatchObject({ id: "L", color: "#2a2a2a", size: 14, minZoom: 1, maxZoom: 20 });
@@ -144,7 +180,12 @@ describe("文字のレイヤー: normalizeTextLayerSpec（信頼できない入�
     for (const bad of ["big", Number.NaN, Number.POSITIVE_INFINITY, null]) expect(n({ size: bad }).size).toBe(14);
     expect(n({ lang: "ja" }).lang).toBe("ja");
     expect(n({ lang: "zh-Hant-TW" }).lang).toBe("zh-Hant-TW");
-    for (const bad of ["not a lang!", "x", "", 5, "ja'><script>"]) expect(n({ lang: bad }).lang).toBeUndefined();
+    expect(n({}).lang).toBeUndefined(); // 省いたときだけ undefined（日本語の並び）
+    // 形の合わない lang は、読める先頭の部分だけを残す。読めなければ "und"（その他の並び）
+    expect(n({ lang: "zh-Hans_CN" }).lang).toBe("zh-Hans");
+    expect(n({ lang: "en us" }).lang).toBe("en");
+    for (const bad of ["x", "", 5, null, "english", "!!"]) expect(n({ lang: bad }).lang, String(bad)).toBe("und");
+    expect(n({ lang: "x".repeat(100000) }).lang).toBe("und");
     expect(n({ mapID: "m" }).mapID).toBe("m");
     for (const bad of ["", 7, null, "x".repeat(300)]) expect(n({ mapID: bad }).mapID).toBeUndefined();
     expect(n({ minZoom: Number.NaN, maxZoom: "9" }).minZoom).toBeUndefined();
@@ -203,11 +244,34 @@ describe("文字のレイヤー: normalizeTextLayerSpec（信頼できない入�
     const out = normalizeTextLayerSpec("L", { items: [{ text: "origin", lnglat: [0, 0] }] })!;
     expect(out.layer.items[0].lnglat).toEqual([0, 0]);
   });
-  it("文字の id: 文字列はそのまま・有限の数は文字列に・それ以外は並びの番号（捨てた分も数える）", () => {
+  it("文字の id: 文字列はそのまま・有限の数は文字列に・省いたら並びの番号（捨てた分も数える）・形の合わない id の文字は捨てる", () => {
     const out = normalizeTextLayerSpec("L", {
-      items: [item("a", { id: "x" }), item(""), item("b"), item("c", { id: 7 }), item("d", { id: "" }), item("e", { id: {} })]
+      items: [
+        item("a", { id: "x" }),
+        item(""),
+        item("b"),
+        item("c", { id: 7 }),
+        item("d", { id: "" }),
+        item("e", { id: {} }),
+        item("f", { id: "y".repeat(201) }),
+        item("g", { id: Number.NaN }),
+        item("h", { id: null }),
+        item("i", { id: "y".repeat(200) })
+      ]
     })!;
-    expect(out.layer.items.map(i => i.id)).toEqual(["x", "2", "7", "4", "5"]);
+    expect(out.layer.items.map(i => i.id)).toEqual(["x", "2", "7", "y".repeat(200)]);
+    expect(out.report.malformed).toBe(1 + 5); // 文字が空 1・id の形が合わない 5
+    expect(out.report.duplicated).toBe(0);
+  });
+  it("文字の id: レイヤーの中で先のものと重なる id の文字は捨てて数える（黙って番号に替えない）。別のレイヤーとは重ならない", () => {
+    const out = normalizeTextLayerSpec("L", {
+      items: [item("a", { id: "k" }), item("b", { id: "k" }), item("c", { id: 2 }), item("d", { id: "2" }), item("e"), item("f", { id: "4" })]
+    })!;
+    // 並びの番号 4 の "e" が先に居るので、後の id "4" の f が捨てられる
+    expect(out.layer.items.map(i => [i.id, i.text])).toEqual([["k", "a"], ["2", "c"], ["4", "e"]]);
+    expect(out.report.duplicated).toBe(3);
+    const again = normalizeTextLayerSpec("M", { items: [item("a", { id: "k" })] })!;
+    expect(again.layer.items[0].id).toBe("k");
   });
   it("改行の表記を \\n にそろえ、文字数（200）・行数（8）の上限で切る（件数は変わらない）", () => {
     const long = "あ".repeat(250);
@@ -384,6 +448,86 @@ describe("文字のレイヤー: 要素が持つ登録簿", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     registry.set("l0", spec(2)); // 置き換えは数に入れない
     expect(registry.list()[0].count).toBe(2);
+  });
+  it("読み取りで例外が出る入力（添字の getter・取り消した Proxy・length が投げる Proxy）は、警告して無視し、前の中身を残す", () => {
+    const { registry, warn } = make();
+    registry.set("keep", spec(2));
+    const boom = () => {
+      throw new Error("boom");
+    };
+    const itemsGetter = [item("ok")];
+    Object.defineProperty(itemsGetter, 0, { get: boom });
+    const lnglatGetter = [0, 0];
+    Object.defineProperty(lnglatGetter, 0, { get: boom });
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const lengthThrows = new Proxy([1, 2], { get: (t, k, r) => (k === "length" ? boom() : Reflect.get(t, k, r)) });
+    const bad: unknown[] = [
+      { items: itemsGetter },
+      { items: [{ text: "x", lnglat: lnglatGetter }] },
+      { items: [revoked.proxy] },
+      revoked.proxy,
+      { items: [{ text: "x", lnglat: lengthThrows }] },
+      { items: lengthThrows }
+    ];
+    for (const input of bad) {
+      warn.mockClear();
+      expect(() => registry.set("keep", input)).not.toThrow();
+      expect(warn).toHaveBeenCalledTimes(1);
+    }
+    expect(registry.list()).toEqual([{ id: "keep", hide: false, count: 2 }]);
+    // 新しい id でも、足されない
+    registry.set("fresh", { items: itemsGetter });
+    expect(registry.list().map(l => l.id)).toEqual(["keep"]);
+  });
+  it("極端に長い文字（1 千万字・行も多い）も、上限の数倍で切ってから分ける", () => {
+    const huge = "あ".repeat(10_000_000);
+    const lines = "x\n".repeat(2_000_000);
+    const out = normalizeTextLayerSpec("L", { items: [item(huge), item(lines)] })!;
+    expect(Array.from(out.layer.items[0].text)).toHaveLength(200);
+    expect(out.layer.items[1].text.split("\n")).toHaveLength(8);
+    expect(out.report.truncated).toBe(2);
+  });
+  it("隠せる id は 256 件まで。先に隠したものを残し、超えた分は 1 回だけ警告する（hide・hide: true・復元の値のどれでも）", () => {
+    const { registry, warn } = make();
+    for (let i = 0; i < 300; i++) registry.hide(`h${i}`);
+    expect(registry.hiddenIds().size).toBe(256);
+    expect(registry.hiddenIds().has("h0")).toBe(true);
+    expect(registry.hiddenIds().has("h255")).toBe(true);
+    expect(registry.hiddenIds().has("h256")).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    // 満杯のとき hide: true で足すと、足されるが隠れない
+    registry.set("late", spec(1, { hide: true }));
+    expect(registry.list()[0]).toEqual({ id: "late", hide: false, count: 1 });
+    expect(warn).toHaveBeenCalledTimes(1); // 2 回目以降は黙って捨てる
+    // 1 つ見せれば、また隠せる
+    registry.show("h0");
+    registry.hide("late");
+    expect(registry.hiddenIds().has("late")).toBe(true);
+  });
+  it("復元の値（60,000 件）は上限で打ち切って読み、1 回だけ警告する", () => {
+    const { registry, warn } = make();
+    registry.seed(Array.from({ length: 60000 }, (_, i) => `s${i}`).join(","));
+    expect(registry.hiddenIds().size).toBe(256);
+    expect(registry.hiddenIds().has("s0")).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+  it("隠した状態を出す必要（hasHiddenState）: 一度も隠していなければ偽、一度でも隠したら（全部戻した後も）真", () => {
+    const { registry } = make();
+    expect(registry.hasHiddenState).toBe(false);
+    registry.set("a", spec(1));
+    registry.show("a");
+    expect(registry.hasHiddenState).toBe(false);
+    registry.hide("a");
+    expect(registry.hasHiddenState).toBe(true);
+    registry.show("a");
+    expect(registry.hasHidden).toBe(false);
+    expect(registry.hasHiddenState).toBe(true);
+    expect(registry.hiddenValue()).toBe("");
+    // 復元の値で隠した場合も真
+    const other = make().registry;
+    other.seed("x");
+    expect(other.hasHiddenState).toBe(true);
   });
   it("list の結果を書き換えても登録簿は変わらない", () => {
     const { registry } = make();

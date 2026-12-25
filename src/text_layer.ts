@@ -13,15 +13,12 @@
 // このクラスのインスタンスを 1 つ持たせる（src/index.ts）。
 import { Feature } from "ol";
 import { Point } from "ol/geom";
-import type { NormalizedTextItem, NormalizedTextLayer } from "./element_contract";
+import { textLayerZoomInRange, type NormalizedTextItem, type NormalizedTextLayer } from "./element_contract";
 import { classifyMarker, outsideMarkerLayer, type MarkerClass, type OutsidePoisApp } from "./outside_pois";
 import { TEXT_KEY, TEXT_LAYER_NAME, createTextStyleEntry, type TextStyleEntry } from "./text_layer_style";
 
 /** このクラスが読む MaplatApp の面（OutsidePoisApp と同じ）。 */
 export type TextLayerApp = OutsidePoisApp;
-
-/** 拡大の範囲の境界を両端を含めて比べるための許し（mercZoom は計算の丸めで 1e-9 ほどずれる）。 */
-const ZOOM_EPSILON = 1e-6;
 
 const SKIP: MarkerClass = { kind: "skip" };
 
@@ -49,9 +46,6 @@ interface LayerResult {
 /** 範囲（最小・最大のどちらか）を持つか。 */
 const hasRange = (v: { minZoom?: number; maxZoom?: number }): boolean => v.minZoom !== undefined || v.maxZoom !== undefined;
 
-function inRange(v: { minZoom?: number; maxZoom?: number }, zoom: number): boolean {
-  return (v.minZoom === undefined || zoom >= v.minZoom - ZOOM_EPSILON) && (v.maxZoom === undefined || zoom <= v.maxZoom + ZOOM_EPSILON);
-}
 
 const finitePoint = (xy: readonly number[] | undefined): xy is number[] =>
   Array.isArray(xy) && xy.length >= 2 && Number.isFinite(xy[0]) && Number.isFinite(xy[1]);
@@ -230,14 +224,14 @@ export class TextLayerDisplay {
     let order = 0;
     for (const layer of placed) {
       const layerRanged = hasRange(layer.layer);
-      if (layerRanged && (zoom === undefined || !inRange(layer.layer, zoom))) {
+      if (layerRanged && (zoom === undefined || !textLayerZoomInRange(layer.layer, zoom))) {
         order += layer.items.length;
         continue;
       }
       for (const entry of layer.items) {
         order++;
         const item = entry.item;
-        if (hasRange(item) && (zoom === undefined || !inRange(item, zoom))) continue;
+        if (hasRange(item) && (zoom === undefined || !textLayerZoomInRange(item, zoom))) continue;
         const place = this.#placement(entry.klass, where);
         if (!place) continue;
         let feature = entry.feature;

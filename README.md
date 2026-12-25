@@ -478,8 +478,9 @@ if (el.supports('text-layer')) {
   layers is kept in `state.hideTextLayer` (restored by `restore` / `restoreSession`), and
   "hide markers" does not hide texts.
 - Input is untrusted: your values are copied, malformed items are dropped, and the limits
-  (64 layers, 5,000 items per layer, 10,000 in all, 200 characters and 8 lines per text)
-  warn once per call. Only fonts installed on the device are used (nothing is fetched).
+  (64 layers, 5,000 items per layer, 10,000 in all, 200 characters and 8 lines per text,
+  256 hidden ids) warn once per call. The five methods never throw. An item `id` is a string unique
+  within its layer; a malformed or repeated `id` drops the item. Only fonts installed on the device are used (nothing is fetched).
 
 See [`docs/api/maplat-app.md`](docs/api/maplat-app.md#text-layers-feature-text-layer) for the full rules.
 

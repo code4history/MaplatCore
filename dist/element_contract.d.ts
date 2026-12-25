@@ -260,7 +260,7 @@ export interface Restore {
     transparency?: number;
     hideMarker?: number;
     hideLayer?: string;
-    /** 隠している文字のレイヤーの id を「,」でつないだもの（空なら ""。機能 text-layer） */
+    /** 隠している文字のレイヤーの id を「,」でつないだもの（機能 text-layer。空の文字列は「何も隠していない」） */
     hideTextLayer?: string;
     [extension: string]: unknown;
 }
@@ -577,7 +577,10 @@ export interface MaplatAppElement extends HTMLElement, MaplatAppElementSettings,
 }
 /** 文字のレイヤーの文字 1 件。 */
 export interface TextLayerItem {
-    /** レイヤーの中の id（省くと並びの番号の文字列 "0"・"1"…）。clickText の detail に載る */
+    /**
+     * レイヤーの中で一意の文字列（1〜200 字）。clickText の detail に載る。有限の数は文字列にして受ける。
+     * 省くと並びの番号の文字列（"0"・"1"…）。形の合わない id・レイヤーの中で先のものと重なる id の文字は捨てる（警告する）。
+     */
     id?: string;
     /** 描く文字（1 つの文字列。"\n" で改行。HTML ではなく文字として描く） */
     text: string;
@@ -605,7 +608,11 @@ export interface TextLayerSpec {
     color?: string;
     /** 文字の大きさ（CSS の px。10〜32。既定 14） */
     size?: number;
-    /** 文字の言語（BCP 47）。書体の並びを選ぶのに使う（日・中・韓で字形が変わるため） */
+    /**
+     * 文字の言語（BCP 47）。書体の並びを選ぶのに使う（日・中・韓で字形が変わるため）。
+     * 省くと日本語の並び。形の合わない値は、読める先頭の部分（"zh-Hans"・"en" など）だけで選び、
+     * 読めなければ「その他」の並びにする（日本語の並びへは落とさない）。
+     */
     lang?: string;
 }
 /** listTextLayers の要素。 */
@@ -652,7 +659,19 @@ export declare const TEXT_LAYER_LIMITS: Readonly<{
     textLength: 200;
     /** 1 件の行数（"\n" で区切る） */
     textLines: 8;
+    /** 隠している id の集まりの件数（state.hideTextLayer・restore.hideTextLayer・hideTextLayer()）。超えた分は捨てて 1 回だけ警告する。先に隠したものを残す */
+    hiddenIds: 256;
 }>;
+/**
+ * 拡大の範囲（minZoom・maxZoom）を両端を含めて比べるための許し（mercZoom は計算の丸めでずれるため）。
+ * Core も模擬も、範囲の比べは textLayerZoomInRange を使う。
+ */
+export declare const TEXT_LAYER_ZOOM_EPSILON = 0.000001;
+/** 拡大 zoom が範囲に入るか（両端を含む。範囲を持たない側は常に真）。 */
+export declare function textLayerZoomInRange(range: {
+    minZoom?: number;
+    maxZoom?: number;
+}, zoom: number): boolean;
 /** 文字の色・大きさの既定と範囲。 */
 export declare const TEXT_LAYER_DEFAULTS: Readonly<{
     color: "#2a2a2a";
@@ -674,7 +693,7 @@ export declare const TEXT_LAYER_STYLE: Readonly<{
     strokeWidth: 3.5;
     strokeLineJoin: "round";
     plateColor: "#ffffff";
-    plateOpacity: 0.55;
+    plateOpacity: 0.8;
     paddingX: 5;
     paddingY: 7;
     anchorGap: 10;
@@ -692,7 +711,15 @@ export declare const TEXT_LAYER_FONT_STACKS: Readonly<{
     ko: "'Apple SD Gothic Neo','Noto Sans CJK KR','Source Han Sans K','Malgun Gothic',sans-serif";
     other: "system-ui,'Helvetica Neue','Segoe UI','Noto Sans',Arial,'Hiragino Sans','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif";
 }>;
-/** 言語（BCP 47 の簡単な形）から書体の並びを選ぶ。lang が無ければ日本語の並び。 */
+/**
+ * 言語（BCP 47）の読める先頭の部分（"zh-Hans"・"en" など）。読めなければ "und"（その他の並びになる）。
+ * lang を省いた（undefined）ときだけ undefined を返す（日本語の並びになる）。
+ */
+export declare function normalizeTextLayerLang(raw: unknown): string | undefined;
+/**
+ * 言語（BCP 47）から書体の並びを選ぶ。lang を省いたときだけ日本語の並び。
+ * 形の合わない lang は、読める先頭の部分だけで選び、読めなければ「その他」の並び。
+ */
 export declare function textLayerFontStack(lang?: string): string;
 /** CSS の font の値（太さ・大きさ・言語ごとの書体の並び）。 */
 export declare function textLayerFont(size: number, lang?: string): string;
@@ -721,8 +748,10 @@ export interface NormalizedTextLayer {
 }
 /** normalizeTextLayerSpec が捨てた・切ったものの数。 */
 export interface TextLayerNormalizeReport {
-    /** 形の合わない文字（文字が空・座標が有限の数でない・x・y なのに mapID が無い 等） */
+    /** 形の合わない文字（文字が空・座標が有限の数でない・x・y なのに mapID が無い・id の形が合わない 等） */
     malformed: number;
+    /** レイヤーの中で、先の文字と id が重なって捨てた文字 */
+    duplicated: number;
     /** 上限（1 レイヤー・全体）を超えて捨てた文字 */
     overLimit: number;
     /** 文字数・行数の上限で切った文字 */
@@ -742,8 +771,19 @@ export declare function normalizeTextLayerSpec(id: string, raw: unknown, itemsLe
     hide: boolean;
     report: TextLayerNormalizeReport;
 } | null;
-/** state.hideTextLayer・restore.hideTextLayer の値（「,」でつないだ id）を id の並びにする。合わない id・重複は除く。 */
-export declare function parseHiddenTextLayers(value: unknown): string[];
+/** 隠した id の読み取りの結果。dropped: 上限（件数・長さ）で読まずに捨てた分が在る。 */
+export interface HiddenTextLayersParsed {
+    ids: string[];
+    dropped: boolean;
+}
+/**
+ * state.hideTextLayer・restore.hideTextLayer の値（「,」でつないだ id）を読む。合わない id・重複は除く。
+ * 件数は max（既定 TEXT_LAYER_LIMITS.hiddenIds）まで（先のものを残す）。長い文字列は、読む前に
+ * 上限の件数が入る長さで切る（件数に比例する時間で済ませるため）。
+ */
+export declare function readHiddenTextLayers(value: unknown, max?: number): HiddenTextLayersParsed;
+/** readHiddenTextLayers の id の並びだけ。 */
+export declare function parseHiddenTextLayers(value: unknown, max?: number): string[];
 /** 隠している id の集まりを state.hideTextLayer の値（「,」でつないだ文字列。空なら ""）にする。 */
 export declare function formatHiddenTextLayers(ids: Iterable<string>): string;
 /** clickText の detail の形。 */

@@ -23,8 +23,8 @@ export interface LayerAConformanceOptions {
     expectedFeatures?: Record<string, boolean>;
     /**
      * 環境の能力。layout: 実ブラウザの寸法・CSS がある（jsdom では false）。
-     * textClick: 文字のレイヤーの clickText の検査（T8）を流すか（既定 true。text-layer を持ち、clickText を
-     * まだ出さない実装が、出せるようになるまで false にする）。
+     * textClick: 文字のレイヤーの clickText の検査を流すか（既定 true）。clickText を出す実装が揃うまでの
+     * 一時の指定で、clickText は text-layer と同じ版に入るので、揃ったらこの指定は外す。
      */
     capabilities?: {
         layout?: boolean;

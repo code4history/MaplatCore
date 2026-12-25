@@ -325,12 +325,16 @@ datum も無く、マーカーの件数（`poi_number`）・`listPoiLayers()`・
     要素を外して付け直しても残ります。
   - `layer`: `{ items, mapID?, hide?, minZoom?, maxZoom?, color?, size?, lang? }`。
     `items[]`: `{ text, lnglat?: [経度, 緯度], x?, y?, id?, minZoom?, maxZoom?, clickable? }`。
-    `text` は文字そのもの（HTML ではありません）で、`"\n"` で改行します。`id` を省くと `items` の中の番号の文字列です。
+    `text` は文字そのもの（HTML ではありません）で、`"\n"` で改行します。`id` は、レイヤーの中で一意の
+    文字列（1〜200 字。有限の数は文字列にして受けます）で、`clickText` の detail に載ります。省くと `items` の中の番号の
+    文字列です。形の合わない `id`、同じレイヤーの先の文字と重なる `id` の文字は、ほかの形の合わない文字と同じく捨て、
+    件数を警告します（黙って番号に替えません）。
   - `mapID`: その地図を表示しているときだけ描きます（`x`・`y`＝古地図の画像の座標には必須。`x`・`y` と
     `lnglat` の両方があれば `x`・`y` が強い）。`hide: true` は、最初に足すときだけ隠して始めます。
     `color`: `#rgb`・`#rrggbb`（既定 `#2a2a2a`）。`size`: CSS の px で 10〜32（既定 14）。`lang`: BCP 47 の言語。
-    書体の並び（日本語・簡体字・繁体字・ハングル・その他）を選び、字形が言語に合います。使うのは端末にある書体
-    だけで、取りに行きません。
+    書体の並び（日本語・簡体字・繁体字・ハングル・その他）を選び、字形が言語に合います。`lang` を省いたときだけ日本語の並びです。形の合わない `lang` は、読める先頭の部分
+    （`zh-Hans`・`en` など）だけで選び、読めなければ「その他」の並びにします（日本語の並びへは落としません）。
+    使うのは端末にある書体だけで、取りに行きません。
   - `minZoom`・`maxZoom`（レイヤーと文字）は `mercZoom` と比べ、両端を含みます。レイヤーと文字の両方の範囲に
     入っているときだけ描き、範囲を持つ文字は `mercZoom` が分かるまで描きません。
   - 位置は POI と同じ決まりです: 前面の地図の紙の内なら前面、紙の外なら背面の地図（前面がメルカトルの地図なら
@@ -340,19 +344,28 @@ datum も無く、マーカーの件数（`poi_number`）・`listPoiLayers()`・
   - 入力は信頼できない値として写します。呼び手の値は変えません（凍結した値でも例外にしません）。文字が空・
     座標が有限の数でない・`x`・`y` があるのに `mapID` が無い文字は捨てます。上限は、レイヤー 64・1 レイヤー
     5,000 件・全体 10,000 件・1 件 200 字・8 行（長い文字は切ります）。呼び出し 1 回につき 1 回だけ、件数を
-    `console.warn` で知らせます。合わない `id`（`^[A-Za-z0-9_:.-]{1,64}$`。POI のレイヤーの `id` とは別の
-    名前空間）は 1 回警告して無視します。例外は投げません。
+    `console.warn` で知らせます。合わないレイヤーの `id`（`^[A-Za-z0-9_:.-]{1,64}$`。POI のレイヤーの `id` とは別の
+    名前空間）は 1 回警告して無視します。**5 つのメソッドは、何を渡しても例外を投げません**: 読めない値（投げる getter・
+    取り消した `Proxy` など）は、警告して無視し、そのレイヤーの前の中身は残します。
 - `removeTextLayer(id: string): boolean`: レイヤーを外します（在れば `true`）。隠した状態の覚えも消します。
 - `showTextLayer(id)`・`hideTextLayer(id)`: レイヤーを見せる・隠す。隠している `id` の集まりはレイヤーとは別に持つ
   ので、まだ無いレイヤーの `id` を隠しておくと、後から足したレイヤーは隠して始まります。集まりは `state.hideTextLayer`
-  （`id` を `,` でつないだ文字列。無ければ空の文字列）に出て、`updateState` に載り、`restore` の指定と
+  （`id` を `,` でつないだ文字列）に出て、`updateState` に載り、`restore` の指定と
   `restoreSession` が読み戻します（`restore.hideTextLayer` に在る `id` は、その `id` のレイヤーが足されるまで残ります）。
+  **一度も隠していなければ `state.hideTextLayer` にキーは無く（`undefined`）、隠したものを全部戻した（見せた・外した）後は
+  空の文字列です。読む側は、どちらも「何も隠していない」と扱ってください。** 隠せる `id` は同時に 256 件まで
+  （`TEXT_LAYER_LIMITS.hiddenIds`）で、先に隠したものを残し、超えた分は捨てて 1 回だけ `console.warn` で知らせます
+  （`restore.hideTextLayer` や保存した値を読むときも同じ。長すぎる文字列は、読む前に切ります）。
 - `listTextLayers(): { id, hide, mapID?, count }[]`: 足した順のレイヤー（地図を作る前でも答えます）。`count` は
   受け取った文字の件数（形の合わないものを捨てた後）。
 - **「マーカーを隠す」は文字を隠しません。** `hideAllMarkers()` は `state.hideTextLayer` を変えません。
 - 見た目は定数の表です（`@maplat/core/common` の `TEXT_LAYER_STYLE`・`TEXT_LAYER_FONT_STACKS`・
-  `TEXT_LAYER_LIMITS`。値は版で変わりえます）: 太さ 600・白い縁 3.5px（角は丸）・白い下地（不透明度 0.55。左右 5px・
+  `TEXT_LAYER_LIMITS`。値は版で変わりえます）: 太さ 600・白い縁 3.5px（角は丸）・白い下地（不透明度 0.8。左右 5px・
   上下 7px の余白）・下地の下端が地点の 10px 上・地点のすぐ上に半径 3px の点。
+- 拡大の範囲の比べは `TEXT_LAYER_ZOOM_EPSILON`（1e-6）の許しを持ち、両端を含みます。`@maplat/core/common` の
+  `textLayerZoomInRange()` が共通の比べで、MaplatCore も適合テストの模擬も同じものを使います。
+- `TextLayerRegistry`（`@maplat/core/common`）は、上の決まり（正規化・上限・隠した状態）を 1 つにまとめた登録簿です。
+  層 A を**実装する**側のための部品で（`MaplatAppElementBase` と同じ扱い）、アプリケーション向けではありません。
 - クリック: `clickable` は口に入っており、`clickText`（detail は `{ layer, id }`）も `LAYER_A_FEATURE_EVENTS` に
   載っていますが、この版の MaplatCore はまだ出しません。
 

@@ -76,8 +76,8 @@ runLayerAConformance(
   { describe, it }
 );
 
-// text-layer（文字のレイヤー）を真にした模擬。T1〜T7（jsdom で流せるもの）を実際に通す。
-// 機能表の Core の列が text-layer を偽にしている間も、口と適合テストは模擬で確かめる。T8（clickText）は
+// text-layer（文字のレイヤー）を真にした模擬。jsdom で流せる検査を実際に通す。
+// 機能表の Core の列が text-layer を偽にしている間も、口と適合テストは模擬で確かめる。clickText の検査は
 // 実ブラウザの寸法が要るので e2e/wc-conformance.spec.ts の模擬で流す
 runLayerAConformance(
   {
@@ -90,6 +90,36 @@ runLayerAConformance(
   },
   { describe, it }
 );
+
+describe("模擬の層 A: 文字のレイヤーの隠した状態の保存", () => {
+  it("restoreSession で隠した分を、外している間に見せても、付け直すと保存の値が追いつく", async () => {
+    const keys = ["epoch", "hideTextLayer"];
+    const saved = keys.map(k => [k, localStorage.getItem(k)] as const);
+    try {
+      localStorage.setItem("epoch", `${Math.floor(Date.now() / 1000)}`);
+      localStorage.setItem("hideTextLayer", "x");
+      defineMockMaplatApp("maplat-app-text-session", { features: { "text-layer": true } });
+      const el = document.createElement("maplat-app-text-session") as any;
+      el.setting = SETTING;
+      el.setAttribute("restore-session", "");
+      document.body.appendChild(el);
+      await el.ready;
+      expect(el.state.hideTextLayer).toBe("x");
+      el.remove();
+      el.showTextLayer("x");
+      document.body.appendChild(el);
+      await el.ready;
+      expect(el.state.hideTextLayer).toBe("");
+      expect(localStorage.getItem("hideTextLayer")).toBe("");
+      el.remove();
+    } finally {
+      for (const [k, v] of saved) {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+    }
+  });
+});
 
 describe("模擬の層 A: 公開面以外を持たない", () => {
   it("内部への逃げ道（app・mapObject・from・cacheHash・stateBuffer）を持たず、子の DOM も見えない", async () => {
@@ -464,6 +494,33 @@ describe("適合テスト群の形", () => {
       capabilities: { layout: true, textClick: false }
     });
     expect(noTextClick.length).toBe(cases.length + 2);
+  });
+
+  it("light DOM の検査は、text-layer が偽でも真でも流れる（shadowRoot を持つ要素は不合格になる）", async () => {
+    for (const [tag, features] of [
+      ["maplat-app-open-shadow-off", { "text-layer": false }],
+      ["maplat-app-open-shadow-on", { "text-layer": true }]
+    ] as const) {
+      defineMockMaplatApp(tag, { features });
+      // shadowRoot を持つ（light DOM でない）要素にする
+      Object.defineProperty(customElements.get(tag)!.prototype, "shadowRoot", {
+        configurable: true,
+        get() {
+          return document.createElement("div");
+        }
+      });
+      const cases = createLayerAConformanceCases({
+        implementation: "core",
+        tagName: tag,
+        register: () => undefined,
+        fixture,
+        expectedFeatures: { ...featuresOf("core"), ...features },
+        timeout: 5000
+      });
+      const shape = cases.find(c => c.group === "A-形" && c.name.startsWith("light DOM"));
+      expect(shape, tag).toBeDefined();
+      await expect(shape!.run(), tag).rejects.toThrow(/shadowRoot/);
+    }
   });
 
   it("機能つきのメソッドの表（機能が偽の実装は定義しない）。新設メソッドの表には入れない", () => {

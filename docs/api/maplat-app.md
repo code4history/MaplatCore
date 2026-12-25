@@ -381,15 +381,21 @@ event.
     hidden state also survive map switches and removing/re-attaching the element.
   - `layer`: `{ items, mapID?, hide?, minZoom?, maxZoom?, color?, size?, lang? }`.
     `items[]`: `{ text, lnglat?: [lng, lat], x?, y?, id?, minZoom?, maxZoom?, clickable? }`.
-    `text` is plain text (never HTML), `"\n"` breaks lines. `id` defaults to the
-    index in `items` as a string.
+    `text` is plain text (never HTML), `"\n"` breaks lines. `id` is a string unique
+    within the layer (1 to 200 characters; a finite number is accepted and turned
+    into a string) and goes into `clickText`'s detail; it defaults to the index in
+    `items` as a string. An item whose `id` has the wrong shape, or repeats an
+    earlier item's `id` in the same layer, is dropped like any other malformed item
+    (counted in the warning; it is never silently renumbered).
   - `mapID`: draws the layer only while that map is displayed (required for
     `x`/`y`, which are pixel coordinates of the old map's image; when both `x`/`y`
     and `lnglat` are given, `x`/`y` win). `hide: true` starts the layer hidden
     (first add only). `color`: `#rgb` / `#rrggbb` (default `#2a2a2a`). `size`: CSS
     px, 10 to 32 (default 14). `lang`: BCP 47 tag; it picks the font stack (Japanese,
     Simplified / Traditional Chinese, Korean, other), so the glyph shapes follow the
-    language. Only fonts installed on the device are used; nothing is fetched.
+    language. Omitting `lang` gives the Japanese stack (and only omitting does). A
+    malformed `lang` is read by its leading readable part (`zh-Hans`, `en`, …); if
+    nothing is readable, the "other" stack is used (never the Japanese one). Only fonts installed on the device are used; nothing is fetched.
   - `minZoom` / `maxZoom` (layer and item) compare against `mercZoom`, ends
     included. A text is drawn only inside both ranges, and a text with a range is
     not drawn until `mercZoom` is known.
@@ -405,26 +411,40 @@ event.
     (frozen values are fine). Items without text, with a non-finite coordinate, or
     with `x`/`y` but no `mapID` are dropped; limits are 64 layers, 5,000 items per
     layer, 10,000 in all, 200 characters and 8 lines per text (a longer text is cut).
-    One `console.warn` per call reports the counts. An invalid `id`
+    One `console.warn` per call reports the counts. An invalid layer `id`
     (`^[A-Za-z0-9_:.-]{1,64}$`; a separate namespace from POI layers) is warned once
-    and ignored; nothing throws.
+    and ignored. **None of the five methods ever throws, whatever you pass**: a
+    value that cannot be read (a throwing getter, a revoked `Proxy`, …) is warned
+    about and ignored, and the layer's previous content is kept.
 - `removeTextLayer(id: string): boolean`: removes the layer (`true` if it existed)
   and forgets its hidden state.
 - `showTextLayer(id)` / `hideTextLayer(id)`: show / hide a layer. The set of hidden
   ids is kept apart from the layers, so hiding an id that has no layer yet makes a
   layer added later start hidden. It is written to `state.hideTextLayer` as the ids
-  joined with `,` (empty string when none), reaches `updateState`, and the
-  `restore` option and `restoreSession` read it back: an id in
-  `restore.hideTextLayer` stays hidden until a layer with that id is added.
+  joined with `,`, reaches `updateState`, and the `restore` option and
+  `restoreSession` read it back: an id in `restore.hideTextLayer` stays hidden until
+  a layer with that id is added. **`state.hideTextLayer` has no key (`undefined`)
+  until something is hidden for the first time, and is an empty string once
+  everything hidden has been shown again or removed. A reader treats both as
+  "nothing hidden".** At most 256 ids (`TEXT_LAYER_LIMITS.hiddenIds`) can be hidden
+  at once; the ones hidden first are kept, the rest are dropped with one
+  `console.warn` (also when reading `restore.hideTextLayer` or the saved value; a
+  very long string is cut before it is read).
 - `listTextLayers(): { id, hide, mapID?, count }[]`: the layers in the order added
   (answers before the map is created); `count` is the number of items kept.
 - **"Hide markers" does not hide text layers.** `hideAllMarkers()` leaves
   `state.hideTextLayer` untouched.
 - The look is a set of constants (`TEXT_LAYER_STYLE`, `TEXT_LAYER_FONT_STACKS`,
   `TEXT_LAYER_LIMITS` in `@maplat/core/common`; the values can change between
-  versions): weight 600, white 3.5px round outline, a white plate at 0.55 opacity
+  versions): weight 600, white 3.5px round outline, a white plate at 0.8 opacity
   with 5px / 7px padding (left-right / top-bottom), the plate's bottom edge 10px
   above the point, and a 3px dot just above the point.
+- Zoom ranges are compared with a tolerance of `TEXT_LAYER_ZOOM_EPSILON` (1e-6),
+  ends included; `textLayerZoomInRange()` in `@maplat/core/common` is the shared
+  comparison (MaplatCore and the conformance mock use the same one).
+- `TextLayerRegistry` (`@maplat/core/common`) holds the layers and the hidden set
+  with all of the rules above. It is for those who **implement** layer A (like
+  `MaplatAppElementBase`), not for applications.
 - Clicks: `clickable` is part of the interface, and `clickText` (detail
   `{ layer, id }`) is listed in `LAYER_A_FEATURE_EVENTS`, but this version of
   MaplatCore does not dispatch it yet.
