@@ -237,9 +237,108 @@ function featureLayers(which: "front" | "back" = "front"): Record<string, number
 }
 
 const log: string[] = [];
+
+/** クリックのイベントの記録（clickText は layer/id つき）。 */
+const clickLog: string[] = [];
+for (const type of ["clickText", "clickMap", "clickMapXy", "clickMapMerc", "clickMarker", "clickMarkers"]) {
+  el.addEventListener(type, (e: Event) => {
+    const detail = (e as CustomEvent).detail;
+    clickLog.push(type === "clickText" ? `clickText:${detail.layer}/${detail.id}` : type);
+  });
+}
+
+/** マウスのカーソル（OpenLayers の地図の target の要素の style）。 */
+function cursor(): string {
+  const target = front().getTarget();
+  const node: HTMLElement | null = typeof target === "string" ? (el.querySelector(`#${target}`) ?? document.getElementById(target)) : target;
+  return node?.style.cursor ?? "";
+}
+
+/** 画面の外の点（紙の外）を探して、その経緯度と画面の点を返す。紙の内しか見えないときは null。 */
+async function findOutsidePoint(): Promise<{ x: number; y: number; lnglat: [number, number] } | null> {
+  const rect = el.getBoundingClientRect();
+  const from = app().from;
+  for (let gy = 0.1; gy <= 0.9; gy += 0.2) {
+    for (let gx = 0.1; gx <= 0.9; gx += 0.2) {
+      const px = [rect.width * gx, rect.height * gy];
+      const coord = front().getCoordinateFromPixel(px);
+      if (coord && !from.insideCheckSysCoord(coord)) {
+        const p = await el.clientPointToLngLat(rect.left + px[0], rect.top + px[1]);
+        return { x: rect.left + px[0], y: rect.top + px[1], lnglat: [p.longitude, p.latitude] };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * クリックの見本の置き方。要素の中央を原点に、縦に並べる（幅 390 の画面でも収まる）。
+ *   btn: 押せる文字 / plain: 押せない文字 / pinned: 押せる文字とピンが同じ地点 /
+ *   a・b: 押せる文字 2 つが重なる（先の a が残り、b は間引かれる）
+ * 返す点は文字の「地点」（要素を含む画面の座標）。下地の中ほどは、地点の 24px 上。
+ */
+async function clickScene() {
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const at = async (dx: number, dy: number) => {
+    const p = await el.clientPointToLngLat(cx + dx, cy + dy);
+    return [p.longitude, p.latitude];
+  };
+  const spots = {
+    btn: [0, -250],
+    plain: [0, -150],
+    pinned: [0, -50],
+    a: [-40, 150],
+    b: [-10, 150]
+  } as Record<string, [number, number]>;
+  const ll: Record<string, number[]> = {};
+  for (const [key, [dx, dy]] of Object.entries(spots)) ll[key] = await at(dx, dy);
+  el.setTextLayer("S", {
+    items: [
+      { id: "btn", text: "押す文字", lnglat: ll.btn, clickable: true },
+      { id: "plain", text: "押せない", lnglat: ll.plain },
+      { id: "pinned", text: "ピン上", lnglat: ll.pinned, clickable: true },
+      { id: "a", text: "あいう", lnglat: ll.a, clickable: true },
+      { id: "b", text: "えおか", lnglat: ll.b, clickable: true }
+    ]
+  });
+  el.addMarker({ lnglat: ll.pinned, name: "pin" });
+  await renderComplete();
+  await sleep(500);
+  // OpenLayers の当たりは描き終えたコマに基づく。混んだ機械でも、押せる文字が当たるようになるまで待ってから押す
+  const ready = (dx: number, dy: number) => {
+    const pixel = [cx - rect.left + dx, cy - rect.top + dy - 24];
+    return !!app().__textLayer.hitAt({ pixel, coordinate: front().getCoordinateFromPixel(pixel) });
+  };
+  const limit = performance.now() + 10000;
+  while (performance.now() < limit && !(ready(...spots.btn) && ready(...spots.a))) {
+    front().render();
+    await sleep(100);
+  }
+  const point = (key: string) => ({ x: cx + spots[key][0], y: cy + spots[key][1] });
+  return {
+    btn: point("btn"),
+    plain: point("plain"),
+    pinned: point("pinned"),
+    // a だけの側・b だけの側（b の箱のうち a の箱の外）
+    aOnly: { x: cx - 50, y: cy + 150 },
+    bOnly: { x: cx + 5, y: cy + 150 },
+    empty: { x: cx + 120, y: cy + 60 },
+    center: { x: cx, y: cy }
+  };
+}
+
 (window as any).__t = {
   el,
   log,
+  clickLog,
+  clickScene,
+  cursor,
+  findOutsidePoint,
+  clearClicks: () => {
+    clickLog.length = 0;
+  },
   features,
   featureLayers,
   renderComplete,

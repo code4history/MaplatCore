@@ -77,8 +77,8 @@ runLayerAConformance(
 );
 
 // text-layer（文字のレイヤー）を真にした模擬。jsdom で流せる検査を実際に通す。
-// 機能表の Core の列が text-layer を偽にしている間も、口と適合テストは模擬で確かめる。clickText の検査は
-// 実ブラウザの寸法が要るので e2e/wc-conformance.spec.ts の模擬で流す
+// 口と適合テストは模擬でも確かめる。clickText の検査は実ブラウザの寸法が要るので、
+// e2e/wc-conformance.spec.ts（模擬と実物の Core の両方）で流す
 runLayerAConformance(
   {
     implementation: "core",
@@ -486,14 +486,6 @@ describe("適合テスト群の形", () => {
     });
     // 既定の箱の寸法と、マーカーのクリック（clickMarker → clickMarkers）と、文字のクリック（clickText）
     expect(withLayout.length).toBe(cases.length + 3);
-    // clickText の検査は、まだ出さない実装のために省ける
-    const noTextClick = createLayerAConformanceCases({
-      implementation: "core",
-      register: () => undefined,
-      fixture,
-      capabilities: { layout: true, textClick: false }
-    });
-    expect(noTextClick.length).toBe(cases.length + 2);
   });
 
   it("light DOM の検査は、text-layer が偽でも真でも流れる（shadowRoot を持つ要素は不合格になる）", async () => {

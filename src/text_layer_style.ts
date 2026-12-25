@@ -14,6 +14,9 @@ export const TEXT_LAYER_NAME = "text";
 /** 当たり判定の layerFilter: 文字の層を入れない（POI の当たり判定・カーソルが文字の層を見ないため）。 */
 export const notTextLayer = (layer: { get(key: string): unknown }): boolean => layer.get("name") !== TEXT_LAYER_NAME;
 
+/** 当たり判定の layerFilter: 文字の層だけを見る（クリック・カーソルの文字の当たり）。 */
+export const onlyTextLayer = (layer: { get(key: string): unknown }): boolean => layer.get("name") === TEXT_LAYER_NAME;
+
 /** 文字の地物が持つ値のキー。 */
 export const TEXT_KEY = {
   /** 描く文字 */
