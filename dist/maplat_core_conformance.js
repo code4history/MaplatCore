@@ -1,19 +1,19 @@
-import { MAPLAT_APP_TAG as be, featuresOf as Ie, ELEMENT_ATTRIBUTES as ee, ELEMENT_PROPERTIES as $e, MAPLAT_APP_METHODS as Re, ELEMENT_OWN_METHODS as Oe, isMapListItem as Ce, isMapMeta as me, isPoiLayer as ue, isMaplatPoi as U, isViewpoint as te, isLngLat as Z, LIFECYCLE_PHASES as Ve, isLifecycleDetail as Ne, isSourceLoadedDetail as _e, TEXT_LAYER_STYLE as le, TEXT_LAYER_DEFAULTS as ze, isTextClickDetail as je, LAYER_A_FEATURE_NAMES as Je, LAYER_A_FEATURE_METHODS as Te, normalizeIconAnimation as ae, iconAnimationStep as ye, ICON_ANIMATION as Be, iconAnimationPose as ne, TEXT_LAYER_LIMITS as P, LAYER_A_PRO_ATTRIBUTES as Fe, formatHiddenTextLayers as Ue, normalizeTextLayerSpec as He, readHiddenTextLayers as qe, isTextLayerId as Ye, TEXT_LAYER_ID_PATTERN as Ge, resolveIconAnimation as We, textLayerZoomInRange as fe, LAYER_A_FEATURE_EVENTS as Ze, MAPLAT_APP_EVENTS as ge } from "./maplat_core_common.js";
-import { defineMaplatAppElementOnce as we, MaplatAppElementBase as Ke } from "./maplat_core_common.js";
-class K extends Error {
+import { MAPLAT_APP_TAG as Ie, featuresOf as Te, ELEMENT_ATTRIBUTES as te, ELEMENT_PROPERTIES as Re, MAPLAT_APP_METHODS as Oe, ELEMENT_OWN_METHODS as Ce, isMapListItem as Ve, isMapMeta as ue, isPoiLayer as ye, isMaplatPoi as U, isViewpoint as ae, isLngLat as K, LIFECYCLE_PHASES as Ne, isLifecycleDetail as _e, isSourceLoadedDetail as ze, TEXT_LAYER_STYLE as de, TEXT_LAYER_DEFAULTS as je, isTextClickDetail as Je, LAYER_A_FEATURE_NAMES as Be, LAYER_A_FEATURE_METHODS as Ae, normalizeIconAnimation as ne, iconAnimationStep as fe, ICON_ANIMATION as Fe, iconAnimationPose as ie, TEXT_LAYER_LIMITS as P, LAYER_A_PRO_ATTRIBUTES as Ue, formatHiddenTextLayers as He, normalizeTextLayerSpec as qe, readHiddenTextLayers as Ye, isTextLayerId as Ge, TEXT_LAYER_ID_PATTERN as We, resolveIconAnimation as Ze, textLayerZoomInRange as ge, LAYER_A_FEATURE_EVENTS as Ke, MAPLAT_APP_EVENTS as we } from "./maplat_core_common.js";
+import { defineMaplatAppElementOnce as ve, MaplatAppElementBase as Xe } from "./maplat_core_common.js";
+class X extends Error {
   constructor(t) {
     super(t), this.name = "ConformanceError";
   }
 }
 function m(h, t) {
-  if (!h) throw new K(t);
+  if (!h) throw new X(t);
 }
 function o(h, t, a) {
   const s = JSON.stringify(h), p = JSON.stringify(t);
-  if (s !== p) throw new K(`${a}: expected ${p}, got ${s}`);
+  if (s !== p) throw new X(`${a}: expected ${p}, got ${s}`);
 }
-const L = (h) => new Promise((t) => setTimeout(t, h)), ie = () => new Promise((h) => typeof requestAnimationFrame == "function" ? requestAnimationFrame(() => h()) : setTimeout(h, 16));
-function ve(h, t) {
+const x = (h) => new Promise((t) => setTimeout(t, h)), re = () => new Promise((h) => typeof requestAnimationFrame == "function" ? requestAnimationFrame(() => h()) : setTimeout(h, 16));
+function Le(h, t) {
   const a = [], s = new MutationObserver((p) => {
     for (const f of p) f.attributeName === t && a.push(f.target.getAttribute(t));
   });
@@ -25,7 +25,7 @@ function ve(h, t) {
     }
   };
 }
-function re(h, t) {
+function se(h, t) {
   const a = document.elementFromPoint(h, t) ?? document.body, s = {
     bubbles: !0,
     cancelable: !0,
@@ -40,24 +40,24 @@ function re(h, t) {
   a.dispatchEvent(new PointerEvent("pointerdown", { ...s, buttons: 1 })), a.dispatchEvent(new PointerEvent("pointerup", { ...s, buttons: 0 }));
 }
 const Y = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-async function b(h, t, a) {
+async function M(h, t, a) {
   const s = Date.now();
   for (; ; ) {
     const p = h();
     if (p) return p;
-    if (Date.now() - s > t) throw new K(`timeout: ${a}`);
-    await L(20);
+    if (Date.now() - s > t) throw new X(`timeout: ${a}`);
+    await x(20);
   }
 }
 function q(h, t, a) {
   return new Promise((s, p) => {
-    const f = setTimeout(() => p(new K(`timeout: ${a}`)), t);
+    const f = setTimeout(() => p(new X(`timeout: ${a}`)), t);
     h.then(
-      (w) => {
-        clearTimeout(f), s(w);
+      (g) => {
+        clearTimeout(f), s(g);
       },
-      (w) => {
-        clearTimeout(f), p(w);
+      (g) => {
+        clearTimeout(f), p(g);
       }
     );
   });
@@ -65,14 +65,27 @@ function q(h, t, a) {
 function N(h, t, a, s) {
   return q(
     new Promise((p) => {
-      const f = (w) => {
-        s && !s(w) || (h.removeEventListener(t, f), p(w));
+      const f = (g) => {
+        s && !s(g) || (h.removeEventListener(t, f), p(g));
       };
       h.addEventListener(t, f);
     }),
     a,
     `event "${t}"`
   );
+}
+async function G(h, t, a = 400) {
+  const s = ["changeViewpoint", "moveStart", "moveEnd"];
+  let p = Date.now();
+  const f = () => {
+    p = Date.now();
+  };
+  for (const g of s) h.addEventListener(g, f);
+  try {
+    await M(() => Date.now() - p >= a, t, "the view to settle");
+  } finally {
+    for (const g of s) h.removeEventListener(g, f);
+  }
 }
 function O() {
   const h = console.warn, t = [];
@@ -85,7 +98,7 @@ function O() {
     }
   };
 }
-function se(h, t) {
+function oe(h, t) {
   return new Promise((a) => {
     const s = new Image(), p = setTimeout(() => a(!1), t);
     s.onload = () => {
@@ -95,21 +108,21 @@ function se(h, t) {
     }, s.src = h;
   });
 }
-const Xe = ["osm", "gsi", "gsi_ortho"], Le = (h) => !!h && typeof h == "object" && h.name === "InvalidStateError";
-function Ae(h) {
-  const t = h.tagName ?? be, a = h.fixture, s = h.timeout ?? 3e4, p = h.capabilities?.layout === !0, f = h.expectedFeatures ?? Ie(h.implementation);
-  let w = null;
-  const v = () => (w || (w = Promise.resolve(h.register()).then(() => {
-  })), w.then(() => customElements.whenDefined(t)).then(() => {
+const Qe = ["osm", "gsi", "gsi_ortho"], xe = (h) => !!h && typeof h == "object" && h.name === "InvalidStateError";
+function ke(h) {
+  const t = h.tagName ?? Ie, a = h.fixture, s = h.timeout ?? 3e4, p = h.capabilities?.layout === !0, f = h.expectedFeatures ?? Te(h.implementation);
+  let g = null;
+  const v = () => (g || (g = Promise.resolve(h.register()).then(() => {
+  })), g.then(() => customElements.whenDefined(t)).then(() => {
   })), E = (r) => async () => {
     await v();
-    const e = new Qe(t, a, s);
+    const e = new et(t, a, s);
     try {
       await r(e);
     } finally {
       e.cleanup();
     }
-  }, M = [], l = (r, e, n) => M.push({ group: r, name: e, run: E(n) });
+  }, b = [], l = (r, e, n) => b.push({ group: r, name: e, run: E(n) });
   l("A-形", "タグが登録され、要素は HTMLElement で implementation・version を持つ", async () => {
     m(customElements.get(t), `<${t}> is not defined`);
     const r = document.createElement(t);
@@ -124,17 +137,17 @@ function Ae(h) {
     o(n.length, 0, "clickable controls inside the element");
   }), p && l("A-形", "既定の箱は display:block・高さ 400px で、ページの CSS が常に勝つ", async (r) => {
     const e = r.mount({ bare: !0 });
-    await L(0);
+    await x(0);
     const n = getComputedStyle(e);
     o(n.display, "block", "default display"), o(Math.round(e.getBoundingClientRect().height), 400, "default height");
     const i = document.createElement("style");
     i.textContent = ".maplat-conformance-css { height: 123px; }", document.head.appendChild(i), r.onCleanup(() => i.remove()), e.classList.add("maplat-conformance-css"), o(Math.round(e.getBoundingClientRect().height), 123, "height from the page CSS");
   });
-  const g = ee.filter((r) => r.kind === "boolean"), T = ee.filter((r) => r.kind === "number"), D = ee.filter((r) => r.kind === "string");
+  const w = te.filter((r) => r.kind === "boolean"), T = te.filter((r) => r.kind === "number"), D = te.filter((r) => r.kind === "string");
   l("A-同期", '真偽の属性: ""・"true"・属性名＝true、"false"＝false、不正値は警告して未指定', async (r) => {
     const e = r.mount({ bare: !0, connect: !1 }), n = O();
     try {
-      for (const i of g) {
+      for (const i of w) {
         const c = () => e[i.prop];
         o(c(), void 0, `${i.attr}: no attribute`);
         for (const [u, y] of [["", !0], ["true", !0], [i.attr, !0], ["false", !1]])
@@ -164,7 +177,7 @@ function Ae(h) {
     const e = r.mount({ bare: !0, connect: !1 }), n = (i, c, d) => {
       e[i.prop] = c, o(e.getAttribute(i.attr), d, `${i.prop} = ${JSON.stringify(c)} → attribute`);
     };
-    for (const i of g)
+    for (const i of w)
       n(i, !0, ""), n(i, !1, "false"), n(i, null, null), n(i, !1, "false"), n(i, void 0, null);
     for (const i of T)
       n(i, 5, "5"), n(i, 0, "0"), n(i, null, null);
@@ -172,7 +185,7 @@ function Ae(h) {
       n(i, "x", "x"), n(i, void 0, null);
   }), l("A-同期", "プロパティのみのキーは属性へ書き戻さず、null で未指定に戻る", async (r) => {
     const e = r.mount({ bare: !0, connect: !1 }), n = e.getAttributeNames().length;
-    for (const i of $e) {
+    for (const i of Re) {
       const c = i.prop === "restoreExtensionKeys" ? ["k"] : i.prop === "maplibregl" || i.prop === "mapboxgl" ? {} : i.prop.endsWith("Template") || i.prop === "poiStyle" || i.prop.endsWith("Key") || i.prop.endsWith("Token") ? "v" : {};
       e[i.prop] = c, m(e[i.prop] === c, `${i.prop}: read back`), e[i.prop] = null, o(e[i.prop], void 0, `${i.prop} = null`);
     }
@@ -191,7 +204,7 @@ function Ae(h) {
     e.addEventListener("lifecycle:setting-loaded", (u) => c.push(u));
     const d = O();
     try {
-      e.setAttribute("app-id", "conformance-other-app"), e.setAttribute("app-id", "conformance-other-app-2"), await L(300), o(d.messages.length, 1, "warnings for app-id");
+      e.setAttribute("app-id", "conformance-other-app"), e.setAttribute("app-id", "conformance-other-app-2"), await x(300), o(d.messages.length, 1, "warnings for app-id");
     } finally {
       d.restore();
     }
@@ -206,39 +219,39 @@ function Ae(h) {
     o(e.restore, n, "restore after the assignment");
   }), l("A-起動後", "起動した地図が map-id へ書き戻され、map-id の変更で地図が切り替わる", async (r) => {
     const e = await r.mountReady();
-    await b(() => e.getAttribute("map-id") === a.initialMapId, s, `map-id="${a.initialMapId}" after startup`), o(e.mapId, a.initialMapId, "mapId after startup");
+    await M(() => e.getAttribute("map-id") === a.initialMapId, s, `map-id="${a.initialMapId}" after startup`), o(e.mapId, a.initialMapId, "mapId after startup");
     const n = N(e, "mapChanged", s, (i) => i.detail?.mapID === a.otherMapId);
     e.setAttribute("map-id", a.otherMapId), await n, o(e.currentMapId, a.otherMapId, "currentMapId after map-id"), o(e.mapId, a.otherMapId, "mapId after map-id");
   }), l("A-起動後", "内部の操作（changeMap）で map-id が書き戻され、書き戻しで二重に切り替えない", async (r) => {
     const e = await r.mountReady({ attributes: { "map-id": a.initialMapId } });
-    await L(200);
+    await x(200);
     const n = [];
     let i;
     e.addEventListener("mapChanged", (d) => {
       n.push(d.detail?.mapID), i === void 0 && (i = e.getAttribute("map-id"));
     });
-    const c = ve(e, "map-id");
-    await e.changeMap(a.otherMapId), await b(() => e.currentMapId === a.otherMapId, s, "map switched by changeMap()"), await L(400), c.stop(), o(e.getAttribute("map-id"), a.otherMapId, "map-id attribute after changeMap()"), o(e.mapId, a.otherMapId, "mapId after changeMap()"), o(e.currentMapId, e.mapId, "currentMapId equals mapId"), o(i, a.otherMapId, "map-id seen by the mapChanged listener (written back before the event)"), o(n, [a.otherMapId], "mapChanged events after changeMap()"), o(c.values, [a.otherMapId], "map-id attribute mutations");
+    const c = Le(e, "map-id");
+    await e.changeMap(a.otherMapId), await M(() => e.currentMapId === a.otherMapId, s, "map switched by changeMap()"), await x(400), c.stop(), o(e.getAttribute("map-id"), a.otherMapId, "map-id attribute after changeMap()"), o(e.mapId, a.otherMapId, "mapId after changeMap()"), o(e.currentMapId, e.mapId, "currentMapId equals mapId"), o(i, a.otherMapId, "map-id seen by the mapChanged listener (written back before the event)"), o(n, [a.otherMapId], "mapChanged events after changeMap()"), o(c.values, [a.otherMapId], "map-id attribute mutations");
   }), l("A-起動後", "書き戻しの後に元の値を setAttribute すると、その地図へ戻せる", async (r) => {
     const e = await r.mountReady({ attributes: { "map-id": a.initialMapId } });
-    await e.changeMap(a.otherMapId), await b(() => e.getAttribute("map-id") === a.otherMapId, s, "map-id written back");
+    await e.changeMap(a.otherMapId), await M(() => e.getAttribute("map-id") === a.otherMapId, s, "map-id written back");
     const n = N(e, "mapChanged", s, (i) => i.detail?.mapID === a.initialMapId);
     e.setAttribute("map-id", a.initialMapId), await n, o(e.currentMapId, a.initialMapId, "currentMapId after setAttribute(map-id, the first map)"), o(e.getAttribute("map-id"), a.initialMapId, "map-id attribute");
   }), l("A-起動後", "transparency の変更が state・updateState に載り、setTransparency() の変更も属性へ書き戻される", async (r) => {
     const e = await r.mountReady(), n = N(e, "updateState", s, (i) => i.detail?.transparency === 35);
-    e.transparency = 35, await n, o(e.state.transparency, 35, "state.transparency"), o(e.getTransparency(), 35, "getTransparency()"), e.setTransparency(10), await b(() => e.getAttribute("transparency") === "10", s, 'transparency="10" after setTransparency(10)'), o(e.transparency, 10, "transparency property after setTransparency()"), await L(200), o(e.getTransparency(), 10, "getTransparency() after the write-back (not re-applied from the attribute)");
+    e.transparency = 35, await n, o(e.state.transparency, 35, "state.transparency"), o(e.getTransparency(), 35, "getTransparency()"), e.setTransparency(10), await M(() => e.getAttribute("transparency") === "10", s, 'transparency="10" after setTransparency(10)'), o(e.transparency, 10, "transparency property after setTransparency()"), await x(200), o(e.getTransparency(), 10, "getTransparency() after the write-back (not re-applied from the attribute)");
   }), l("A-起動後", "setTransparency() を続けて呼んでも、属性の書き戻しは描画 1 回につき 1 回で最後の値が残る", async (r) => {
     const e = await r.mountReady();
-    await b(() => e.getAttribute("transparency") === "0", s, 'transparency="0" after startup'), await L(200);
-    const n = ve(e, "transparency");
+    await M(() => e.getAttribute("transparency") === "0", s, 'transparency="0" after startup'), await x(200);
+    const n = Le(e, "transparency");
     for (let i = 1; i <= 20; i++) e.setTransparency(i * 3);
-    o(e.getAttribute("transparency"), "0", "transparency attribute right after the calls (written on the next frame)"), await ie(), await ie(), await L(300), await ie(), n.stop(), o(n.values, ["60"], "transparency attribute mutations for 20 calls in one frame"), o(e.transparency, 60, "transparency property"), o(e.getTransparency(), 60, "getTransparency()");
+    o(e.getAttribute("transparency"), "0", "transparency attribute right after the calls (written on the next frame)"), await re(), await re(), await x(300), await re(), n.stop(), o(n.values, ["60"], "transparency attribute mutations for 20 calls in one frame"), o(e.transparency, 60, "transparency property"), o(e.getTransparency(), 60, "getTransparency()");
   }), l("A-起動後", "地図を切り替えても透過度を保つ", async (r) => {
     const e = await r.mountReady();
-    e.setTransparency(40), await e.changeMap(a.otherMapId), await b(() => e.currentMapId === a.otherMapId, s, "map switched"), o(e.getTransparency(), 40, "getTransparency() after changeMap"), await b(() => e.state.transparency === 40, s, "state.transparency stays 40");
+    e.setTransparency(40), await e.changeMap(a.otherMapId), await M(() => e.currentMapId === a.otherMapId, s, "map switched"), o(e.getTransparency(), 40, "getTransparency() after changeMap"), await M(() => e.state.transparency === 40, s, "state.transparency stays 40");
   }), l("A-メソッド", "46 の委譲メソッドと新設メソッドが関数として在る", async () => {
     const r = document.createElement(t);
-    for (const e of [...Re, ...Oe])
+    for (const e of [...Oe, ...Ce])
       o(typeof r[e], "function", `typeof ${e}`);
   }), l("A-メソッド", "地図を作る前の委譲メソッドは例外を投げ、新設の読み取りは空を返す", async (r) => {
     const e = r.mount({ bare: !0, connect: !1 });
@@ -249,24 +262,24 @@ function Ae(h) {
       } catch (c) {
         i = c;
       }
-      m(Le(i), `${n}() before creation did not throw InvalidStateError`);
+      m(xe(i), `${n}() before creation did not throw InvalidStateError`);
     }
     o(e.listMaps(), [], "listMaps() before creation"), o(e.getViewpoint(), null, "getViewpoint() before creation"), o(e.getMapEnvelope(a.initialMapId), null, "getMapEnvelope() before creation"), o(e.getViewExtent(), null, "getViewExtent() before creation"), o(e.currentMapId, null, "currentMapId before creation"), o(e.appData, null, "appData before creation"), o(e.gpsEnabled, !1, "gpsEnabled before creation");
   }), l("A-メソッド", "listMaps・currentMapInfo・getMapMeta・appData の形", async (r) => {
     const e = await r.mountReady(), n = e.listMaps();
     m(Array.isArray(n) && n.length >= 2, "listMaps() has fewer than 2 maps");
-    for (const d of n) m(Ce(d), `listMaps() item has a wrong shape: ${JSON.stringify(d)}`);
+    for (const d of n) m(Ve(d), `listMaps() item has a wrong shape: ${JSON.stringify(d)}`);
     const i = n.map((d) => d.mapID);
-    m(i.includes(a.initialMapId) && i.includes(a.otherMapId), `listMaps() lacks the fixture maps: ${i}`), o(new Set(i).size, i.length, "duplicated mapID in listMaps()"), m(me(e.getMapMeta(a.otherMapId)), "getMapMeta(mapID) shape"), o(e.getMapMeta(a.otherMapId).mapID, a.otherMapId, "getMapMeta(mapID).mapID"), o(e.currentMapInfo()?.mapID, a.initialMapId, "currentMapInfo().mapID");
+    m(i.includes(a.initialMapId) && i.includes(a.otherMapId), `listMaps() lacks the fixture maps: ${i}`), o(new Set(i).size, i.length, "duplicated mapID in listMaps()"), m(ue(e.getMapMeta(a.otherMapId)), "getMapMeta(mapID) shape"), o(e.getMapMeta(a.otherMapId).mapID, a.otherMapId, "getMapMeta(mapID).mapID"), o(e.currentMapInfo()?.mapID, a.initialMapId, "currentMapInfo().mapID");
     const c = e.appData;
     m(c && Object.isFrozen(c), "appData is not a frozen object"), m(Object.isFrozen(e.state) && Object.isFrozen(e.initialRestore), "state / initialRestore are not frozen");
   }), l("A-メソッド", "listPoiLayers の要素は PoiLayer の形（main が先頭・addPoiLayer の icon を保つ・POI に namespaceID）", async (r) => {
-    const e = await r.mountReady(), n = await b(() => e.getViewpoint(), s, "a viewpoint"), i = "conformance-layer";
+    const e = await r.mountReady(), n = await M(() => e.getViewpoint(), s, "a viewpoint"), i = "conformance-layer";
     e.addPoiLayer(i, { name: "conformance", icon: Y, pois: [] }), e.addMarker({ lnglat: [n.longitude, n.latitude], name: "conformance-poi" }, i);
     const c = e.listPoiLayers();
     m(Array.isArray(c) && c.length >= 2, `listPoiLayers() has fewer than 2 layers: ${JSON.stringify(c?.length)}`);
     for (const y of c)
-      m(ue(y), `listPoiLayers() item has a wrong shape: ${JSON.stringify({ ...y, pois: y?.pois?.length })}`);
+      m(ye(y), `listPoiLayers() item has a wrong shape: ${JSON.stringify({ ...y, pois: y?.pois?.length })}`);
     o(c[0].namespaceID, "main", "the first layer of listPoiLayers()");
     const d = c.find((y) => y.namespaceID === i);
     m(d, `listPoiLayers() lacks ${i}`), o(d.icon, Y, "icon of the layer given to addPoiLayer()"), o(d.name, "conformance", "name of the layer given to addPoiLayer()"), o(d.pois.length, 1, "POIs of the layer after addMarker()"), m(U(d.pois[0]) && d.pois[0].namespaceID !== "", "the POI added by addMarker() has no namespaceID"), o(e.getPoiLayer(i)?.icon, Y, "getPoiLayer().icon"), m(
@@ -277,9 +290,9 @@ function Ae(h) {
     m(u.every((y) => y.hide === !0) && u.some((y) => y.namespaceID === i), "listPoiLayers(true) must list the hidden layers"), e.showPoiLayer(i), e.removePoiLayer(i), m(!e.listPoiLayers().some((y) => y.namespaceID === i), "removePoiLayer() did not remove the layer");
   }), l("A-メソッド", "getDefaultPinIcon は既定のピンの画像の URL（選択中の画像も。地図を作る前でも答える）", async () => {
     const r = document.createElement(t), e = r.getDefaultPinIcon(), n = r.getDefaultPinIcon(!0);
-    m(typeof e == "string" && e !== "", `getDefaultPinIcon(): ${JSON.stringify(e)}`), m(typeof n == "string" && n !== "", `getDefaultPinIcon(true): ${JSON.stringify(n)}`), o(r.getDefaultPinIcon(!1), e, "getDefaultPinIcon(false)"), p && (m(await se(e, s), `getDefaultPinIcon() does not load: ${e.slice(0, 80)}`), m(await se(n, s), `getDefaultPinIcon(true) does not load: ${n.slice(0, 80)}`));
+    m(typeof e == "string" && e !== "", `getDefaultPinIcon(): ${JSON.stringify(e)}`), m(typeof n == "string" && n !== "", `getDefaultPinIcon(true): ${JSON.stringify(n)}`), o(r.getDefaultPinIcon(!1), e, "getDefaultPinIcon(false)"), p && (m(await oe(e, s), `getDefaultPinIcon() does not load: ${e.slice(0, 80)}`), m(await oe(n, s), `getDefaultPinIcon(true) does not load: ${n.slice(0, 80)}`));
   }), l("A-互換", "同梱ベースマップ（osm・gsi・gsi_ortho）の listMaps の thumbnail は実装が用意した画像の URL", async (r) => {
-    const n = (await r.mountReady()).listMaps().filter((i) => Xe.includes(i.mapID));
+    const n = (await r.mountReady()).listMaps().filter((i) => Qe.includes(i.mapID));
     for (const i of n)
       m(
         typeof i.thumbnail == "string" && i.thumbnail !== "",
@@ -287,10 +300,10 @@ function Ae(h) {
       ), m(
         !/(^|\/)tmbs\//.test(i.thumbnail),
         `listMaps() ${i.mapID}: thumbnail points to the page's tmbs/ (${i.thumbnail}); a bundled base map must use the implementation's image`
-      ), p && m(await se(i.thumbnail, s), `listMaps() ${i.mapID}: thumbnail does not load: ${i.thumbnail.slice(0, 80)}`);
+      ), p && m(await oe(i.thumbnail, s), `listMaps() ${i.mapID}: thumbnail does not load: ${i.thumbnail.slice(0, 80)}`);
   }), l("A-メソッド", "getViewpoint・viewpoint の形（changeViewpoint の後）", async (r) => {
-    const e = await r.mountReady(), n = await b(() => e.getViewpoint(), s, "a viewpoint");
-    m(te(n), `getViewpoint() shape: ${JSON.stringify(n)}`), o(e.viewpoint, n, "viewpoint property equals getViewpoint()"), m(e.viewpoint !== e.viewpoint, "viewpoint must return a copy");
+    const e = await r.mountReady(), n = await M(() => e.getViewpoint(), s, "a viewpoint");
+    m(ae(n), `getViewpoint() shape: ${JSON.stringify(n)}`), o(e.viewpoint, n, "viewpoint property equals getViewpoint()"), m(e.viewpoint !== e.viewpoint, "viewpoint must return a copy");
   }), l("A-メソッド", "getRotation は数、getDirection は Promise で数が返る", async (r) => {
     const e = await r.mountReady();
     m(typeof e.getRotation() == "number", "getRotation() must return a number");
@@ -300,11 +313,11 @@ function Ae(h) {
     m(typeof i == "number" && Number.isFinite(i), `getDirection() must resolve to a number: ${i}`);
   }), l("A-メソッド", "clientPointToLngLat・lngLatToClientPoint は Promise でオブジェクトか null", async (r) => {
     const e = await r.mountReady();
-    await b(() => e.getViewpoint(), s, "a viewpoint");
+    await M(() => e.getViewpoint(), s, "a viewpoint");
     const n = e.getBoundingClientRect(), i = n.left + n.width / 2, c = n.top + n.height / 2, d = e.clientPointToLngLat(i, c);
     m(typeof d?.then == "function", "clientPointToLngLat() does not return a Promise (thenable)");
     const u = await d;
-    if (m(u === null || Z(u), `clientPointToLngLat() result: ${JSON.stringify(u)}`), p) {
+    if (m(u === null || K(u), `clientPointToLngLat() result: ${JSON.stringify(u)}`), p) {
       m(u !== null, "clientPointToLngLat(center) is null");
       const y = await e.lngLatToClientPoint(u.longitude, u.latitude);
       m(y !== null && Math.abs(y.x - i) < 2 && Math.abs(y.y - c) < 2, `round trip: ${JSON.stringify(y)}`);
@@ -321,16 +334,16 @@ function Ae(h) {
     }
     if (a.envelopeMapId) {
       const n = e.getMapEnvelope(a.envelopeMapId);
-      m(Array.isArray(n) && n.length >= 3 && n.every(Z), `getMapEnvelope(${a.envelopeMapId})`);
+      m(Array.isArray(n) && n.length >= 3 && n.every(K), `getMapEnvelope(${a.envelopeMapId})`);
     }
     if (p) {
-      const n = await b(() => e.getViewExtent(), s, "getViewExtent()");
-      m(n.length === 4 && n.every(Z), `getViewExtent() shape: ${JSON.stringify(n)}`);
+      const n = await M(() => e.getViewExtent(), s, "getViewExtent()");
+      m(n.length === 4 && n.every(K), `getViewExtent() shape: ${JSON.stringify(n)}`);
       const i = new Set(n.map((c) => `${c.longitude.toFixed(9)},${c.latitude.toFixed(9)}`));
       o(i.size, 4, "getViewExtent(): distinct corners");
     } else {
       const n = e.getViewExtent();
-      m(n === null || n.length === 4 && n.every(Z), "getViewExtent() shape");
+      m(n === null || n.length === 4 && n.every(K), "getViewExtent() shape");
     }
   }), l("A-メソッド", "setEnvelopes は指定・空配列・未知の地図で例外を投げない", async (r) => {
     const e = await r.mountReady(), n = a.envelopeMapId ?? a.otherMapId;
@@ -338,7 +351,7 @@ function Ae(h) {
       { mapID: n, stroke: { color: "#ff0000", width: 2, lineDash: [6, 6] } },
       { mapID: n, fill: "rgba(0, 0, 255, 0.4)" },
       { mapID: "conformance-no-such-map", stroke: { color: "#000" } }
-    ]), await L(100), await e.changeMap(a.otherMapId), await L(100), e.setEnvelopes([]), await L(50);
+    ]), await x(100), await e.changeMap(a.otherMapId), await x(100), e.setEnvelopes([]), await x(50);
   }), l("A-メソッド", "タイルキャッシュの統計は Promise でオブジェクト（数は number）", async (r) => {
     const e = await r.mountReady(), n = await e.getMapTileCacheStatsAsync();
     m(n && typeof n == "object", "getMapTileCacheStatsAsync() result");
@@ -369,8 +382,8 @@ function Ae(h) {
     const e = await r.mountReady(), n = N(e, "updateState", s, (i) => i.detail?.conformanceExt === 1);
     e.requestUpdateState({ conformanceExt: 1 }), await n, o(e.state.conformanceExt, 1, "state.conformanceExt");
   }), l("A-メソッド", "zoomBy で視点の zoom が変わる", async (r) => {
-    const e = await r.mountReady(), n = await b(() => e.getViewpoint(), s, "a viewpoint");
-    e.zoomBy(1), await b(() => (e.getViewpoint()?.zoom ?? -1 / 0) > n.zoom + 0.5, s, "zoom increased");
+    const e = await r.mountReady(), n = await M(() => e.getViewpoint(), s, "a viewpoint");
+    e.zoomBy(1), await M(() => (e.getViewpoint()?.zoom ?? -1 / 0) > n.zoom + 0.5, s, "zoom increased");
   });
   const k = () => ({ lnglats: [[141.15, 39.7], [141.16, 39.71]] }), R = (r = {}) => ({
     type: "Polygon",
@@ -399,22 +412,22 @@ function Ae(h) {
     e.clearVector({ type: "Line" }), o(e.removeVector(n), !1, "clearVector({ type: 'Line' }) removed the first line"), o(e.removeVector(i), !1, "clearVector({ type: 'Line' }) removed the second line"), o(e.removeVector(c), !0, "clearVector({ type: 'Line' }) kept the first polygon"), o(e.removeVector(d), !0, "clearVector({ type: 'Line' }) kept the second polygon");
     const u = e.addLine(k()), y = e.addVector(R());
     e.clearVector(), o(e.removeVector(u), !1, "clearVector() removed the line"), o(e.removeVector(y), !1, "clearVector() removed the polygon");
-    const x = e.addLine(k()), C = e.addVector(R());
-    e.clearLine(), o(e.removeVector(x), !1, "clearLine() removed the line"), o(e.removeVector(C), !1, "clearLine() removed the polygon"), e.clearLine({ type: "Polygon" });
+    const L = e.addLine(k()), C = e.addVector(R());
+    e.clearLine(), o(e.removeVector(L), !1, "clearLine() removed the line"), o(e.removeVector(C), !1, "clearLine() removed the polygon"), e.clearLine({ type: "Polygon" });
   }), l("A-イベント", "lifecycle の 7 段階が旧と同順で出て、detail は phaseId と appData だけ", async (r) => {
-    const e = Ve.map((c) => `lifecycle:${c}`), n = await r.mountReady({ record: e }), i = r.recorded(n).filter((c) => c.type.startsWith("lifecycle:") && c.type !== "lifecycle:error");
+    const e = Ne.map((c) => `lifecycle:${c}`), n = await r.mountReady({ record: e }), i = r.recorded(n).filter((c) => c.type.startsWith("lifecycle:") && c.type !== "lifecycle:error");
     o(
       i.map((c) => c.type),
       e,
       "lifecycle order"
     );
     for (const c of i)
-      m(Ne(c.detail), `${c.type} detail keys: ${Object.keys(c.detail || {})}`);
+      m(_e(c.detail), `${c.type} detail keys: ${Object.keys(c.detail || {})}`);
   }), l("A-イベント", "sourceLoaded の detail は {mapID, usable}[]", async (r) => {
     const e = await r.mountReady({ record: ["sourceLoaded"] }), n = r.recorded(e).filter((c) => c.type === "sourceLoaded");
     m(n.length >= 1, "sourceLoaded was not dispatched");
     const i = n[0].detail;
-    m(_e(i), `sourceLoaded detail: ${JSON.stringify(i)}`), m(
+    m(ze(i), `sourceLoaded detail: ${JSON.stringify(i)}`), m(
       i.some((c) => c.mapID === a.initialMapId && c.usable),
       `sourceLoaded lacks ${a.initialMapId} as usable`
     );
@@ -422,79 +435,79 @@ function Ae(h) {
     const e = await r.mountReady(), n = e.parentElement, i = N(n, "mapChanged", s, (d) => d.detail?.mapID === a.otherMapId);
     await e.changeMap(a.otherMapId);
     const c = await i;
-    m(c instanceof CustomEvent, "not a CustomEvent"), m(c.target === e, "target is not the element"), o([c.bubbles, c.composed, c.cancelable], [!0, !1, !1], "bubbles / composed / cancelable"), m(me(c.detail), "mapChanged detail shape");
+    m(c instanceof CustomEvent, "not a CustomEvent"), m(c.target === e, "target is not the element"), o([c.bubbles, c.composed, c.cancelable], [!0, !1, !1], "bubbles / composed / cancelable"), m(ue(c.detail), "mapChanged detail shape");
   }), l("A-イベント", "視点の変化で changeViewpoint・moveStart・moveEnd が出る", async (r) => {
     const e = await r.mountReady();
-    await b(() => e.getViewpoint(), s, "a viewpoint"), await L(400);
+    await M(() => e.getViewpoint(), s, "a viewpoint"), await G(e, s);
     const n = N(e, "changeViewpoint", s), i = N(e, "moveStart", s), c = N(e, "moveEnd", s);
-    e.zoomBy(-1), m(te((await n).detail), "changeViewpoint detail shape"), await i;
+    e.zoomBy(-1), m(ae((await n).detail), "changeViewpoint detail shape"), await i;
     const d = await c;
-    m(d.detail === null || te(d.detail), "moveEnd detail shape");
+    m(d.detail === null || ae(d.detail), "moveEnd detail shape");
   }), p && l("A-イベント", "マーカーのクリックで clickMarker の直後に同期で clickMarkers が出る（1 件でも出す）", async (r) => {
     const e = await r.mountReady();
-    await b(() => e.getViewpoint(), s, "a viewpoint"), await L(400);
+    await M(() => e.getViewpoint(), s, "a viewpoint"), await G(e, s);
     const n = e.getBoundingClientRect(), i = n.left + n.width / 2, c = n.top + n.height / 2, d = await e.clientPointToLngLat(i, c);
     m(d, "clientPointToLngLat(center) is null"), e.addMarker({ lnglat: [d.longitude, d.latitude], name: "conformance-click" }, "main");
     const u = [];
-    let y, x, C, S = !1;
+    let y, L, C, S = !1;
     const V = ($) => {
       u.push("clickMarker"), y = $.detail, S = !0, queueMicrotask(() => {
         S = !1;
       });
     }, z = ($) => {
-      u.push("clickMarkers"), x = $.detail, C === void 0 && (C = S);
+      u.push("clickMarkers"), L = $.detail, C === void 0 && (C = S);
     };
     e.addEventListener("clickMarker", V), e.addEventListener("clickMarkers", z), r.onCleanup(() => {
       e.removeEventListener("clickMarker", V), e.removeEventListener("clickMarkers", z);
     });
     for (let $ = 0; $ < 15 && u.length === 0; $++)
-      re(i, c - 12), await L(400);
-    await L(100), o(u.slice(0, 2), ["clickMarker", "clickMarkers"], "event order of a marker click"), o(C, !0, "clickMarkers was dispatched in the same task as clickMarker (synchronously right after it)"), m(U(y), `clickMarker detail: ${JSON.stringify(y)}`), m(Array.isArray(x) && x.length >= 1 && x.every(U), `clickMarkers detail: ${JSON.stringify(x)}`), o(x[0].namespaceID, y.namespaceID, "clickMarkers[0] equals clickMarker"), m(
-      x.some(($) => $.name === "conformance-click"),
+      se(i, c - 12), await x(400);
+    await x(100), o(u.slice(0, 2), ["clickMarker", "clickMarkers"], "event order of a marker click"), o(C, !0, "clickMarkers was dispatched in the same task as clickMarker (synchronously right after it)"), m(U(y), `clickMarker detail: ${JSON.stringify(y)}`), m(Array.isArray(L) && L.length >= 1 && L.every(U), `clickMarkers detail: ${JSON.stringify(L)}`), o(L[0].namespaceID, y.namespaceID, "clickMarkers[0] equals clickMarker"), m(
+      L.some(($) => $.name === "conformance-click"),
       "clickMarkers lacks the clicked marker"
     );
   }), p && l("A-イベント", "押せる文字（clickable）を押すと clickText だけが出る（clickMap は出ない）。押せない文字・隠した文字は出ない", async (r) => {
     if (!document.createElement(t).supports("text-layer")) return;
     const e = await r.mountReady();
-    await b(() => e.getViewpoint(), s, "a viewpoint"), await L(400);
+    await M(() => e.getViewpoint(), s, "a viewpoint"), await G(e, s);
     const n = e.getBoundingClientRect(), i = n.left + n.width / 2, c = n.top + n.height / 2, d = await e.clientPointToLngLat(i, c);
     m(d, "clientPointToLngLat(center) is null");
     const u = [];
     let y = 0;
-    const x = (_) => u.push(_.detail), C = () => y++;
-    e.addEventListener("clickText", x), e.addEventListener("clickMap", C), r.onCleanup(() => {
-      e.removeEventListener("clickText", x), e.removeEventListener("clickMap", C);
+    const L = (_) => u.push(_.detail), C = () => y++;
+    e.addEventListener("clickText", L), e.addEventListener("clickMap", C), r.onCleanup(() => {
+      e.removeEventListener("clickText", L), e.removeEventListener("clickMap", C);
     });
     const S = (_) => e.setTextLayer("conformance-click", {
       items: [{ id: "target", text: "押す文字", lnglat: [d.longitude, d.latitude], clickable: _ }]
-    }), V = Math.round(le.anchorGap + le.paddingY + ze.size / 2), z = () => re(i, c - V), $ = async () => {
+    }), V = Math.round(de.anchorGap + de.paddingY + je.size / 2), z = () => se(i, c - V), $ = async () => {
       for (let _ = 0; _ < 15; _++) {
-        const W = u.length, Pe = y;
-        if (z(), await L(400), u.length > W) return { texts: u.length - W, maps: y - Pe };
+        const Z = u.length, $e = y;
+        if (z(), await x(400), u.length > Z) return { texts: u.length - Z, maps: y - $e };
       }
       return null;
     };
     S(!0);
-    const X = await $();
-    m(X, "clickText was not dispatched for a clickable text"), o(X.texts, 1, "clickText count for one tap"), o(X.maps, 0, "clickMap count for a tap on a clickable text"), m(je(u[u.length - 1]), `clickText detail: ${JSON.stringify(u[u.length - 1])}`), o(u[u.length - 1], { layer: "conformance-click", id: "target" }, "clickText detail"), S(!1);
-    const he = u.length;
-    let Q = !1;
-    for (let _ = 0; _ < 15 && !Q; _++) {
-      const W = y;
-      z(), await L(400), Q = y > W;
+    const Q = await $();
+    m(Q, "clickText was not dispatched for a clickable text"), o(Q.texts, 1, "clickText count for one tap"), o(Q.maps, 0, "clickMap count for a tap on a clickable text"), m(Je(u[u.length - 1]), `clickText detail: ${JSON.stringify(u[u.length - 1])}`), o(u[u.length - 1], { layer: "conformance-click", id: "target" }, "clickText detail"), S(!1);
+    const me = u.length;
+    let ee = !1;
+    for (let _ = 0; _ < 15 && !ee; _++) {
+      const Z = y;
+      z(), await x(400), ee = y > Z;
     }
-    m(Q, "clickMap was not dispatched for a text that is not clickable"), o(u.length, he, "clickText count for a text that is not clickable"), S(!0), e.hideTextLayer("conformance-click"), await L(400);
+    m(ee, "clickMap was not dispatched for a text that is not clickable"), o(u.length, me, "clickText count for a text that is not clickable"), S(!0), e.hideTextLayer("conformance-click"), await x(400);
     for (let _ = 0; _ < 3; _++)
-      z(), await L(300);
-    o(u.length, he, "clickText count for a hidden text layer"), e.showTextLayer("conformance-click"), m(await $(), "clickText was not dispatched after the layer was shown again");
+      z(), await x(300);
+    o(u.length, me, "clickText count for a hidden text layer"), e.showTextLayer("conformance-click"), m(await $(), "clickText was not dispatched after the layer was shown again");
   }), l("A-機能", "supports() は機能表どおりで、未知の名前は false、作る前でも答える", async () => {
     const r = document.createElement(t);
-    for (const e of Je)
+    for (const e of Be)
       o(r.supports(e), !!f[e], `supports("${e}")`);
     o(r.supports("conformance-no-such-feature"), !1, "supports(unknown)");
   }), l("A-機能", "supports() が偽の機能つきのメソッドは要素に無い（真なら関数）", async () => {
     const r = document.createElement(t);
-    for (const { method: e, feature: n } of Te)
+    for (const { method: e, feature: n } of Ae)
       o(typeof r[e], r.supports(n) ? "function" : "undefined", `typeof ${e}`);
   }), l("A-機能", "setExtraAttributions() は（持つ実装なら）地図を作る前でも後でも例外を出さない", async (r) => {
     const e = document.createElement(t);
@@ -509,10 +522,10 @@ function Ae(h) {
   };
   l("A-メソッド", "iconAnimation: addPoiLayer の値をレイヤーが保ち、その POI の getMarker() に載る", async (r) => {
     if (!J()) return;
-    const e = await r.mountReady(), n = await b(() => e.getViewpoint(), s, "a viewpoint"), i = [n.longitude, n.latitude];
+    const e = await r.mountReady(), n = await M(() => e.getViewpoint(), s, "a viewpoint"), i = [n.longitude, n.latitude];
     e.addPoiLayer("anim-a", { name: "anim-a", icon: Y, iconAnimation: "pulse", pois: [] }), e.addMarker({ lnglat: i, name: "a1" }, "anim-a");
     const c = e.listPoiLayers().find((u) => u.namespaceID === "anim-a");
-    m(c && ue(c), `the layer is not a PoiLayer: ${JSON.stringify(c && { ...c, pois: c.pois.length })}`), o(c.iconAnimation, "pulse", "iconAnimation of the layer");
+    m(c && ye(c), `the layer is not a PoiLayer: ${JSON.stringify(c && { ...c, pois: c.pois.length })}`), o(c.iconAnimation, "pulse", "iconAnimation of the layer");
     const d = e.getMarker(j(e, "anim-a", "a1").namespaceID);
     m(U(d), `getMarker() has a wrong shape: ${JSON.stringify(d)}`), o(d.iconAnimation, "pulse", "getMarker().iconAnimation (from the layer)"), e.addPoiLayer("anim-b", { name: "anim-b", iconAnimation: { type: "ripple", when: "selected", color: "#336699" }, pois: [] }), e.addMarker({ lnglat: i, name: "b1" }, "anim-b"), o(
       e.getMarker(j(e, "anim-b", "b1").namespaceID)?.iconAnimation,
@@ -521,53 +534,53 @@ function Ae(h) {
     ), e.addMarker({ lnglat: i, name: "plain" }, "main"), m(!("iconAnimation" in (e.getMarker(j(e, "main", "plain").namespaceID) ?? {})), "an iconAnimation key appeared without any setting");
   }), l("A-メソッド", "iconAnimation の決まり方: POI 自身（false も値）が POI のレイヤーより強い。icon を持つ POI にもレイヤーの値が届く", async (r) => {
     if (!J()) return;
-    const e = await r.mountReady(), n = await b(() => e.getViewpoint(), s, "a viewpoint"), i = [n.longitude, n.latitude];
+    const e = await r.mountReady(), n = await M(() => e.getViewpoint(), s, "a viewpoint"), i = [n.longitude, n.latitude];
     e.addPoiLayer("anim-c", { name: "anim-c", iconAnimation: "pulse", pois: [] }), e.addMarker({ lnglat: i, name: "inherit" }, "anim-c"), e.addMarker({ lnglat: i, name: "own", iconAnimation: "ripple" }, "anim-c"), e.addMarker({ lnglat: i, name: "off", iconAnimation: !1 }, "anim-c"), e.addMarker({ lnglat: i, name: "own-icon", icon: Y }, "anim-c"), e.addMarker({ lnglat: i, name: "detail", iconAnimation: { type: "bounce", when: "selected" } }, "anim-c");
     const c = (d) => e.getMarker(j(e, "anim-c", d).namespaceID)?.iconAnimation;
     o(c("inherit"), "pulse", "a POI without its own value"), o(c("own"), "ripple", "a POI with its own value"), o(c("off"), !1, "false cancels the layer's value"), o(c("own-icon"), "pulse", "a POI that has its own icon"), o(c("detail"), { type: "bounce", when: "selected" }, "an object value of a POI");
   }), l("A-メソッド", "iconAnimation: 形の合わない値は例外にならず（getMarker() は返り、PoiLayer・MaplatPoi の形を保つ）、normalizeIconAnimation() は undefined", async (r) => {
     if (!J()) return;
-    const e = await r.mountReady(), n = await b(() => e.getViewpoint(), s, "a viewpoint"), i = [n.longitude, n.latitude], d = [5, null, "", { type: 5 }, { when: "selected" }, [], { get type() {
+    const e = await r.mountReady(), n = await M(() => e.getViewpoint(), s, "a viewpoint"), i = [n.longitude, n.latitude], d = [5, null, "", { type: 5 }, { when: "selected" }, [], { get type() {
       throw new Error("conformance getter");
     } }], u = ["sprite", "Pulse", { type: "nope" }, { type: "pulse", when: "sometimes" }];
     for (const y of [...d, ...u])
-      m(ae(y) === void 0, `normalizeIconAnimation(${JSON.stringify(typeof y)}) is not undefined`);
-    e.addPoiLayer("anim-d", { name: "anim-d", iconAnimation: "pulse", pois: [] }), [...d, ...u].forEach((y, x) => e.addMarker({ lnglat: i, name: `bad${x}`, iconAnimation: y }, "anim-d"));
+      m(ne(y) === void 0, `normalizeIconAnimation(${JSON.stringify(typeof y)}) is not undefined`);
+    e.addPoiLayer("anim-d", { name: "anim-d", iconAnimation: "pulse", pois: [] }), [...d, ...u].forEach((y, L) => e.addMarker({ lnglat: i, name: `bad${L}`, iconAnimation: y }, "anim-d"));
     for (let y = 0; y < d.length + u.length; y++) {
-      const x = e.getMarker(j(e, "anim-d", `bad${y}`).namespaceID);
-      m(x && U(x), `getMarker() for the bad value #${y}: ${JSON.stringify(x)}`), y < d.length ? o(x.iconAnimation, "pulse", `an absent value #${y} falls through to the layer's value`) : o(x.iconAnimation, JSON.parse(JSON.stringify(u[y - d.length])), `an unknown value #${y} is kept as written (the POI does not move)`);
+      const L = e.getMarker(j(e, "anim-d", `bad${y}`).namespaceID);
+      m(L && U(L), `getMarker() for the bad value #${y}: ${JSON.stringify(L)}`), y < d.length ? o(L.iconAnimation, "pulse", `an absent value #${y} falls through to the layer's value`) : o(L.iconAnimation, JSON.parse(JSON.stringify(u[y - d.length])), `an unknown value #${y} is kept as written (the POI does not move)`);
     }
-    m(ae("pulse")?.type === "pulse", "normalizeIconAnimation(pulse)");
+    m(ne("pulse")?.type === "pulse", "normalizeIconAnimation(pulse)");
   }), l("A-メソッド", "iconAnimation: 契約の式は、どの効果・どの段でも有限の数で、still のときは段によらず同じ", async () => {
     if (J()) {
-      o(ye(0), 0, "step at 0 ms"), o(ye(Be.stepMs * 7 + 1), 7, "step at 7 steps");
+      o(fe(0), 0, "step at 0 ms"), o(fe(Fe.stepMs * 7 + 1), 7, "step at 7 steps");
       for (const r of ["pulse", "ripple", "bounce"]) {
-        const e = ae(r), n = JSON.stringify(ne(e, 0, !0));
+        const e = ne(r), n = JSON.stringify(ie(e, 0, !0));
         for (let i = 0; i < 100; i++) {
-          const c = ne(e, i), d = [c.scale, c.lift, c.ring?.radius ?? 0, c.ring?.opacity ?? 0];
-          m(d.every(Number.isFinite), `${r} step ${i}: not finite: ${JSON.stringify(c)}`), o(JSON.stringify(ne(e, i, !0)), n, `${r} still pose at step ${i}`), r === "pulse" && m(c.scale >= 1 && c.scale <= 1.15 + 1e-9, `pulse scale ${c.scale}`), r === "bounce" && m(c.lift >= 0 && c.lift <= 12 + 1e-9, `bounce lift ${c.lift}`), r === "ripple" && m(c.ring && c.ring.radius >= 4 && c.ring.radius <= 24, `ripple radius ${c.ring?.radius}`);
+          const c = ie(e, i), d = [c.scale, c.lift, c.ring?.radius ?? 0, c.ring?.opacity ?? 0];
+          m(d.every(Number.isFinite), `${r} step ${i}: not finite: ${JSON.stringify(c)}`), o(JSON.stringify(ie(e, i, !0)), n, `${r} still pose at step ${i}`), r === "pulse" && m(c.scale >= 1 && c.scale <= 1.15 + 1e-9, `pulse scale ${c.scale}`), r === "bounce" && m(c.lift >= 0 && c.lift <= 12 + 1e-9, `bounce lift ${c.lift}`), r === "ripple" && m(c.ring && c.ring.radius >= 4 && c.ring.radius <= 24, `ripple radius ${c.ring?.radius}`);
         }
       }
     }
   }), p && l("A-イベント", "動くピン（bounce）を押すと clickMarker が 1 回出て、clickMap は出ない。選択・選択解除は例外にならない", async (r) => {
     if (!document.createElement(t).supports("icon-animation")) return;
     const e = await r.mountReady();
-    await b(() => e.getViewpoint(), s, "a viewpoint"), await L(400);
+    await M(() => e.getViewpoint(), s, "a viewpoint"), await G(e, s);
     const n = e.getBoundingClientRect(), i = n.left + n.width / 2, c = n.top + n.height / 2, d = await e.clientPointToLngLat(i, c);
     m(d, "clientPointToLngLat(center) is null"), e.addMarker({ lnglat: [d.longitude, d.latitude], name: "conformance-bounce", iconAnimation: "bounce" }, "main");
-    let u = 0, y = 0, x;
+    let u = 0, y = 0, L;
     const C = ($) => {
-      u++, x = $.detail;
+      u++, L = $.detail;
     }, S = () => y++;
     e.addEventListener("clickMarker", C), e.addEventListener("clickMap", S), r.onCleanup(() => {
       e.removeEventListener("clickMarker", C), e.removeEventListener("clickMap", S);
     });
     let V = 0;
     for (let $ = 0; $ < 15 && u === 0; $++)
-      V = y, re(i, c - 24), await L(400);
-    await L(300), o(u, 1, "clickMarker count"), o(y - V, 0, "clickMap count during the tap that pressed the pin"), m(U(x), `clickMarker detail: ${JSON.stringify(x)}`), o(x.iconAnimation, "bounce", "detail.iconAnimation");
-    const z = x.namespaceID;
-    e.selectMarker(z), await L(300), e.unselectMarker(), await L(300);
+      V = y, se(i, c - 24), await x(400);
+    await x(300), o(u, 1, "clickMarker count"), o(y - V, 0, "clickMap count during the tap that pressed the pin"), m(U(L), `clickMarker detail: ${JSON.stringify(L)}`), o(L.iconAnimation, "bounce", "detail.iconAnimation");
+    const z = L.namespaceID;
+    e.selectMarker(z), await x(300), e.unselectMarker(), await x(300);
   });
   const I = (r, e = "t") => Array.from({ length: r }, (n, i) => ({ id: `${e}${i}`, text: `文字${i}`, lnglat: [139.7 + i % 100 * 1e-3, 35.7 + Math.floor(i / 100) * 1e-3] })), B = () => document.createElement(t).supports("text-layer"), A = (r) => r.listTextLayers().map((e) => [e.id, e.hide, e.count]);
   return l("A-文字", "setTextLayer() は地図を作る前でも例外にならず listTextLayers() に出る。作った後も残る", async (r) => {
@@ -643,7 +656,7 @@ function Ae(h) {
       const d = N(e, "updateState", s, (u) => u.detail?.hideTextLayer === c);
       i(), await d, o(e.state.hideTextLayer, c, "state.hideTextLayer");
     };
-    await n(() => e.hideTextLayer("a"), "a"), o(A(e), [["a", !0, 2], ["b", !1, 2]], "after hide a"), await n(() => e.hideTextLayer("b"), "a,b"), await n(() => e.showTextLayer("a"), "b"), o(A(e), [["a", !1, 2], ["b", !0, 2]], "after show a"), e.hideTextLayer("b"), e.showTextLayer("a"), await L(120), o(e.state.hideTextLayer, "b", "state after redundant calls"), await n(() => o(e.removeTextLayer("b"), !0, "removeTextLayer(existing)"), ""), o(A(e), [["a", !1, 2]], "after removing b"), o(e.removeTextLayer("b"), !1, "removeTextLayer(missing)"), o(e.removeTextLayer("never-added"), !1, "removeTextLayer(never added)"), await n(() => e.hideTextLayer("later"), "later"), e.setTextLayer("later", { items: I(1) }), o(A(e), [["a", !1, 2], ["later", !0, 1]], "a layer added after its id was hidden starts hidden"), await n(() => e.removeTextLayer("later"), ""), e.setTextLayer("later", { items: I(1) }), o(A(e)[1], ["later", !1, 1], "a re-added layer is not hidden"), await n(() => e.setTextLayer("starts-hidden", { items: I(1), hide: !0 }), "starts-hidden"), o(A(e)[2], ["starts-hidden", !0, 1], "hide: true on first add"), await n(() => e.showTextLayer("starts-hidden"), ""), o(e.state.hideTextLayer, "", "state.hideTextLayer after everything hidden was shown again");
+    await n(() => e.hideTextLayer("a"), "a"), o(A(e), [["a", !0, 2], ["b", !1, 2]], "after hide a"), await n(() => e.hideTextLayer("b"), "a,b"), await n(() => e.showTextLayer("a"), "b"), o(A(e), [["a", !1, 2], ["b", !0, 2]], "after show a"), e.hideTextLayer("b"), e.showTextLayer("a"), await x(120), o(e.state.hideTextLayer, "b", "state after redundant calls"), await n(() => o(e.removeTextLayer("b"), !0, "removeTextLayer(existing)"), ""), o(A(e), [["a", !1, 2]], "after removing b"), o(e.removeTextLayer("b"), !1, "removeTextLayer(missing)"), o(e.removeTextLayer("never-added"), !1, "removeTextLayer(never added)"), await n(() => e.hideTextLayer("later"), "later"), e.setTextLayer("later", { items: I(1) }), o(A(e), [["a", !1, 2], ["later", !0, 1]], "a layer added after its id was hidden starts hidden"), await n(() => e.removeTextLayer("later"), ""), e.setTextLayer("later", { items: I(1) }), o(A(e)[1], ["later", !1, 1], "a re-added layer is not hidden"), await n(() => e.setTextLayer("starts-hidden", { items: I(1), hide: !0 }), "starts-hidden"), o(A(e)[2], ["starts-hidden", !0, 1], "hide: true on first add"), await n(() => e.showTextLayer("starts-hidden"), ""), o(e.state.hideTextLayer, "", "state.hideTextLayer after everything hidden was shown again");
   }), l("A-文字", "文字の id は、レイヤーの中で一意の 1〜200 字の文字列。形の合わない id・重なる id の文字は捨てて 1 回警告する", async () => {
     const r = document.createElement(t);
     if (!r.supports("text-layer")) return;
@@ -686,7 +699,7 @@ function Ae(h) {
     Object.defineProperty(d, 0, { get: i });
     const u = Proxy.revocable({}, {});
     u.revoke();
-    const y = new Proxy([e], { get: (S, V, z) => V === "length" ? i() : Reflect.get(S, V, z) }), x = [
+    const y = new Proxy([e], { get: (S, V, z) => V === "length" ? i() : Reflect.get(S, V, z) }), L = [
       { items: c },
       { items: [{ text: "x", lnglat: d }] },
       u.proxy,
@@ -694,7 +707,7 @@ function Ae(h) {
       { items: [{ text: "x", lnglat: y }] },
       { items: y }
     ];
-    for (const S of x) {
+    for (const S of L) {
       const V = O();
       try {
         r.setTextLayer("keep", S), o(V.messages.length >= 1, !0, "a warning for an unreadable input");
@@ -727,13 +740,13 @@ function Ae(h) {
   }), l("A-文字", "文字のレイヤーは listPoiLayers()・state.hideLayer・poi_number を変えない。hideAllMarkers() は state.hideTextLayer を変えない", async (r) => {
     if (!B()) return;
     const e = await r.mountReady();
-    await b(() => e.getViewpoint(), s, "a viewpoint"), await L(400);
-    const n = () => JSON.stringify(e.listPoiLayers().map((x) => [x.namespaceID, !!x.hide, x.pois.length])), i = n(), c = e.state.hideLayer;
+    await M(() => e.getViewpoint(), s, "a viewpoint"), await G(e, s);
+    const n = () => JSON.stringify(e.listPoiLayers().map((L) => [L.namespaceID, !!L.hide, L.pois.length])), i = n(), c = e.state.hideLayer;
     let d = 0;
     const u = () => d++;
-    e.addEventListener("poi_number", u), r.onCleanup(() => e.removeEventListener("poi_number", u)), e.setTextLayer("t", { items: I(5) }), e.hideTextLayer("t"), e.showTextLayer("t"), e.hideTextLayer("t"), await b(() => e.state.hideTextLayer === "t", s, "state.hideTextLayer"), await L(200), o(n(), i, "listPoiLayers() after text layer operations"), o(e.state.hideLayer, c, "state.hideLayer after text layer operations"), o(d, 0, "poi_number events during text layer operations");
-    const y = N(e, "updateState", s, (x) => x.detail?.hideMarker === 1);
-    e.hideAllMarkers(), await y, o(e.state.hideTextLayer, "t", "state.hideTextLayer after hideAllMarkers()"), o(A(e), [["t", !0, 5]], "text layers after hideAllMarkers()"), e.showTextLayer("t"), await b(() => e.state.hideTextLayer === "", s, "state.hideTextLayer after show"), o(e.state.hideMarker, 1, "hideMarker is not changed by showTextLayer()"), e.showAllMarkers();
+    e.addEventListener("poi_number", u), r.onCleanup(() => e.removeEventListener("poi_number", u)), e.setTextLayer("t", { items: I(5) }), e.hideTextLayer("t"), e.showTextLayer("t"), e.hideTextLayer("t"), await M(() => e.state.hideTextLayer === "t", s, "state.hideTextLayer"), await x(200), o(n(), i, "listPoiLayers() after text layer operations"), o(e.state.hideLayer, c, "state.hideLayer after text layer operations"), o(d, 0, "poi_number events during text layer operations");
+    const y = N(e, "updateState", s, (L) => L.detail?.hideMarker === 1);
+    e.hideAllMarkers(), await y, o(e.state.hideTextLayer, "t", "state.hideTextLayer after hideAllMarkers()"), o(A(e), [["t", !0, 5]], "text layers after hideAllMarkers()"), e.showTextLayer("t"), await M(() => e.state.hideTextLayer === "", s, "state.hideTextLayer after show"), o(e.state.hideMarker, 1, "hideMarker is not changed by showTextLayer()"), e.showAllMarkers();
   }), l("A-優先", "restore.hideTextLayer で起動すると state.hideTextLayer が残り、後から足した id は隠れて始まる", async (r) => {
     if (!B()) return;
     const e = await r.mountReady({ properties: { restore: { hideTextLayer: "a" } } });
@@ -744,15 +757,15 @@ function Ae(h) {
     if (!B()) return;
     const e = await r.mountReady({ attributes: { "restore-session": "" } }), n = ["epoch", "mapID", "sourceID", "x", "y", "zoom", "rotation", "transparency", "hideMarker", "hideLayer", "hideTextLayer", "backgroundID", "backID"], i = n.map((y) => [y, localStorage.getItem(y)]);
     r.onCleanup(() => {
-      for (const [y, x] of i)
-        x === null ? localStorage.removeItem(y) : localStorage.setItem(y, x);
+      for (const [y, L] of i)
+        L === null ? localStorage.removeItem(y) : localStorage.setItem(y, L);
     });
     for (const y of n) localStorage.removeItem(y);
-    e.remove(), await L(50);
+    e.remove(), await x(50);
     let c = await r.mountReady({ attributes: { "restore-session": "" } });
-    await b(() => c.getViewpoint(), s, "a viewpoint"), c.setTextLayer("saved", { items: I(1) });
+    await M(() => c.getViewpoint(), s, "a viewpoint"), c.setTextLayer("saved", { items: I(1) });
     const d = N(c, "updateState", s, (y) => y.detail?.hideTextLayer === "saved");
-    if (c.hideTextLayer("saved"), await d, o(localStorage.getItem("hideTextLayer"), "saved", "localStorage.hideTextLayer"), c.remove(), c = null, await L(50), !B()) return;
+    if (c.hideTextLayer("saved"), await d, o(localStorage.getItem("hideTextLayer"), "saved", "localStorage.hideTextLayer"), c.remove(), c = null, await x(50), !B()) return;
     const u = await r.mountReady({ attributes: { "restore-session": "" } });
     o(u.initialRestore.hideTextLayer, "saved", "initialRestore.hideTextLayer"), o(u.state.hideTextLayer, "saved", "state.hideTextLayer"), u.setTextLayer("saved", { items: I(1) }), o(A(u), [["saved", !0, 1]], "the saved id starts hidden");
   }), l("A-文字", "地図を切り替えても、要素を外して付け直しても、listTextLayers() と隠した状態が保たれる", async (r) => {
@@ -762,9 +775,9 @@ function Ae(h) {
     const n = N(e, "updateState", s, (d) => d.detail?.hideTextLayer === "a");
     e.hideTextLayer("a"), await n;
     const i = [["a", !0, 2], ["b", !1, 1]];
-    await e.changeMap(a.otherMapId), await b(() => e.currentMapId === a.otherMapId, s, "map switched by changeMap()"), o(A(e), i, "after changeMap"), o(e.state.hideTextLayer, "a", "state.hideTextLayer after changeMap"), await e.changeMap(a.initialMapId), await b(() => e.currentMapId === a.initialMapId, s, "map switched back"), o(A(e), i, "after changing the map back");
+    await e.changeMap(a.otherMapId), await M(() => e.currentMapId === a.otherMapId, s, "map switched by changeMap()"), o(A(e), i, "after changeMap"), o(e.state.hideTextLayer, "a", "state.hideTextLayer after changeMap"), await e.changeMap(a.initialMapId), await M(() => e.currentMapId === a.initialMapId, s, "map switched back"), o(A(e), i, "after changing the map back");
     const c = e.parentElement;
-    e.remove(), await L(50), o(A(e), i, "while the element is detached"), c.appendChild(e), await q(e.ready, s, "ready after re-append"), o(A(e), i, "after re-append"), await b(() => e.state.hideTextLayer === "a", s, "state.hideTextLayer after re-append"), e.showTextLayer("a"), await b(() => e.state.hideTextLayer === "", s, "state.hideTextLayer after show"), o(A(e), [["a", !1, 2], ["b", !1, 1]], "after show on the re-created map");
+    e.remove(), await x(50), o(A(e), i, "while the element is detached"), c.appendChild(e), await q(e.ready, s, "ready after re-append"), o(A(e), i, "after re-append"), await M(() => e.state.hideTextLayer === "a", s, "state.hideTextLayer after re-append"), e.showTextLayer("a"), await M(() => e.state.hideTextLayer === "", s, "state.hideTextLayer after show"), o(A(e), [["a", !1, 2], ["b", !1, 1]], "after show on the re-created map");
   }), l("A-文字", "3,000 件を渡して例外にならず count が 3,000。上限（1 レイヤー・全体・レイヤー数・文字数・行数）を超えた分は数えない", async () => {
     const r = document.createElement(t);
     if (!r.supports("text-layer")) return;
@@ -792,7 +805,7 @@ function Ae(h) {
     }
     o(n.listTextLayers().length, P.layers, "layer count limit");
   }), l("A-機能", "未対応の Pro 固有の属性・プロパティはキーごとに 1 回警告して無視する", async (r) => {
-    const e = Fe.filter((n) => n.feature && !document.createElement(t).supports(n.feature));
+    const e = Ue.filter((n) => n.feature && !document.createElement(t).supports(n.feature));
     for (const n of e) {
       const i = r.mount({ bare: !0, connect: !1 }), c = O();
       try {
@@ -809,33 +822,33 @@ function Ae(h) {
     let i = 0;
     e.addEventListener("lifecycle:setting-loaded", () => i++);
     const c = e.parentElement;
-    c.removeChild(e), c.appendChild(e), await L(300), m(e.ready === n, "ready was replaced"), o(i, 0, "recreated"), o(typeof e.getTransparency(), "number", "the map is still usable");
+    c.removeChild(e), c.appendChild(e), await x(300), m(e.ready === n, "ready was replaced"), o(i, 0, "recreated"), o(typeof e.getTransparency(), "number", "the map is still usable");
   }), l("A-破棄", "DOM から外すと破棄し、置き直すと新しい ready で作り直す", async (r) => {
     const e = await r.mountReady(), n = e.ready, i = e.parentElement;
-    e.remove(), await L(50);
+    e.remove(), await x(50);
     let c;
     try {
       e.getTransparency();
     } catch (d) {
       c = d;
     }
-    m(Le(c), "methods still work after removal"), o(e.currentMapId, null, "currentMapId after removal"), i.appendChild(e), await L(0), m(e.ready !== n, "ready was not replaced"), await q(e.ready, s, "ready after re-append"), m(e.currentMapId !== null, "currentMapId after re-append");
+    m(xe(c), "methods still work after removal"), o(e.currentMapId, null, "currentMapId after removal"), i.appendChild(e), await x(0), m(e.ready !== n, "ready was not replaced"), await q(e.ready, s, "ready after re-append"), m(e.currentMapId !== null, "currentMapId after re-append");
   }), l("A-破棄", "付け直しても今の地図のまま（古い map-id から作り直さない）", async (r) => {
     const e = await r.mountReady({ attributes: { "map-id": a.initialMapId } });
-    await e.changeMap(a.otherMapId), await b(() => e.currentMapId === a.otherMapId, s, "map switched by changeMap()");
+    await e.changeMap(a.otherMapId), await M(() => e.currentMapId === a.otherMapId, s, "map switched by changeMap()");
     const n = e.parentElement;
-    e.remove(), await L(50), n.appendChild(e), await q(e.ready, s, "ready after re-append"), o(e.currentMapId, a.otherMapId, "currentMapId after re-append"), o(e.getAttribute("map-id"), a.otherMapId, "map-id attribute after re-append");
+    e.remove(), await x(50), n.appendChild(e), await q(e.ready, s, "ready after re-append"), o(e.currentMapId, a.otherMapId, "currentMapId after re-append"), o(e.getAttribute("map-id"), a.otherMapId, "map-id attribute after re-append");
   }), l("A-破棄", "破棄が決まった時点で ready が新しい Promise に替わり、付け直した直後も前の Promise を返さない", async (r) => {
     const e = await r.mountReady(), n = e.ready, i = e.parentElement;
-    e.remove(), await L(0);
+    e.remove(), await x(0);
     const c = e.ready;
     m(c !== n, "ready was not replaced when the element was disposed");
-    const d = /* @__PURE__ */ Symbol("pending"), u = await Promise.race([c.then(() => "resolved", () => "rejected"), L(20).then(() => d)]);
+    const d = /* @__PURE__ */ Symbol("pending"), u = await Promise.race([c.then(() => "resolved", () => "rejected"), x(20).then(() => d)]);
     o(u === d ? "pending" : u, "pending", "the new ready before re-append"), i.appendChild(e), m(e.ready === c, "ready was replaced again on re-append"), await q(e.ready, s, "ready after re-append"), m(e.appData !== null, "appData is null after the new ready resolved"), m(e.currentMapId !== null, "currentMapId is null after the new ready resolved");
   }), l("A-優先", "restoreSession の localStorage から restoreExtensionKeys も読む（期限内のみ）", async (r) => {
     let e = await r.mountReady();
-    const n = await b(() => e.getViewpoint(), s, "a viewpoint");
-    e.remove(), e = null, await L(50);
+    const n = await M(() => e.getViewpoint(), s, "a viewpoint");
+    e.remove(), e = null, await x(50);
     const c = ["epoch", "mapID", "x", "y", "zoom", "rotation", "transparency", "hideMarker", "hideLayer", "backgroundID", "conformanceExt"].map((u) => [u, localStorage.getItem(u)]);
     r.onCleanup(() => {
       for (const [u, y] of c)
@@ -854,14 +867,14 @@ function Ae(h) {
     });
     for (const u of e) localStorage.removeItem(u);
     let i = await r.mountReady({ attributes: { "restore-session": "" } });
-    await b(() => i.getViewpoint(), s, "a viewpoint");
+    await M(() => i.getViewpoint(), s, "a viewpoint");
     const c = N(i, "updateState", s, (u) => u.detail?.hideMarker === 1);
-    i.hideAllMarkers(), await c, o(localStorage.getItem("hideMarker"), "1", "localStorage.hideMarker after hideAllMarkers()"), i.remove(), i = null, await L(50);
+    i.hideAllMarkers(), await c, o(localStorage.getItem("hideMarker"), "1", "localStorage.hideMarker after hideAllMarkers()"), i.remove(), i = null, await x(50);
     const d = await r.mountReady({ attributes: { "restore-session": "" } });
-    o(d.initialRestore.hideMarker, 1, "initialRestore.hideMarker"), await b(() => d.state.hideMarker === 1, s, "state.hideMarker from the session");
-  }), M;
+    o(d.initialRestore.hideMarker, 1, "initialRestore.hideMarker"), await M(() => d.state.hideMarker === 1, s, "state.hideMarker from the session");
+  }), b;
 }
-class Qe {
+class et {
   constructor(t, a, s) {
     this.tag = t, this.fx = a, this.timeout = s;
     const p = document.createElement("div");
@@ -878,12 +891,12 @@ class Qe {
   }
   mount(t = {}) {
     const a = document.createElement(this.tag), s = { ...t.bare ? {} : this.fx.attributes || {}, ...t.attributes || {} }, p = { ...t.bare ? {} : this.fx.properties || {}, ...t.properties || {} };
-    for (const [f, w] of Object.entries(p)) a[f] = w;
-    for (const [f, w] of Object.entries(s)) a.setAttribute(f, w);
+    for (const [f, g] of Object.entries(p)) a[f] = g;
+    for (const [f, g] of Object.entries(s)) a.setAttribute(f, g);
     if (t.record) {
       const f = [];
       this.#t.set(a, f);
-      for (const w of t.record) a.addEventListener(w, (v) => f.push(v));
+      for (const g of t.record) a.addEventListener(g, (v) => f.push(v));
     }
     return t.connect !== !1 && this.#e.appendChild(a), a;
   }
@@ -903,29 +916,29 @@ class Qe {
     this.#n = [];
   }
 }
-function pt(h, t) {
-  const a = Ae(h), s = [...new Set(a.map((p) => p.group))];
+function ht(h, t) {
+  const a = ke(h), s = [...new Set(a.map((p) => p.group))];
   t.describe(`layer A conformance (${h.implementation})`, () => {
     for (const p of s)
       t.describe(p, () => {
-        for (const f of a.filter((w) => w.group === p))
+        for (const f of a.filter((g) => g.group === p))
           t.it(f.name, () => f.run(), (h.timeout ?? 3e4) * 3);
       });
   });
 }
-async function ht(h, t) {
+async function mt(h, t) {
   const a = [];
-  for (const s of Ae(h)) {
+  for (const s of ke(h)) {
     const p = Date.now();
     let f;
     try {
       await s.run(), f = { group: s.group, name: s.name, ok: !0, ms: Date.now() - p };
-    } catch (w) {
+    } catch (g) {
       f = {
         group: s.group,
         name: s.name,
         ok: !1,
-        error: w instanceof Error ? `${w.name}: ${w.message}` : String(w),
+        error: g instanceof Error ? `${g.name}: ${g.message}` : String(g),
         ms: Date.now() - p
       };
     }
@@ -933,7 +946,7 @@ async function ht(h, t) {
   }
   return a;
 }
-class et {
+class tt {
   // Map の挿入順が「足した順」。同じ id の置き換えは位置を変えない
   #n = /* @__PURE__ */ new Map();
   // 隠している id の集まり（レイヤーが在るかどうかと別に持つ）
@@ -965,7 +978,7 @@ class et {
   }
   /** state.hideTextLayer の値（「,」でつないだ文字列。空なら ""）。 */
   hiddenValue() {
-    return Ue(this.#t);
+    return He(this.#t);
   }
   /** 隠している id が 1 つでも在るか。 */
   get hasHidden() {
@@ -996,7 +1009,7 @@ class et {
       try {
         this.#p(t, a);
       } catch (s) {
-        this.#d(`${this.#o}: setTextLayer("${t}") ignored: the argument could not be read (${tt(s)}).`);
+        this.#d(`${this.#o}: setTextLayer("${t}") ignored: the argument could not be read (${at(s)}).`);
       }
   }
   #p(t, a) {
@@ -1009,14 +1022,14 @@ class et {
     }
     let p = 0;
     for (const v of this.#n.values()) v.id !== t && (p += v.items.length);
-    const f = He(t, a, P.items - p);
+    const f = qe(t, a, P.items - p);
     if (!f) {
       this.#d(`${this.#o}: setTextLayer("${t}") ignored: the second argument must be an object.`);
       return;
     }
     this.#g(t, f.report), this.#n.set(t, f.layer);
-    let w = !1;
-    !s && f.hide && (this.#e.add(t), this.#t.has(t) || (w = this.#i("setTextLayer", t))), this.#c({ layers: !0, hidden: w });
+    let g = !1;
+    !s && f.hide && (this.#e.add(t), this.#t.has(t) || (g = this.#i("setTextLayer", t))), this.#c({ layers: !0, hidden: g });
   }
   /** removeTextLayer。在れば true。隠した状態の覚えも消す。 */
   remove(t) {
@@ -1040,7 +1053,7 @@ class et {
     this.#a = !0;
     let a = !1, s = !1;
     try {
-      const p = qe(t);
+      const p = Ye(t);
       s = p.dropped;
       for (const f of p.ids)
         if (!(this.#e.has(f) || this.#t.has(f))) {
@@ -1066,8 +1079,8 @@ class et {
     ));
   }
   #y(t, a) {
-    return Ye(a) ? !0 : (this.#d(
-      `${this.#o}: ${t}() ignored: the layer id must match ${String(Ge)}.`
+    return Ge(a) ? !0 : (this.#d(
+      `${this.#o}: ${t}() ignored: the layer id must match ${String(We)}.`
     ), !1);
   }
   #g(t, a) {
@@ -1079,47 +1092,47 @@ class et {
     ), s.length > 0 && this.#d(`${this.#o}: setTextLayer("${t}"): ${s.join("; ")}.`);
   }
 }
-function tt(h) {
+function at(h) {
   try {
     return h instanceof Error ? h.message : String(h);
   } catch {
     return "error";
   }
 }
-const G = 20037508342789244e-9, H = (h, t) => [
-  h * G / 180,
-  Math.log(Math.tan((90 + t) * Math.PI / 360)) / (Math.PI / 180) * (G / 180)
-], oe = (h, t) => [
-  h / G * 180,
-  180 / Math.PI * (2 * Math.atan(Math.exp(t / G * 180 * Math.PI / 180)) - Math.PI / 2)
-], ce = (h) => 2 * G / (256 * Math.pow(2, h)), at = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+const W = 20037508342789244e-9, H = (h, t) => [
+  h * W / 180,
+  Math.log(Math.tan((90 + t) * Math.PI / 360)) / (Math.PI / 180) * (W / 180)
+], ce = (h, t) => [
+  h / W * 180,
+  180 / Math.PI * (2 * Math.atan(Math.exp(t / W * 180 * Math.PI / 180)) - Math.PI / 2)
+], le = (h) => 2 * W / (256 * Math.pow(2, h)), nt = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#cfd8e3"/></svg>'
-)}`, nt = [24, 36], ke = (h) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+)}`, it = [24, 36], Ee = (h) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="36" viewBox="0 0 24 36"><path d="M12 35C12 35 1 20 1 12A11 11 0 0 1 23 12C23 20 12 35 12 35Z" fill="${h ? "#d32f2f" : "#2e7d32"}" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#fff"/></svg>`
-)}`, it = ke(!1), rt = ke(!0);
-function Ee(h) {
+)}`, rt = Ee(!1), st = Ee(!0);
+function Se(h) {
   const t = { ...h };
   return t.lnglat || (t.lnglat = [t.lng ?? t.longitude, t.lat ?? t.latitude]), delete t.lng, delete t.lat, delete t.longitude, delete t.latitude, t;
 }
-function Se(h) {
+function De(h) {
   for (const t of h.pois)
     t.id || (t.id = `${h.id}_${h.__nextId++}`), t.namespaceID || (t.namespaceID = `${t.id}`);
 }
-function xe(h, t, a) {
+function Me(h, t, a) {
   const s = Array.isArray(t) ? { pois: t } : t && typeof t == "object" ? { ...t } : {}, p = Array.isArray(s.pois) ? s.pois : [], f = {
     ...s,
     id: h,
     namespaceID: h,
     name: s.name ?? a,
-    pois: p.filter((w) => w && typeof w == "object").map((w) => Ee(w)),
+    pois: p.filter((g) => g && typeof g == "object").map((g) => Se(g)),
     __nextId: 0
   };
-  return Se(f), f;
+  return De(f), f;
 }
-function st(h) {
-  return typeof h == "string" ? { mapID: h, label: h, isBasemap: !0, thumbnail: at } : h && typeof h == "object" && typeof h.mapID == "string" ? { ...h } : null;
+function ot(h) {
+  return typeof h == "string" ? { mapID: h, label: h, isBasemap: !0, thumbnail: nt } : h && typeof h == "object" && typeof h.mapID == "string" ? { ...h } : null;
 }
-class ot extends EventTarget {
+class ct extends EventTarget {
   waitReady;
   appid;
   appData = null;
@@ -1176,8 +1189,8 @@ class ot extends EventTarget {
       }, a.transparency = parseFloat(localStorage.getItem("transparency") || "0"), a.hideMarker = parseInt(localStorage.getItem("hideMarker") || "0", 10), a.hideLayer = localStorage.getItem("hideLayer") || void 0, a.hideTextLayer = localStorage.getItem("hideTextLayer") || void 0, Array.isArray(t))
         for (const f of t) {
           if (typeof f != "string" || f in a) continue;
-          const w = localStorage.getItem(f);
-          w !== null && (a[f] = w);
+          const g = localStorage.getItem(f);
+          g !== null && (a[f] = g);
         }
     } catch {
     }
@@ -1201,13 +1214,13 @@ class ot extends EventTarget {
       s = await v.json();
     }
     this.appData = { ...await s }, await this.#h("setting-loaded", a), await this.#h("appdata-ready", a), await this.#h("ui-configure", a), await this.#h("core-dom-ready", a), await this.#h("ui-dom-ready", a);
-    const f = (Array.isArray(this.appData.sources) ? this.appData.sources : []).map(st);
+    const f = (Array.isArray(this.appData.sources) ? this.appData.sources : []).map(ot);
     this.sources = f.filter((v) => !!v && v.usable !== !1), this.#r(
       "sourceLoaded",
       f.map((v) => ({ mapID: v?.mapID ?? null, usable: !!v && v.usable !== !1 }))
     );
-    const w = Array.isArray(this.appData.pois) ? this.appData.pois : [];
-    if (this.#i.set("main", xe("main", { pois: w, hide: !1 }, this.appData.appName ?? "main")), this.sources.length > 0) {
+    const g = Array.isArray(this.appData.pois) ? this.appData.pois : [];
+    if (this.#i.set("main", Me("main", { pois: g, hide: !1 }, this.appData.appName ?? "main")), this.sources.length > 0) {
       const v = this.initialRestore, E = (v.mapID && this.#f(v.mapID) ? v.mapID : void 0) ?? (this.appData.startFrom && this.#f(this.appData.startFrom) ? this.appData.startFrom : void 0) ?? this.sources[this.sources.length - 1].mapID;
       await this.changeMap(E, v);
     }
@@ -1221,7 +1234,7 @@ class ot extends EventTarget {
     return t ? this.sources.find((a) => a.mapID === t) : void 0;
   }
   #A() {
-    const [t, a] = oe(this.#e[0], this.#e[1]);
+    const [t, a] = ce(this.#e[0], this.#e[1]);
     return {
       x: this.#e[0],
       y: this.#e[1],
@@ -1246,7 +1259,7 @@ class ot extends EventTarget {
   pixelToLngLat(t, a) {
     const s = this.#w();
     if (!s) return null;
-    const p = ce(this.#a), f = this.#e[0] + (t - s.width / 2) * p, w = this.#e[1] - (a - s.height / 2) * p, [v, E] = oe(f, w);
+    const p = le(this.#a), f = this.#e[0] + (t - s.width / 2) * p, g = this.#e[1] - (a - s.height / 2) * p, [v, E] = ce(f, g);
     return { longitude: v, latitude: E };
   }
   // ---- 旧クラスと同じ 46 のメソッド ----
@@ -1277,10 +1290,10 @@ class ot extends EventTarget {
   async lngLatToClientPoint(t, a) {
     const s = this.#w();
     if (!s || !this.#t) return;
-    const [p, f] = H(t, a), w = ce(this.#a);
+    const [p, f] = H(t, a), g = le(this.#a);
     return {
-      x: s.left + s.width / 2 + (p - this.#e[0]) / w,
-      y: s.top + s.height / 2 - (f - this.#e[1]) / w
+      x: s.left + s.width / 2 + (p - this.#e[0]) / g,
+      y: s.top + s.height / 2 - (f - this.#e[1]) / g
     };
   }
   selectMarker(t) {
@@ -1292,7 +1305,7 @@ class ot extends EventTarget {
   /** iconAnimation の決まり方（POI 自身 → POI のレイヤー。契約の resolveIconAnimation。模擬には iconTemplate が無い）を載せた複製。 */
   #x(t, a) {
     if (!this.iconAnimation) return t;
-    const s = { ...t }, p = We(s.iconAnimation, void 0, a.iconAnimation);
+    const s = { ...t }, p = Ze(s.iconAnimation, void 0, a.iconAnimation);
     return p === void 0 ? delete s.iconAnimation : s.iconAnimation = p, s;
   }
   #M(t) {
@@ -1316,8 +1329,8 @@ class ot extends EventTarget {
   addMarker(t, a = "main") {
     const s = this.#i.get(a);
     if (!s) return;
-    const p = Ee(t);
-    return s.pois.push(p), Se(s), this.#v(), p.namespaceID;
+    const p = Se(t);
+    return s.pois.push(p), De(s), this.#v(), p.namespaceID;
   }
   removeMarker(t) {
     for (const a of this.#i.values()) {
@@ -1355,7 +1368,7 @@ class ot extends EventTarget {
     return this.#i.get(t);
   }
   addPoiLayer(t, a) {
-    this.#i.has(t) || t === "main" || this.#i.set(t, xe(t, a, t));
+    this.#i.has(t) || t === "main" || this.#i.set(t, Me(t, a, t));
   }
   removePoiLayer(t) {
     t !== "main" && this.#i.delete(t);
@@ -1422,8 +1435,8 @@ class ot extends EventTarget {
     this.#t = s;
     const f = s.homePosition ?? this.appData?.homePosition ?? [139.7, 35.7];
     if (p && (this.#e = H(f[0], f[1]), this.#a = s.defaultZoom ?? this.appData?.defaultZoom ?? 14), a.position && typeof a.position.x == "number" && typeof a.position.y == "number" && (this.#e = [a.position.x, a.position.y], typeof a.position.zoom == "number" && a.position.zoom > 0 && (this.#a = a.position.zoom)), this.requestUpdateState({ mapID: s.mapID }), this.#r("mapChanged", this.getMapMeta(s.mapID)), this.setTransparency(a.transparency ?? this.getTransparency()), a.hideLayer) {
-      for (const w of a.hideLayer.split(",")) {
-        const v = this.#i.get(w);
+      for (const g of a.hideLayer.split(",")) {
+        const v = this.#i.get(g);
         v && (v.hide = !0);
       }
       this.#L();
@@ -1504,7 +1517,7 @@ class ot extends EventTarget {
   tapAt(t, a) {
     const s = this.#w();
     if (!s || !this.#t || this.#g) return;
-    const p = ce(this.#a), f = !!this.stateBuffer.hideMarker, w = [];
+    const p = le(this.#a), f = !!this.stateBuffer.hideMarker, g = [];
     if (!f) {
       for (const T of this.#i.values())
         if (!T.hide)
@@ -1512,11 +1525,11 @@ class ot extends EventTarget {
             const k = D.lnglat;
             if (!Array.isArray(k) || !Number.isFinite(k[0]) || !Number.isFinite(k[1])) continue;
             const [R, J] = H(k[0], k[1]), j = s.left + s.width / 2 + (R - this.#e[0]) / p, I = s.top + s.height / 2 - (J - this.#e[1]) / p, B = t - j, A = a - I;
-            Math.abs(B) <= nt[0] / 2 && A <= 0 && A >= -36 && w.push(this.#x(D, T));
+            Math.abs(B) <= it[0] / 2 && A <= 0 && A >= -36 && g.push(this.#x(D, T));
           }
     }
-    if (w.length > 0) {
-      this.#r("clickMarker", w[0]), this.#r("clickMarkers", w);
+    if (g.length > 0) {
+      this.#r("clickMarker", g[0]), this.#r("clickMarkers", g);
       return;
     }
     const v = this.#k(t, a, s, p);
@@ -1524,10 +1537,10 @@ class ot extends EventTarget {
       this.#r("clickText", v);
       return;
     }
-    const E = this.#e[0] + (t - s.left - s.width / 2) * p, M = this.#e[1] - (a - s.top - s.height / 2) * p;
-    this.#r("clickMapXy", [E, M]), this.#r("clickMapMerc", [E, M]);
-    const [l, g] = oe(E, M);
-    this.#r("clickMap", { longitude: l, latitude: g });
+    const E = this.#e[0] + (t - s.left - s.width / 2) * p, b = this.#e[1] - (a - s.top - s.height / 2) * p;
+    this.#r("clickMapXy", [E, b]), this.#r("clickMapMerc", [E, b]);
+    const [l, w] = ce(E, b);
+    this.#r("clickMap", { longitude: l, latitude: w });
   }
   /**
    * 押した点にある、押せる文字（clickable）の { layer, id }。模擬は文字を描かないので、箱は大きさの見積もり
@@ -1538,14 +1551,14 @@ class ot extends EventTarget {
   #k(t, a, s, p) {
     const f = this.textHost;
     if (!f || !this.#t) return null;
-    const w = f.hidden();
+    const g = f.hidden();
     for (const v of f.layers())
-      if (!w.has(v.id) && !(v.mapID !== void 0 && v.mapID !== this.#t.mapID) && fe(v, this.#a))
+      if (!g.has(v.id) && !(v.mapID !== void 0 && v.mapID !== this.#t.mapID) && ge(v, this.#a))
         for (const E of v.items) {
-          if (!E.clickable || !E.lnglat || E.x !== void 0 || !fe(E, this.#a)) continue;
-          const [M, l] = H(E.lnglat[0], E.lnglat[1]), g = t - (s.left + s.width / 2 + (M - this.#e[0]) / p), T = a - (s.top + s.height / 2 - (l - this.#e[1]) / p), D = E.text.split(`
-`), k = le, R = Math.max(...D.map((j) => Array.from(j).length)) * v.size + k.paddingX * 2, J = D.length * Math.round(v.size * 1.3) + k.paddingY * 2;
-          if (Math.abs(g) <= R / 2 && T <= -k.anchorGap && T >= -k.anchorGap - J) return { layer: v.id, id: E.id };
+          if (!E.clickable || !E.lnglat || E.x !== void 0 || !ge(E, this.#a)) continue;
+          const [b, l] = H(E.lnglat[0], E.lnglat[1]), w = t - (s.left + s.width / 2 + (b - this.#e[0]) / p), T = a - (s.top + s.height / 2 - (l - this.#e[1]) / p), D = E.text.split(`
+`), k = de, R = Math.max(...D.map((j) => Array.from(j).length)) * v.size + k.paddingX * 2, J = D.length * Math.round(v.size * 1.3) + k.paddingY * 2;
+          if (Math.abs(w) <= R / 2 && T <= -k.anchorGap && T >= -k.anchorGap - J) return { layer: v.id, id: E.id };
         }
     return null;
   }
@@ -1589,35 +1602,35 @@ class ot extends EventTarget {
     this.requestUpdateState({ hideLayer: t.join(",") });
   }
 }
-const De = /* @__PURE__ */ new WeakMap(), Me = /* @__PURE__ */ new WeakMap();
+const Pe = /* @__PURE__ */ new WeakMap(), be = /* @__PURE__ */ new WeakMap();
 function F(h) {
-  let t = Me.get(h);
+  let t = be.get(h);
   if (!t) {
-    const a = new et({
+    const a = new tt({
       label: `<${h.localName}>`,
       onChange: (s) => {
-        s.hidden && pe(h)?.requestUpdateState({ hideTextLayer: a.hiddenValue() });
+        s.hidden && he(h)?.requestUpdateState({ hideTextLayer: a.hiddenValue() });
       }
     });
-    t = a, Me.set(h, t);
+    t = a, be.set(h, t);
   }
   return t;
 }
-const de = /* @__PURE__ */ new WeakMap();
-function mt(h) {
-  return Object.fromEntries([...de.get(h) ?? []].map(([t, a]) => [t, [...a]]));
+const pe = /* @__PURE__ */ new WeakMap();
+function ut(h) {
+  return Object.fromEntries([...pe.get(h) ?? []].map(([t, a]) => [t, [...a]]));
 }
-function pe(h) {
-  return De.get(h)?.() ?? null;
+function he(h) {
+  return Pe.get(h)?.() ?? null;
 }
-function ct(h = {}) {
+function lt(h = {}) {
   const t = h.implementation ?? "core", a = h.version ?? "0.0.0-mock", s = Object.freeze({
-    ...Ie(t),
+    ...Te(t),
     ...Object.fromEntries(
-      Object.entries(h.features ?? {}).filter(([, M]) => typeof M == "boolean")
+      Object.entries(h.features ?? {}).filter(([, b]) => typeof b == "boolean")
     )
-  }), p = s["display-mode"] === !0, f = s["text-layer"] === !0, w = s["icon-animation"] === !0;
-  class v extends Ke {
+  }), p = s["display-mode"] === !0, f = s["text-layer"] === !0, g = s["icon-animation"] === !0;
+  class v extends Xe {
     implementation = t;
     version = a;
     #n = [];
@@ -1629,30 +1642,30 @@ function ct(h = {}) {
       if (super(), this.addEventListener("pointerdown", (l) => {
         l.pointerType === "mouse" && l.button !== 0 || (this.#s = { pointerId: l.pointerId, x: l.clientX, y: l.clientY, t: l.timeStamp });
       }), this.addEventListener("pointerup", (l) => {
-        const g = this.#s;
-        if (this.#s = null, !g || g.pointerId !== l.pointerId || Math.hypot(l.clientX - g.x, l.clientY - g.y) >= 9 || l.timeStamp - g.t > 250) return;
+        const w = this.#s;
+        if (this.#s = null, !w || w.pointerId !== l.pointerId || Math.hypot(l.clientX - w.x, l.clientY - w.y) >= 9 || l.timeStamp - w.t > 250) return;
         const T = this.currentImplementation();
         T && this.isImplementationReady() && T.tapAt(l.clientX, l.clientY);
       }), typeof this.attachShadow == "function") {
-        const l = this.attachShadow({ mode: "closed" }), g = document.createElement("div");
-        g.style.cssText = "font:12px system-ui;color:#555;padding:4px;", g.textContent = "maplat-app (mock)", l.appendChild(g), this.#t = g;
+        const l = this.attachShadow({ mode: "closed" }), w = document.createElement("div");
+        w.style.cssText = "font:12px system-ui;color:#555;padding:4px;", w.textContent = "maplat-app (mock)", l.appendChild(w), this.#t = w;
       }
-      De.set(this, () => this.currentImplementation());
+      Pe.set(this, () => this.currentImplementation());
     }
     features() {
       return s;
     }
     forwardedEvents() {
-      const l = Ze.filter((g) => s[g.feature] === !0).map((g) => g.event);
-      return l.length > 0 ? [...ge, ...l] : ge;
+      const l = Ke.filter((w) => s[w.feature] === !0).map((w) => w.event);
+      return l.length > 0 ? [...we, ...l] : we;
     }
     createImplementation(l) {
-      const g = new ot(l);
-      if (g.envelopes = this.#n, g.iconAnimation = w, f) {
+      const w = new ct(l);
+      if (w.envelopes = this.#n, w.iconAnimation = g, f) {
         const T = F(this);
-        g.textHost = { layers: () => T.layers, hidden: () => T.hiddenIds() };
+        w.textHost = { layers: () => T.layers, hidden: () => T.hiddenIds() };
       }
-      return p && typeof l.values.displayMode == "string" && (g.displayMode = l.values.displayMode), g.onMove = (T) => {
+      return p && typeof l.values.displayMode == "string" && (w.displayMode = l.values.displayMode), w.onMove = (T) => {
         if (T === "start") {
           this.#e && clearTimeout(this.#e), this.#a || (this.#a = !0, this.dispatchLayerAEvent("moveStart", {}));
           return;
@@ -1660,42 +1673,42 @@ function ct(h = {}) {
         this.#e && clearTimeout(this.#e), this.#e = setTimeout(() => {
           this.#e = void 0, this.#a && (this.#a = !1, this.dispatchLayerAEvent("moveEnd", this.viewpoint));
         }, 150);
-      }, g;
+      }, w;
     }
     onImplementationReady(l) {
       if (!f) return;
-      const g = F(this);
-      g.seed(l.initialRestore.hideTextLayer), g.hasHiddenState && l.requestUpdateState({ hideTextLayer: g.hiddenValue() });
+      const w = F(this);
+      w.seed(l.initialRestore.hideTextLayer), w.hasHiddenState && l.requestUpdateState({ hideTextLayer: w.hiddenValue() });
     }
-    onImplementationEvent(l, g) {
-      l === "mapChanged" && this.#t && (this.#t.textContent = `maplat-app (mock): ${g?.mapID ?? "-"}`);
+    onImplementationEvent(l, w) {
+      l === "mapChanged" && this.#t && (this.#t.textContent = `maplat-app (mock): ${w?.mapID ?? "-"}`);
     }
     onImplementationDetached(l) {
       this.#e && clearTimeout(this.#e), this.#a = !1;
     }
-    applyRuntimeChanges(l, g, T) {
-      if (p && g.has("displayMode")) {
+    applyRuntimeChanges(l, w, T) {
+      if (p && w.has("displayMode")) {
         const D = T("displayMode", void 0, "maplat");
         D !== l.displayMode && (l.displayMode = D, l.fire("modechange", { mode: D }));
       }
     }
     listMaps() {
       const l = this.currentImplementation();
-      return l ? l.sources.map((g) => ({
-        mapID: g.mapID,
-        label: g.label ?? g.mapID,
-        thumbnail: g.thumbnail ?? null,
-        isBasemap: !!g.isBasemap,
-        isOldMap: !!g.isOldMap,
-        isOverlay: !!g.isOverlay,
-        hasEnvelope: Array.isArray(g.envelope) && g.envelope.length >= 3,
-        cacheEnable: !!g.cacheEnable
+      return l ? l.sources.map((w) => ({
+        mapID: w.mapID,
+        label: w.label ?? w.mapID,
+        thumbnail: w.thumbnail ?? null,
+        isBasemap: !!w.isBasemap,
+        isOldMap: !!w.isOldMap,
+        isOverlay: !!w.isOverlay,
+        hasEnvelope: Array.isArray(w.envelope) && w.envelope.length >= 3,
+        cacheEnable: !!w.cacheEnable
       })) : [];
     }
     setEnvelopes(l) {
       this.#n = Array.isArray(l) ? l.map((T) => ({ ...T })) : [];
-      const g = this.currentImplementation();
-      g && (g.envelopes = this.#n);
+      const w = this.currentImplementation();
+      w && (w.envelopes = this.#n);
     }
     getMapEnvelope(l) {
       const T = this.currentImplementation()?.sources.find((D) => D.mapID === l);
@@ -1709,67 +1722,67 @@ function ct(h = {}) {
       this.requireImplementation("zoomBy").zoomBy(l);
     }
     getDefaultPinIcon(l = !1) {
-      return l ? rt : it;
+      return l ? st : rt;
     }
   }
   const E = {
-    setDisplayMode(M) {
-      const l = pe(this);
+    setDisplayMode(b) {
+      const l = he(this);
       if (!l)
         throw new DOMException("<maplat-app>.setDisplayMode(): the map is not created yet.", "InvalidStateError");
-      return l.displayMode !== M && (l.displayMode = M, l.fire("modechange", { mode: M })), Promise.resolve();
+      return l.displayMode !== b && (l.displayMode = b, l.fire("modechange", { mode: b })), Promise.resolve();
     },
     getDisplayMode() {
-      const M = pe(this);
-      return M ? M.displayMode : null;
+      const b = he(this);
+      return b ? b.displayMode : null;
     },
-    setExtraAttributions(M, l) {
-      const g = de.get(this) ?? /* @__PURE__ */ new Map();
-      de.set(this, g);
+    setExtraAttributions(b, l) {
+      const w = pe.get(this) ?? /* @__PURE__ */ new Map();
+      pe.set(this, w);
       const T = Array.isArray(l) ? l.filter((D) => typeof D == "string") : [];
-      T.length > 0 ? g.set(String(M), T) : g.delete(String(M));
+      T.length > 0 ? w.set(String(b), T) : w.delete(String(b));
     },
     // 文字のレイヤー: 模擬は描かない。登録簿（作り直しても残る）と状態・クリックの当たりだけを真似る
-    setTextLayer(M, l) {
-      F(this).set(M, l);
+    setTextLayer(b, l) {
+      F(this).set(b, l);
     },
-    removeTextLayer(M) {
-      return F(this).remove(M);
+    removeTextLayer(b) {
+      return F(this).remove(b);
     },
-    showTextLayer(M) {
-      F(this).show(M);
+    showTextLayer(b) {
+      F(this).show(b);
     },
-    hideTextLayer(M) {
-      F(this).hide(M);
+    hideTextLayer(b) {
+      F(this).hide(b);
     },
     listTextLayers() {
       return F(this).list();
     }
   };
-  for (const { method: M, feature: l } of Te)
-    s[l] === !0 && Object.defineProperty(v.prototype, M, {
+  for (const { method: b, feature: l } of Ae)
+    s[l] === !0 && Object.defineProperty(v.prototype, b, {
       configurable: !0,
       writable: !0,
-      value: E[M]
+      value: E[b]
     });
   return v;
 }
-function ut(h = be, t = {}) {
+function yt(h = Ie, t = {}) {
   const a = typeof customElements < "u" ? customElements.get(h) : void 0;
   if (a)
-    return we(a, h, "the mock layer A"), a;
-  const s = ct(t);
-  return we(s, h, "the mock layer A"), s;
+    return ve(a, h, "the mock layer A"), a;
+  const s = lt(t);
+  return ve(s, h, "the mock layer A"), s;
 }
 export {
-  K as ConformanceError,
-  ot as MockLayerAApp,
-  Ae as createLayerAConformanceCases,
-  ct as createMockMaplatAppClass,
-  ut as defineMockMaplatApp,
-  mt as getMockExtraAttributions,
-  pe as getMockLayerAController,
-  pt as runLayerAConformance,
-  ht as runLayerAConformanceInPage
+  X as ConformanceError,
+  ct as MockLayerAApp,
+  ke as createLayerAConformanceCases,
+  lt as createMockMaplatAppClass,
+  yt as defineMockMaplatApp,
+  ut as getMockExtraAttributions,
+  he as getMockLayerAController,
+  ht as runLayerAConformance,
+  mt as runLayerAConformanceInPage
 };
 //# sourceMappingURL=maplat_core_conformance.js.map
