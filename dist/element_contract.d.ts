@@ -991,11 +991,33 @@ export interface IconAnimationSpec {
     color?: string;
 }
 /**
- * POI・POI のレイヤーに書く値。文字列は `{ type }` の略。`false` は「動かさない」（レイヤーの指定を打ち消す）。
+ * コマ送りの画像（スプライト）。ピンの画像（`icon`・`selectedIcon`）を、同じ大きさのコマを左上から右へ・上から下へ
+ * 並べた 1 枚として読み、コマを順に出す。画像の大きさは、幅 `columns × width`・高さ `行の数 × height` ちょうど
+ * （合わない画像は、コマに切らずに 1 枚の画像として出す）。
+ */
+export interface IconSpriteSpec {
+    type: "sprite";
+    /** 1 コマの幅（画像の px。そのまま画面の px になる） */
+    width: number;
+    /** 1 コマの高さ（画像の px） */
+    height: number;
+    /** コマの数 */
+    frames: number;
+    /** 横に並べたコマの数（既定は frames。1 列に並べた画像） */
+    columns?: number;
+    /** 1 秒に送るコマの数（0〜20。既定は ICON_ANIMATION.sprite.defaultFps。0 は 1 コマ目で止める） */
+    fps?: number;
+    /** いつ動かすか。"always"（既定）・"selected"（選んでいる間だけ。ほかの間は 1 コマ目） */
+    when?: "always" | "selected";
+}
+/** 既定を埋めた値（normalizeIconAnimation の戻り値）。 */
+export type NormalizedIconAnimation = Required<IconAnimationSpec> | Required<IconSpriteSpec>;
+/**
+ * POI・POI のレイヤーに書く値。文字列は `{ type }` の略（sprite は略せない）。`false` は「動かさない」（レイヤーの指定を打ち消す）。
  * 値の決まり方は近い順に 1 つ: POI 自身 → iconTemplate の出力 → POI のレイヤー（resolveIconAnimation）。
  * 知らない type（後の版の効果）の文字列も、値としては通す（実装が読めなければ動かさない）。
  */
-export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
+export type IconAnimationValue = IconAnimationType | IconAnimationSpec | IconSpriteSpec | false;
 /**
  * 動きの取り決め。実装（OpenLayers 版の Core・有償版）が同じ動きに揃えるための定数で、値は版で変わりうる
  * （実装は版ごとにこの表を読む。画素までの一致は求めない）。時刻は stepMs ごとに丸めた「段」で扱う。
@@ -1003,6 +1025,7 @@ export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
  * stepMs: 1 段の長さ ms（1 秒 20 段）。pulse: 大きさが脈打つ（錨を軸に maxScale 倍）。
  * bounce: 上へ跳ねて休む（周期の前半だけ動く）。ripple: 足元から輪が広がる（半径・太さは画面の px。
  * casingColor・casingWidth: 色の線の下に同じ不透明度で描く縁取り。still: 動きを減らす設定のとき残す止まった輪）。
+ * sprite: コマ送り（defaultFps: fps を省いたとき。maxFps: 上限で、1 段に 1 コマ。maxFrames・maxSize: コマの数・1 コマの辺の上限）。
  */
 export declare const ICON_ANIMATION: Readonly<{
     stepMs: 50;
@@ -1028,20 +1051,37 @@ export declare const ICON_ANIMATION: Readonly<{
             opacity: 0.6;
         }>;
     }>;
+    sprite: Readonly<{
+        defaultFps: 10;
+        maxFps: 20;
+        maxFrames: 1000;
+        maxSize: 1024;
+    }>;
 }>;
 /**
  * iconAnimation として「在る」値か。false・空でない文字列・空でない文字列の type を持つ物を通す（知らない type も値）。
  * 数・配列・null・空の文字列・type の無い物は「無い」として、決まり方は次の段を見る。
  */
 export declare function isIconAnimationValue(v: unknown): v is IconAnimationValue;
+/** 画像の大きさが、sprite のコマの並べ方とちょうど合うか。合わない画像は、コマに切らずに 1 枚の画像として描く。 */
+export declare function iconSpriteFits(sprite: Required<IconSpriteSpec>, imageWidth: number, imageHeight: number): boolean;
+/** frame 番目（0 から）のコマの、画像の中の四角。 */
+export declare function iconSpriteRect(sprite: Required<IconSpriteSpec>, frame: number): {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+};
 /**
  * 値を読んで既定を埋める。動かさない（false・形が合わない・知らない type・知らない when）なら undefined。例外は投げない。
- * 知らない type は、1 種類につき 1 回だけ警告する。
+ * 知らない type・コマの大きさや数の読めない sprite は、1 種類につき 1 回だけ警告する。
  */
-export declare function normalizeIconAnimation(value: unknown): Required<IconAnimationSpec> | undefined;
+export declare function normalizeIconAnimation(value: unknown): NormalizedIconAnimation | undefined;
 /**
  * iconAnimation の決まり方（近い順に 1 つ）。POI 自身（false も値）→ iconTemplate の出力 → POI のレイヤー。
  * 「無い」値（undefined・null・数・空の文字列・type の無い物）は次の段へ進む。知らない type は値（その POI は動かさない）。見つからなければ undefined。
+ * false が下の段の sprite を打ち消すときは、コマの並べ方を残して `fps: 0`（1 コマ目で止める）にする
+ * （false のままだと、コマを並べた画像の全体がピンとして出てしまう）。
  * 実装（Core の createIconSet・模擬・有償版）は、必ずこの関数で決める。
  */
 export declare function resolveIconAnimation(own: unknown, fromTemplate: unknown, fromLayer: unknown): IconAnimationValue | undefined;
@@ -1058,7 +1098,9 @@ export interface IconAnimationPose {
         radius: number;
         opacity: number;
     };
+    /** 出すコマ（0 から。sprite だけ）。画像の中の四角は iconSpriteRect */
+    frame?: number;
 }
-/** ある段での姿。動きを減らす設定のときは still に true を渡す（pulse・bounce は止まったピン、ripple は止まった輪）。 */
-export declare function iconAnimationPose(animation: Required<IconAnimationSpec>, step: number, still?: boolean): IconAnimationPose;
+/** ある段での姿。動きを減らす設定のときは still に true を渡す（pulse・bounce は止まったピン、ripple は止まった輪、sprite は 1 コマ目）。 */
+export declare function iconAnimationPose(animation: NormalizedIconAnimation, step: number, still?: boolean): IconAnimationPose;
 export {};
