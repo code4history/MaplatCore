@@ -142,8 +142,21 @@ export interface PullBackView {
  */
 export declare function pullBackInside(app: OutsidePoisApp, view: PullBackView): void;
 /**
+ * 古地図（前面）の中心を、背面の地図の中心がちょうど `merc` になる位置へ決める。
+ *
+ * 紙の外では、メルカトル → 前面の座標の写像と、前面の座標 → メルカトルの写像（背面の地図の
+ * 中心はこちらで決まる）が厳密な逆にならない。POI の地点をそのまま前面の座標へ写して中心に
+ * すると、背面の中心が POI から離れることがある（紙の縁の外で数百 m）。しかも、その食い違いは
+ * 場所によって傾きが違い、差を目標へ足し戻すだけでは行ったり来たりして収まらない。
+ * そこで、写して戻した地点と `merc` の差が 0.1 px 以内になるまで、差の勾配（数値微分）を使って
+ * 目標を求め直す。収まらなかったときは、いちばん差の小さかった中心を返す。
+ * 前面の座標系が変換に使えない（変換が無い・背面が無い）ときは undefined。
+ */
+export declare function frontCenterForMerc(app: OutsidePoisApp, merc: number[]): Promise<number[] | undefined>;
+/**
  * 範囲外の POI を中心に据える。
- * 前面が古地図なら経緯度で視点を決め（今の selectMarker と同じ道）、
+ * 前面が古地図なら、背面の地図の中心が POI の地点にぴったり来るよう前面の中心を決め
+ * （frontCenterForMerc。決められない地図は経緯度で視点を決める従来の道）、
  * 前面がメルカトルの地図（TMS・基本地図）なら前面のメルカトルをそのまま中心にする。
  */
 export declare function centerOnOutsidePoi(app: OutsidePoisApp, merc: number[]): void;
