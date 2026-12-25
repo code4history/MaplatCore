@@ -9,13 +9,23 @@
 //   - 拡大の範囲は mercZoom で比べる。レイヤーと文字の両方の範囲に入るときだけ描く。mercZoom が分かるまでは、
 //     範囲を持つ文字は描かない
 //   - 重なりの間引きは OpenLayers の declutter（層の renderOrder が「足した順が先のレイヤー、その中で並びが先の文字」）
-// を行う。MaplatApp.prototype にメソッドを足さない（旧 API の一覧を変えない）ため、MaplatApp のフィールドに
+// を行う。
+//   - クリック・カーソル: 押せる（clickable）文字の下地に当たったかを答える（hitAt）。層に載っている地物だけが当たる
+//     （OpenLayers の当たりは前のコマの描画に基づくので、切り替えの直後・隠した直後の前のコマの地物を返さない）。
+//     押せる文字が層に無いとき（層が空・文字を使わないアプリ）は、当たり判定そのものを呼ばない。
+//     clickText を出すのは要素（MaplatApp にイベントを足さない）なので、受け手を setClickHandler で受け、emitClick で渡す
+// MaplatApp.prototype にメソッドを足さない（旧 API の一覧を変えない）ため、MaplatApp のフィールドに
 // このクラスのインスタンスを 1 つ持たせる（src/index.ts）。
 import { Feature } from "ol";
 import { Point } from "ol/geom";
-import { textLayerZoomInRange, type NormalizedTextItem, type NormalizedTextLayer } from "./element_contract";
-import { classifyMarker, outsideMarkerLayer, type MarkerClass, type OutsidePoisApp } from "./outside_pois";
-import { TEXT_KEY, TEXT_LAYER_NAME, createTextStyleEntry, type TextStyleEntry } from "./text_layer_style";
+import {
+  textLayerZoomInRange,
+  type NormalizedTextItem,
+  type NormalizedTextLayer,
+  type TextClickDetail
+} from "./element_contract";
+import { backPinHittable, classifyMarker, outsideMarkerLayer, type MarkerClass, type OutsidePoisApp } from "./outside_pois";
+import { TEXT_KEY, TEXT_LAYER_NAME, createTextStyleEntry, onlyTextLayer, type TextStyleEntry } from "./text_layer_style";
 
 /** このクラスが読む MaplatApp の面（OutsidePoisApp と同じ）。 */
 export type TextLayerApp = OutsidePoisApp;
@@ -53,6 +63,7 @@ const finitePoint = (xy: readonly number[] | undefined): xy is number[] =>
 export class TextLayerDisplay {
   readonly #app: TextLayerApp;
   #layers: readonly NormalizedTextLayer[] = [];
+  #live: ReadonlySet<NormalizedTextLayer> = new Set();
   #hidden: ReadonlySet<string> = new Set();
   #mercZoom: number | undefined;
   /** 更新のたびに進める連番。古い非同期の結果（判定の完了）を捨てる */
@@ -61,6 +72,12 @@ export class TextLayerDisplay {
   #cache = new Map<NormalizedTextLayer, LayerResult>();
   /** いま層に載せている地物（前面・背面）。同じ並びなら層を触らない */
   #shown: { front: Feature[]; back: Feature[] } = { front: [], back: [] };
+  /** 層に載っている地物（前面・背面）の集まりと、そのうち押せるものの有無（クリック・カーソルの当たりが使う） */
+  #shownSet: { front: ReadonlySet<Feature>; back: ReadonlySet<Feature> } = { front: new Set(), back: new Set() };
+  #clickable = { front: false, back: false };
+  #clickHandler: ((hit: TextClickDetail) => void) | undefined;
+  /** 地物の持ち主のレイヤーの写し。置き換え・隠す・外すの直後、描き直しの前でも、前の地物に当たらないために */
+  #owner = new WeakMap<Feature, NormalizedTextLayer>();
   /** 範囲を持つレイヤー・文字を含むか（レイヤーごとに 1 回数える） */
   #ranged = new WeakMap<NormalizedTextLayer, boolean>();
   #disposed = false;
@@ -73,6 +90,7 @@ export class TextLayerDisplay {
   setLayers(layers: readonly NormalizedTextLayer[], hidden: ReadonlySet<string>): void {
     this.#layers = layers;
     this.#hidden = hidden;
+    this.#live = new Set(layers);
     this.#update();
   }
 
@@ -98,13 +116,63 @@ export class TextLayerDisplay {
     this.#update();
   }
 
+  /** clickText の受け手（要素）。外すときは undefined。 */
+  setClickHandler(handler: ((hit: TextClickDetail) => void) | undefined): void {
+    this.#clickHandler = handler;
+  }
+
+  /** いま層に載っている押せる文字が在るか（カーソルの当たりの前の安い確かめ）。 */
+  hasClickable(): boolean {
+    return !this.#disposed && (this.#clickable.front || this.#clickable.back);
+  }
+
+  /**
+   * 画面の点（OpenLayers の地図イベントの pixel・coordinate）で、押せる文字の下地に当たったか。当たれば { layer, id }。
+   * 前面が先。背面（紙の外の文字）は、POI の背面のピンと同じ規則（紙が覆う点では当たらない）。
+   * 押せる文字が層に無いときは何も呼ばない。
+   */
+  hitAt(evt: { pixel: number[]; coordinate: number[] }): TextClickDetail | undefined {
+    if (!this.hasClickable() || !evt?.pixel) return undefined;
+    const app = this.#app;
+    const pick = (map: any, shown: ReadonlySet<Feature>): TextClickDetail | undefined => {
+      if (!map?.forEachFeatureAtPixel) return undefined;
+      return map.forEachFeatureAtPixel(
+        evt.pixel,
+        (feature: Feature) => {
+          if (!shown.has(feature) || !feature.get(TEXT_KEY.clickable)) return undefined;
+          // 置き換えた・外した・隠したレイヤーの文字は、描き直しが済む前でも当たらない
+          const owner = this.#owner.get(feature);
+          if (!owner || !this.#live.has(owner) || this.#hidden.has(owner.id)) return undefined;
+          return { layer: feature.get(TEXT_KEY.layer) as string, id: feature.get(TEXT_KEY.id) as string };
+        },
+        { layerFilter: onlyTextLayer }
+      );
+    };
+    let hit: TextClickDetail | undefined;
+    if (this.#clickable.front) hit = pick(app.mapObject, this.#shownSet.front);
+    if (!hit && this.#clickable.back && backPinHittable(app, evt.coordinate)) hit = pick(app.backMap, this.#shownSet.back);
+    return hit;
+  }
+
+  /** clickText を出す（要素が渡した受け手へ { layer, id } の写しを渡す。受け手が投げても呼び手へ伝えない）。 */
+  emitClick(hit: TextClickDetail): void {
+    if (this.#disposed || !this.#clickHandler) return;
+    try {
+      this.#clickHandler({ layer: hit.layer, id: hit.id });
+    } catch (e) {
+      console.warn("Maplat: a clickText handler failed", e);
+    }
+  }
+
   /** 後片付け（要素が中身を外すとき）。 */
   dispose(): void {
     this.#disposed = true;
+    this.#clickHandler = undefined;
     this.#seq++;
     this.#cache = new Map();
     this.#clearSources();
     this.#layers = [];
+    this.#live = new Set();
   }
 
   #hasAnyRange(): boolean {
@@ -133,6 +201,7 @@ export class TextLayerDisplay {
     if (this.#shown.front.length > 0) front?.clear(true);
     if (this.#shown.back.length > 0) back?.clear(true);
     this.#shown = { front: [], back: [] };
+    this.#noteShown();
     // clear(true) は変更を通知しないので、層の再描画を頼む
     this.#app.mapObject?.render?.();
     this.#app.backMap?.render?.();
@@ -246,6 +315,7 @@ export class TextLayerDisplay {
           });
           entry.feature = feature;
           entry.target = place.target;
+          this.#owner.set(feature, layer.layer);
         }
         // 描く順（先のレイヤー・先の文字が小さい）。層に載っていない地物なので、変更を通知しない
         feature.set(TEXT_KEY.order, order, true);
@@ -270,5 +340,14 @@ export class TextLayerDisplay {
       else backSource.changed();
     }
     this.#shown = { front, back };
+    this.#noteShown();
+  }
+
+  /** 層に載せた地物（#shown）から、当たりの材料（集まり・押せるものの有無）を作り直す。 */
+  #noteShown(): void {
+    const { front, back } = this.#shown;
+    const clickable = (list: Feature[]) => list.some(f => f.get(TEXT_KEY.clickable) === true);
+    this.#shownSet = { front: new Set(front), back: new Set(back) };
+    this.#clickable = { front: clickable(front), back: clickable(back) };
   }
 }

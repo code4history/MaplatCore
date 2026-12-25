@@ -286,7 +286,8 @@ class C extends S {
     return this.currentImplementation()?.__textLayer;
   }
   #d() {
-    this.#u()?.setLayers(this.#e.layers, this.#e.hiddenIds());
+    const e = this.#u();
+    e && (e.setClickHandler((t) => this.dispatchLayerAEvent("clickText", t)), e.setLayers(this.#e.layers, this.#e.hiddenIds()));
   }
   /** 隠している id の集まりを状態（state.hideTextLayer・restoreSession の localStorage）へ出す。 */
   #h() {

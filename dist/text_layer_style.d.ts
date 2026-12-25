@@ -7,6 +7,10 @@ export declare const TEXT_LAYER_NAME = "text";
 export declare const notTextLayer: (layer: {
     get(key: string): unknown;
 }) => boolean;
+/** 当たり判定の layerFilter: 文字の層だけを見る（クリック・カーソルの文字の当たり）。 */
+export declare const onlyTextLayer: (layer: {
+    get(key: string): unknown;
+}) => boolean;
 /** 文字の地物が持つ値のキー。 */
 export declare const TEXT_KEY: {
     /** 描く文字 */

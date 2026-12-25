@@ -366,8 +366,18 @@ datum も無く、マーカーの件数（`poi_number`）・`listPoiLayers()`・
   `textLayerZoomInRange()` が共通の比べで、MaplatCore も適合テストの模擬も同じものを使います。
 - `TextLayerRegistry`（`@maplat/core/common`）は、上の決まり（正規化・上限・隠した状態）を 1 つにまとめた登録簿です。
   層 A を**実装する**側のための部品で（`MaplatAppElementBase` と同じ扱い）、アプリケーション向けではありません。
-- クリック: `clickable` は口に入っており、`clickText`（detail は `{ layer, id }`）も `LAYER_A_FEATURE_EVENTS` に
-  載っていますが、この版の MaplatCore はまだ出しません。
+- クリック: `clickable: true` の文字（既定は `false`）の下地を押すと、要素が `clickText`（detail は `{ layer, id }`）を
+  1 回だけ出します。このとき `clickMap`・`clickMapXy`・`clickMapMerc` は出ません。
+  - ピンに当たる点では、今までどおり `clickMarker`・`clickMarkers` だけで、`clickText` は出ません（ピンが先）。
+  - `clickable` でない文字は無いものとして扱い、その点のクリックは `clickMap` になります。隠したレイヤーの文字・
+    拡大の範囲の外の文字・重なって間引かれた文字・別の地図に結んだレイヤーの文字・紙の外で描かない文字は、当たりません。
+    地図を切り替えた直後も、前の地図の文字には当たりません。
+  - 紙の外の文字（背面の地図に描く）も押せます。ただし古地図の紙が覆っている点では押せません（背面のピンと同じ規則）。
+  - 地図を回しても、当たりは見た目の位置（水平のままの下地）にそろいます。
+  - 押せる文字の上では、マウスのカーソルが指の形（`pointer`）になります（ピンの上と同じ）。押せる文字が無いとき
+    （文字のレイヤーを使わないアプリを含む）は、この判定をしません。
+  - ドラッグのあとは（クリックにならないので）出ません。0.5 秒より長く押し続けてから離したときも、押せる文字を押したことには
+    せず、`clickText` を出さずに `clickMap` になります。
 
     ```js
     const el = document.querySelector("maplat-app");
@@ -499,6 +509,7 @@ if (el.supports("icon-animation")) {
 | `outOfMap` | `{}` | 地図の範囲外へ出た |
 | `poi_number` | `number` | 表示中の POI の数が変わった |
 | `clickMarker` / `clickMarkers` | `MaplatPoi` / `MaplatPoi[]`（`clickMarkers` は直後に同期で出る。その点に重なる全マーカー） | マーカーのクリック |
+| **新** `clickText` | `{ layer, id }` | 押せる文字（`clickable`）のクリック（機能名 `text-layer`。この点では `clickMap` 系は出ない） |
 | `clickMap` / `clickMapXy` / `clickMapMerc` | `{ longitude, latitude }` / `[x, y]` / `[mx, my]` | 地図のクリック |
 | `pointerMoveOnMapXy` / `pointerMoveOnMapMerc` | `[x, y]` / `[mx, my]` | ポインタの移動 |
 | `gps_request` / `gps_result` / `gps_error` | なし / `{ lnglat, acc } \| { error }` / エラー名 | GPS |
@@ -506,8 +517,8 @@ if (el.supports("icon-animation")) {
 | **新** `moveStart` / `moveEnd` | `{}` / `Viewpoint \| null` | 視点の連続変化が始まった／止まって 150 ms たった |
 
 MaplatCore-Pro は `modechange`・`viewchange` も出しますが、MaplatCore は出しません。
-`clickText`（`{ layer, id }`・機能名 `text-layer`）は `LAYER_A_FEATURE_EVENTS` にありますが、MaplatCore は
-まだ出しません（[文字のレイヤー](#文字のレイヤー機能名-text-layer)）。
+`clickText`（`{ layer, id }`・機能名 `text-layer`）は `LAYER_A_FEATURE_EVENTS` にあり、MaplatCore も出します
+（[文字のレイヤー](#文字のレイヤー機能名-text-layer)）。
 
 ## `uiHooks`
 
@@ -748,8 +759,8 @@ import せず、何も登録しません。Nunjucks（Quyuan の `@c4h/quyuan/te
 - `options: LayerAConformanceOptions`
   - `implementation`（期待する値）・`register`（要素を登録する関数。複数回呼ばれる）・
     `fixture: { attributes?, properties?, initialMapId, otherMapId, envelopeMapId? }`、任意の
-    `tagName`・`expectedFeatures`・`capabilities: { layout?, textClick? }`（`textClick: false` で、
-    `text-layer` の `clickText` の検査を省く。機能を持つがまだこのイベントを出さない実装向け）・`timeout`。
+    `tagName`・`expectedFeatures`・`capabilities: { layout? }`・`timeout`。
+    `supports("text-layer")` が真の実装には、`clickText` の検査を必ず当てます（実ブラウザの `layout: true` のとき）。
 - `ConformanceError`
   - 失敗したテストが投げるエラー。
 - 模擬の層 A: `defineMockMaplatApp(tagName?, options?)`・`createMockMaplatAppClass(options?)`・

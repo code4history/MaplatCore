@@ -234,7 +234,11 @@ export class MaplatAppElement
   }
 
   #pushTextLayers(): void {
-    this.#textDisplay()?.setLayers(this.#textLayers.layers, this.#textLayers.hiddenIds());
+    const display = this.#textDisplay();
+    if (!display) return;
+    // clickText は要素が出す（MaplatApp にイベントを足さない）。描く側が当たりを見つけたら、この受け手へ渡す
+    display.setClickHandler(hit => this.dispatchLayerAEvent("clickText", hit));
+    display.setLayers(this.#textLayers.layers, this.#textLayers.hiddenIds());
   }
 
   /** 隠している id の集まりを状態（state.hideTextLayer・restoreSession の localStorage）へ出す。 */

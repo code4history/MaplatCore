@@ -445,9 +445,21 @@ event.
 - `TextLayerRegistry` (`@maplat/core/common`) holds the layers and the hidden set
   with all of the rules above. It is for those who **implement** layer A (like
   `MaplatAppElementBase`), not for applications.
-- Clicks: `clickable` is part of the interface, and `clickText` (detail
-  `{ layer, id }`) is listed in `LAYER_A_FEATURE_EVENTS`, but this version of
-  MaplatCore does not dispatch it yet.
+- Clicks: pressing the plate of a `clickable: true` text (default `false`) makes the
+  element dispatch `clickText` (detail `{ layer, id }`) exactly once, and no
+  `clickMap` / `clickMapXy` / `clickMapMerc` for that press.
+  - At a point that hits a pin, only `clickMarker` / `clickMarkers` fire, as before (pins first).
+  - A text that is not `clickable` does not exist for clicks: that press is a `clickMap`.
+    Texts of a hidden layer, outside their zoom range, thinned out by overlap, on a layer
+    tied to another map, or not drawn outside the paper cannot be hit — and right after a
+    map switch the previous map's texts cannot be hit.
+  - Texts outside the paper (drawn on the background map) are pressable, except where
+    the old map's paper covers the point (the same rule as pins on the background map).
+  - When the map is rotated, the hit follows what is seen (the plate stays horizontal).
+  - The mouse cursor becomes `pointer` over a pressable text (as over a pin). With no
+    pressable text (including an app that uses no texts) no hit test is made.
+  - After a drag no `clickText` fires (a drag is not a click). Pressing for longer than 0.5 s
+    before releasing does not count as pressing the text either: no `clickText`, a `clickMap` instead.
 
     ```js
     const el = document.querySelector("maplat-app");
@@ -596,6 +608,7 @@ are exported from `@maplat/core/common` (`MaplatAppEventDetailMap`,
 | `updateState` | `AppState` (= `Restore`) | The state changed (throttled) |
 | `outOfMap` | `{}` | The view left the map |
 | `poi_number` | `number` | The number of displayed POIs changed |
+| **new** `clickText` | `{ layer, id }` | A pressable (`clickable`) text was clicked (feature `text-layer`; no `clickMap` family for that press) |
 | `clickMarker` / `clickMarkers` | `MaplatPoi` / `MaplatPoi[]` (`clickMarkers` follows synchronously, all markers under the point) | A marker was clicked |
 | `clickMap` / `clickMapXy` / `clickMapMerc` | `{ longitude, latitude }` / `[x, y]` / `[mx, my]` | The map was clicked |
 | `pointerMoveOnMapXy` / `pointerMoveOnMapMerc` | `[x, y]` / `[mx, my]` | The pointer moved |
@@ -605,7 +618,7 @@ are exported from `@maplat/core/common` (`MaplatAppEventDetailMap`,
 
 MaplatCore-Pro also fires `modechange` and `viewchange`; MaplatCore does not.
 `clickText` (`{ layer, id }`, feature `text-layer`) is in `LAYER_A_FEATURE_EVENTS`;
-MaplatCore does not dispatch it yet (see [Text layers](#text-layers-feature-text-layer)).
+MaplatCore dispatches it too (see [Text layers](#text-layers-feature-text-layer)).
 
 ## `uiHooks`
 
@@ -894,9 +907,9 @@ element without a map.
   - `implementation` (expected value), `register` (a function that registers the
     element; called more than once), `fixture: { attributes?, properties?,
     initialMapId, otherMapId, envelopeMapId? }`, optional `tagName`,
-    `expectedFeatures`, `capabilities: { layout?, textClick? }` (`textClick: false`
-    skips the `clickText` case of `text-layer`, for an implementation that has the
-    feature but does not dispatch the event yet), `timeout`.
+    `expectedFeatures`, `capabilities: { layout? }`, `timeout`. An
+    implementation whose `supports("text-layer")` is true always gets the `clickText` case
+    (browser only: `layout: true`).
 - `ConformanceError`
   - The error thrown by a failing case.
 - Mock layer A: `defineMockMaplatApp(tagName?, options?)`,

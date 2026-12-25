@@ -69,12 +69,8 @@ export interface LayerAConformanceOptions {
   tagName?: string;
   /** supports() の期待値（既定は機能表 LAYER_A_FEATURES の implementation の列） */
   expectedFeatures?: Record<string, boolean>;
-  /**
-   * 環境の能力。layout: 実ブラウザの寸法・CSS がある（jsdom では false）。
-   * textClick: 文字のレイヤーの clickText の検査を流すか（既定 true）。clickText を出す実装が揃うまでの
-   * 一時の指定で、clickText は text-layer と同じ版に入るので、揃ったらこの指定は外す。
-   */
-  capabilities?: { layout?: boolean; textClick?: boolean };
+  /** 環境の能力。layout: 実ブラウザの寸法・CSS がある（jsdom では false）。 */
+  capabilities?: { layout?: boolean };
   /** ready・イベントの待ちの上限（ms。既定 30000） */
   timeout?: number;
 }
@@ -252,7 +248,6 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
   const fx = options.fixture;
   const timeout = options.timeout ?? 30000;
   const layout = options.capabilities?.layout === true;
-  const textClick = options.capabilities?.textClick !== false;
   const expectedFeatures = options.expectedFeatures ?? featuresOf(options.implementation);
   let registered: Promise<void> | null = null;
   const ensureRegistered = () => {
@@ -995,7 +990,7 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     });
   }
 
-  if (layout && textClick) {
+  if (layout) {
     add("A-イベント", "押せる文字（clickable）を押すと clickText だけが出る（clickMap は出ない）。押せない文字・隠した文字は出ない", async ctx => {
       if (!(document.createElement(tag) as El).supports("text-layer")) return;
       const el = await ctx.mountReady();

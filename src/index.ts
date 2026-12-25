@@ -84,6 +84,9 @@ export function defaultPinIcon(selected = false): string {
  * 起動時と起動後で共有する機能系キーの既定値（prepareMap と applyRuntimeOptions が読む）。
  * export しない（公開面を増やさない）。`controls` は起動時だけの値なので表に入れない（共有インスタンス回避）。
  */
+/** これより長く押し続けた（押してから離すまで）あとは、押せる文字を押したことにしない（ms）。 */
+const TEXT_LONG_PRESS_MS = 500;
+
 const RUNTIME_DEFAULTS = {
   noRotate: false,
   northUp: false,
@@ -1307,6 +1310,11 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
   }
   // Async initializer 11: Handle map click event
   setMapClick() {
+    // 押し始めの時刻（長押しの後の clickText を出さないため。長押しは OpenLayers の click も出す）
+    let pressStartedAt = 0;
+    this.mapObject.on("pointerdown", () => {
+      pressStartedAt = performance.now();
+    });
     this.mapObject.on("click", (evt: any) => {
       this.logger.debug(evt.pixel);
       this.lastClickEvent = evt;
@@ -1326,6 +1334,15 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
         this.dispatchEvent(new CustomEvent("clickMarker", features[0]));
         this.dispatchEvent(new CustomEvent("clickMarkers", features));
       } else {
+        // ピンに当たらず、押せる文字の下地に当たれば clickText だけ（clickMap 系は出さない）。
+        // 押せる文字が無いときは何も判定しない
+        // 長押し（押してから離すまでが長い）は、押せる文字を押したことにしない（clickMap のほうへ回す）
+        const longPress = performance.now() - pressStartedAt > TEXT_LONG_PRESS_MS;
+        const textHit = longPress ? undefined : this.__textLayer?.hitAt(evt);
+        if (textHit) {
+          this.__textLayer!.emitClick(textHit);
+          return;
+        }
         const xy = evt.coordinate;
         this.dispatchEvent(new CustomEvent("clickMapXy", xy));
         // 古地図の紙の外は背面の地図に見えている地点（clientPointToLngLat と同じ規則）
@@ -1488,6 +1505,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
       const pixel = evt.pixel;
       const hit = evt.target.hasFeatureAtPixel(pixel, { layerFilter: notTextLayer });
       const target = evt.target.getTarget();
+      // ピンの上、またはピンに当たらず押せる文字の上だけ指の形（クリックと同じ順。押せる文字が無いときは文字を判定しない）
+      const onText = () => !!this.__textLayer?.hitAt(evt);
       if (hit) {
         const feature = evt.target.forEachFeatureAtPixel(
           pixel,
@@ -1496,12 +1515,12 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
           },
           { layerFilter: notTextLayer }
         );
-        setCursor(target, feature ? "pointer" : "");
+        setCursor(target, feature || onText() ? "pointer" : "");
         return;
       }
       // 前面で当たらなくても、紙の外の点で背面のピンの上なら指の形にする
       const onBackPin = backMarkerDataAt(this, evt).length > 0;
-      setCursor(target, onBackPin ? "pointer" : "");
+      setCursor(target, onBackPin || onText() ? "pointer" : "");
     };
     this.mapObject.on("pointermove", moveHandler);
     const mapOutHandler = (evt: any) => {
