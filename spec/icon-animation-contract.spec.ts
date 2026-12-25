@@ -172,12 +172,15 @@ describe("sprite（コマ送りの画像）", () => {
     expect(read({ fps: 0 }).fps).toBe(0);
     for (const fps of [-1, NaN, "5", null]) expect(read({ fps }).fps).toBe(10);
   });
-  it("大きさ・コマの数が読めなければ undefined（警告は 1 回だけ）", () => {
+  it("大きさ・コマの数が読めなければ undefined（警告は 1 回だけ）", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    // 警告の控えはモジュールの中にあるので、新しく読み込んだモジュールで数える
+    vi.resetModules();
+    const { normalizeIconAnimation } = await import("../src/element_contract");
     const bad = [{ width: 0 }, { width: 31.5 }, { height: undefined }, { height: "48" }, { frames: 0 }, { frames: 1001 }, { columns: 0 }, { columns: "4" }, { width: 1025 }, { when: "sometimes" }];
     for (const extra of bad) expect(normalizeIconAnimation({ ...sheet, ...extra }), JSON.stringify(extra)).toBeUndefined();
     expect(normalizeIconAnimation("sprite")).toBeUndefined();
-    expect(warn.mock.calls.filter(c => String(c[0]).includes("sprite")).length).toBeLessThanOrEqual(1);
+    expect(warn.mock.calls.filter(c => String(c[0]).includes("sprite")).length).toBe(1);
   });
   it("コマは段から決まる: 10 fps は 2 段に 1 コマ、20 fps は 1 段に 1 コマ、一周して戻る。止まるときは 0", () => {
     const at = (fps: number, step: number, still = false) => iconAnimationPose(read({ fps }), step, still).frame;

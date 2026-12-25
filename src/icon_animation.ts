@@ -112,18 +112,31 @@ function spriteFrameStyle(src: string, sprite: Sprite, frame: number): Style {
   return new Style({ image: new Icon({ anchor: [0.5, 1.0], src, offset: [x, y], size: [width, height] }) });
 }
 
+const spriteKey = (src: string, { width, height, frames, columns }: Sprite): string =>
+  `sprite|${width}x${height}|${frames}/${columns}|${src}`;
+
+// 大きさが並べ方と合わなかった画像（1 枚の画像として描くので、動かない ∴ 時計に数えない）。画像が読めるまで分からないので、描くときに書き込む
+const unfitSheets = new Set<string>();
+let unfitVersion = 0;
+
 const warnedSheets = new Set<string>();
 
 /** コマ送りの画像の Style の関数。大きさの合わない画像は、読めた後に 1 枚の画像として描く。 */
 function spriteMarkerStyle(src: string, sprite: Sprite, state: IconAnimationState): StyleFunction {
   const { width, height, frames, columns } = sprite;
-  const set = cachedSet(`sprite|${width}x${height}|${frames}/${columns}|${src}`);
+  const key = spriteKey(src, sprite);
+  const set = cachedSet(key);
   let whole: Style[] | undefined;
   return () => {
     const frame = iconAnimationPose(sprite, state.step, state.still).frame ?? 0;
     const first = (set[0] ??= [spriteFrameStyle(src, sprite, 0)]);
     const size = (first[0]!.getImage() as Icon).getImageSize();
     if (size && !iconSpriteFits(sprite, size[0]!, size[1]!)) {
+      if (!unfitSheets.has(key)) {
+        if (unfitSheets.size >= MAX_CACHED_SETS) unfitSheets.clear();
+        unfitSheets.add(key);
+        unfitVersion++;
+      }
       if (warnedSheets.size < 20 && !warnedSheets.has(src)) {
         warnedSheets.add(src);
         console.warn(
@@ -151,11 +164,25 @@ export function animatedMarkerStyle(src: string, animation: MarkerAnimation, clo
   };
 }
 
+/** 動くピンの置き場 1 件。xy: 地物の座標。sheet: コマ送りの画像の鍵（大きさの合わない画像と分かったら数えない）。 */
+export interface AnimatedPoint {
+  xy: number[];
+  sheet?: string;
+}
+
 /** 動くピンの置き場。前面・背面の marker 層の地物の座標（それぞれの地図の座標）。 */
 export interface AnimatedPoints {
-  front: number[][];
-  back: number[][];
+  front: AnimatedPoint[];
+  back: AnimatedPoint[];
 }
+
+/** 時計に数える 1 件（動かさないピン・画像の URL でないピンは undefined）。 */
+export function animatedPointOf(xy: number[], icon: unknown, animation: MarkerAnimation | undefined): AnimatedPoint | undefined {
+  if (!animation || animation.paused) return undefined;
+  return animation.type === "sprite" ? { xy, sheet: spriteKey(String(icon), animation) } : { xy };
+}
+
+const moves = (point: AnimatedPoint): boolean => point.sheet === undefined || !unfitSheets.has(point.sheet);
 
 /** このクラスが読む MaplatApp の面。 */
 export interface IconAnimationApp {
@@ -171,8 +198,9 @@ export interface IconAnimationApp {
 export class IconAnimationDisplay {
   readonly #app: IconAnimationApp;
   readonly #clock: IconAnimationClock;
-  #front: number[][] = [];
-  #back: number[][] = [];
+  #front: AnimatedPoint[] = [];
+  #back: AnimatedPoint[] = [];
+  #unfitSeen = unfitVersion;
 
   constructor(app: IconAnimationApp) {
     this.#app = app;
@@ -192,8 +220,8 @@ export class IconAnimationDisplay {
     this.refresh();
   }
 
-  markerAdded(side: "front" | "back", xy: number[]): void {
-    (side === "back" ? this.#back : this.#front).push(xy);
+  markerAdded(side: "front" | "back", point: AnimatedPoint): void {
+    (side === "back" ? this.#back : this.#front).push(point);
     this.refresh();
   }
 
@@ -208,7 +236,7 @@ export class IconAnimationDisplay {
   }
 
   #active(): boolean {
-    const maps: Array<[any, number[][]]> = [
+    const maps: Array<[any, AnimatedPoint[]]> = [
       [this.#app.mapObject, this.#front],
       [this.#app.backMap, this.#back]
     ];
@@ -221,12 +249,17 @@ export class IconAnimationDisplay {
       const resolution = view.getResolution();
       if (!resolution) continue;
       const extent = buffer(view.calculateExtent(size), VIEW_MARGIN_PX * resolution);
-      if (points.some(p => containsCoordinate(extent, p))) return true;
+      if (points.some(p => moves(p) && containsCoordinate(extent, p.xy))) return true;
     }
     return false;
   }
 
   #render(): void {
+    // 前の描画で、大きさの合わない画像が見つかっていたら、まだ動かすピンが在るかを見直す（時計の刻みの後で）
+    if (this.#unfitSeen !== unfitVersion) {
+      this.#unfitSeen = unfitVersion;
+      queueMicrotask(() => this.refresh());
+    }
     // 動くピンの在る側の地図だけ（点の無い側は描き直さない）
     if (this.#front.length > 0) this.#app.mapObject?.getLayer?.("marker")?.changed?.();
     if (this.#back.length > 0) this.#app.backMap?.getLayer?.("marker")?.changed?.();

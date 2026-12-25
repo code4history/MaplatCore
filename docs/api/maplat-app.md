@@ -570,8 +570,8 @@ same size and run left to right, then top to bottom.
 |---|---|
 | `width`, `height` | size of one frame in image pixels (1–1024). The pin is drawn at this size and the click hits one frame |
 | `frames` | number of frames (1–1000) |
-| `columns` | number of frames in one row (default: `frames`, a single row). 12 frames in 3 rows of 4 is `"frames": 12, "columns": 4` |
-| `fps` | frames per second, 0–20 (default 10). `0` stays on the first frame |
+| `columns` | number of frames in one row (1–1000; default: `frames`, a single row). 12 frames in 3 rows of 4 is `"frames": 12, "columns": 4` |
+| `fps` | frames per second, 0–20 (default 10; a larger number counts as 20, a negative number or anything that is not a number as 10). `0` stays on the first frame |
 | `when` | `"always"` (default) or `"selected"` (the first frame until the POI is selected) |
 
 - The picture must be exactly `columns × width` by (number of rows) `× height` pixels. A picture of any
@@ -585,6 +585,10 @@ same size and run left to right, then top to bottom.
 - `width`, `height` or `frames` that is missing or not a whole number in the range makes the value unreadable:
   the pin does not move and the picture is drawn whole (one warning).
 - Only the picture itself is requested. No library is used.
+- MaplatCore-Pro draws with WebGL, so a picture from another origin needs CORS headers there (without them the
+  pin is not drawn; the same is true of ordinary icons). It also lays the frames out again in one texture of up
+  to 4096 × 4096 px: when they do not fit (for example more than 9 frames of 1024 × 1024 px), it warns once and
+  stays on the first frame. MaplatCore has neither limit.
 - Animated images (GIF / APNG / WebP) written in `icon` are drawn still, as before. To move them, lay the
   frames out in one picture and use `"sprite"`.
 

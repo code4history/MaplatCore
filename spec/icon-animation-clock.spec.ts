@@ -180,12 +180,53 @@ describe("IconAnimationClock", () => {
     const front = mk();
     const back = mk();
     const display = new IconAnimationDisplay({ mapObject: front, backMap: back });
-    display.markersReplaced({ front: [[10, 10]], back: [] });
+    display.markersReplaced({ front: [{ xy: [10, 10] }], back: [] });
     expect(front.changed).toHaveBeenCalledTimes(1);
     expect(back.changed).not.toHaveBeenCalled();
     flush();
     expect(front.changed.mock.calls.length).toBeGreaterThanOrEqual(1);
     expect(back.changed).not.toHaveBeenCalled();
     display.dispose();
+  });
+
+  it("コマ送りの画像の大きさが並べ方と合わないと分かったら、時計を止める（描き直しを続けない）", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { IconAnimationDisplay, animatedMarkerStyle, animatedPointOf } = await import("../src/icon_animation");
+    const { Icon } = await import("ol/style");
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    const sprite = { type: "sprite", width: 20, height: 40, frames: 4, columns: 4, fps: 10, when: "always" } as const;
+    const display = new IconAnimationDisplay({
+      mapObject: {
+        // 描き直しのたびに、OpenLayers と同じく Style の関数を呼ぶ
+        getLayer: () => ({ changed: () => style(null as never, 1) }),
+        getTargetElement: () => target,
+        getSize: () => [100, 100],
+        getView: () => ({ getResolution: () => 1, calculateExtent: () => [0, 0, 100, 100] })
+      }
+    });
+    const style = animatedMarkerStyle("unfit.png", sprite, display.state);
+    const size = vi.spyOn(Icon.prototype, "getImageSize").mockReturnValue(null as never);
+    expect(animatedPointOf([10, 10], "unfit.png", { ...sprite, paused: true })).toBeUndefined();
+    display.markersReplaced({ front: [animatedPointOf([10, 10], "unfit.png", sprite)!], back: [] });
+    const running = () => (display.state as { running?: boolean }).running;
+    expect(running()).toBe(true); // 画像が読めるまでは分からない
+    size.mockReturnValue([20, 40]); // ふつうの 1 枚の画像だった
+    for (let i = 0; i < 4 && running(); i++) {
+      now += 100;
+      flush();
+      await Promise.resolve();
+    }
+    expect(running()).toBe(false);
+    // 同じ画像のピンを足し直しても、もう回り出さない。合う画像なら回る
+    display.markersReplaced({ front: [animatedPointOf([10, 10], "unfit.png", sprite)!], back: [] });
+    expect(running()).toBe(false);
+    display.markersReplaced({ front: [animatedPointOf([10, 10], "fit.png", sprite)!], back: [] });
+    expect(running()).toBe(true);
+    display.dispose();
+    size.mockRestore();
+    clock.mockRestore();
+    warn.mockRestore();
   });
 });

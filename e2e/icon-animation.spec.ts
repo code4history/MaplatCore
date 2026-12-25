@@ -342,7 +342,7 @@ test('sprite: 1 コマずつ（20×40）だけが描かれて順に送られ、�
   expect(above.map - onPin.map).toBe(1);
 
   // 選ぶ前・打ち消し（レイヤーが sprite・POI が false）・大きさの合わない画像: 描画 0 回で、1 コマ目（合わない画像は全体）
-  const still = async (extra: Record<string, unknown>, layerAnimation?: unknown, clockRuns = false) => {
+  const still = async (extra: Record<string, unknown>, layerAnimation?: unknown) => {
     await t(page).eval(
       async (__t, arg) => {
         const { el } = __t;
@@ -356,7 +356,7 @@ test('sprite: 1 コマずつ（20×40）だけが描かれて順に送られ、�
       },
       { sheet, extra, layerAnimation }
     );
-    if (!clockRuns) expect((await renders(page, 1000)).total).toBe(0);
+    expect((await renders(page, 1000)).total).toBe(0);
     return t(page).eval(__t => {
       __t.front().renderSync();
       const g = __t.grab();
@@ -374,7 +374,7 @@ test('sprite: 1 コマずつ（20×40）だけが描かれて順に送られ、�
   };
   firstFrame(await still({ iconAnimation: { ...sprite, when: 'selected' } }));
   firstFrame(await still({ iconAnimation: false }, sprite));
-  const wrong = await still({ iconAnimation: { ...sprite, columns: 4 } }, undefined, true);
+  const wrong = await still({ iconAnimation: { ...sprite, columns: 4 } });
   console.log(`[sprite] 大きさの合わない画像: ${JSON.stringify(wrong)}`);
   expect(Math.abs(wrong.w - 40)).toBeLessThanOrEqual(2);
   expect(Math.abs(wrong.h - 80)).toBeLessThanOrEqual(2);

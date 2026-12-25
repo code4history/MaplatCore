@@ -7,7 +7,7 @@ import { Feature } from "ol";
 import { Point } from "ol/geom";
 import { transform } from "ol/proj";
 import { markerStyleFrom } from "./map_ex";
-import type { IconAnimationDisplay, MarkerAnimation } from "./icon_animation";
+import { animatedPointOf, type AnimatedPoint, type IconAnimationDisplay, type MarkerAnimation } from "./icon_animation";
 import { measureViewportOffset } from "./viewport_offset";
 
 /** 地図の marker 層の名前（MaplatMap のコンストラクタが作る層）。 */
@@ -249,8 +249,8 @@ export function replaceMarkers(app: OutsidePoisApp, layers: MarkerLayers): void 
   });
 }
 
-const animatedPoints = (items: MarkerItem[]): number[][] =>
-  items.filter(item => item.animation && !item.animation.paused).map(item => (item.xy || item.merc) as number[]);
+const animatedPoints = (items: MarkerItem[]): AnimatedPoint[] =>
+  items.flatMap(item => animatedPointOf((item.xy || item.merc) as number[], item.icon, item.animation) ?? []);
 
 /**
  * 1 件を前面か背面へ足す（公開の setMarker の経路。層は消さない）。
@@ -271,7 +271,8 @@ export function addMarkerItem(
   const xy = classified.kind === "inside" ? classified.xy : classified.merc;
   // 動くピンだけ、段ごとの Style の関数を渡す（止まったピンは今までどおり icon をそのまま渡す）
   map.setMarker(xy, { datum: data }, animation ? markerStyleFrom(icon, animation, app.__iconAnimation?.state) : icon);
-  if (animation && !animation.paused) app.__iconAnimation?.markerAdded(toBack ? "back" : "front", xy as number[]);
+  const point = animatedPointOf(xy as number[], icon, animation);
+  if (point) app.__iconAnimation?.markerAdded(toBack ? "back" : "front", point);
 }
 
 /** 背面の地図の透過度（0〜100）。分からなければ 0。 */
