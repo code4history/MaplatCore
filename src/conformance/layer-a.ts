@@ -191,6 +191,24 @@ function nextEvent(target: EventTarget, type: string, timeout: number, filter?: 
   );
 }
 
+/**
+ * 視点の動きが止まるまで待つ（quietMs の間、動きのイベントが 1 つも出ない）。固定の時間で待つと、遅い機械ではまだ動いていて、
+ * 次の操作が「動きの続き」になり、moveStart が出ない（実装は、止まった状態から動いたときだけ moveStart を出す）。
+ */
+async function settled(el: EventTarget, timeout: number, quietMs = 400): Promise<void> {
+  const types = ["changeViewpoint", "moveStart", "moveEnd"];
+  let last = Date.now();
+  const touch = () => {
+    last = Date.now();
+  };
+  for (const type of types) el.addEventListener(type, touch);
+  try {
+    await waitFor(() => Date.now() - last >= quietMs, timeout, "the view to settle");
+  } finally {
+    for (const type of types) el.removeEventListener(type, touch);
+  }
+}
+
 /** console.warn を一時的に横取りして数える。 */
 function captureWarnings() {
   const original = console.warn;
@@ -926,7 +944,7 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
   add("A-イベント", "視点の変化で changeViewpoint・moveStart・moveEnd が出る", async ctx => {
     const el = await ctx.mountReady();
     await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
-    await sleep(400); // 起動時の動きを落ち着かせる
+    await settled(el, timeout); // 起動時の動きが止まるまで
     const vpEvent = nextEvent(el, "changeViewpoint", timeout);
     const start = nextEvent(el, "moveStart", timeout);
     const end = nextEvent(el, "moveEnd", timeout);
@@ -941,7 +959,7 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     add("A-イベント", "マーカーのクリックで clickMarker の直後に同期で clickMarkers が出る（1 件でも出す）", async ctx => {
       const el = await ctx.mountReady();
       await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
-      await sleep(400); // 起動時の動きを落ち着かせる
+      await settled(el, timeout); // 起動時の動きが止まるまで
       const rect = el.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -995,7 +1013,7 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
       if (!(document.createElement(tag) as El).supports("text-layer")) return;
       const el = await ctx.mountReady();
       await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
-      await sleep(400); // 起動時の動きを落ち着かせる
+      await settled(el, timeout); // 起動時の動きが止まるまで
       const rect = el.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -1196,7 +1214,7 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
       if (!(document.createElement(tag) as El).supports("icon-animation")) return;
       const el = await ctx.mountReady();
       await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
-      await sleep(400); // 起動時の動きを落ち着かせる
+      await settled(el, timeout); // 起動時の動きが止まるまで
       const rect = el.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -1486,7 +1504,7 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     if (!hasTextLayer()) return;
     const el = await ctx.mountReady();
     await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
-    await sleep(400); // 起動時の動きを落ち着かせる
+    await settled(el, timeout); // 起動時の動きが止まるまで
     const poiLayers = () => JSON.stringify(el.listPoiLayers().map((l: { namespaceID: string; hide?: boolean; pois: unknown[] }) => [l.namespaceID, !!l.hide, l.pois.length]));
     const layersBefore = poiLayers();
     const hideLayerBefore = el.state.hideLayer;
