@@ -256,7 +256,7 @@ Maplat の内部用です。使わないでください。
     `cacheEnable` を持ちます。地図の準備前は `[]`。
 - `supports(feature: string): boolean`
   - 機能の問い合わせ。地図の準備前でも答え、未知の名前は `false`。MaplatCore では
-    `tile-cache`・`mapbox`・`pointer-move`・`envelopes`・`attribution-extras`・`text-layer` が `true`、
+    `tile-cache`・`mapbox`・`pointer-move`・`envelopes`・`attribution-extras`・`text-layer`・`icon-animation` が `true`、
     `display-mode`・`display-mode:map-warp` が `false`。MaplatCore-Pro では `attribution-extras` も `true`。
 - `setEnvelopes(items: EnvelopeSpec[]): void`
   - 地図の範囲を枠線と塗りで描きます:
@@ -393,6 +393,79 @@ datum も無く、マーカーの件数（`poi_number`）・`listPoiLayers()`・
       el.showTextLayer("labels");
     }
     ```
+
+### 動くピン（機能名 `icon-animation`）
+
+POI と POI のレイヤーに、鍵 `iconAnimation` を 1 つ書けます。ピンの画像はそのままで、Maplat が動かします。
+メソッド・イベント・状態のキー・属性は足しません。旧クラス `MaplatApp` にも何も足しません。使う前に
+`supports("icon-animation")` を確かめてください（MaplatCore は `true`、MaplatCore-Pro は今は `false`）。
+この機能を持たない実装は鍵を読まず、今までどおり止まったピンを描きます。
+
+```jsonc
+// POI に書く
+{ "name": "受付", "lnglat": [139.53, 36.24], "iconAnimation": "ripple" }
+
+// POI のレイヤーに書く（そのレイヤーのピンが全部動く）
+"pois": {
+  "event": { "name": "開催中の催し", "icon": "img/flag.png", "iconAnimation": "pulse", "pois": [ … ] }
+}
+
+// 選んだときだけ・広がる輪の色を決める
+{ "name": "本丸", "lnglat": [ … ], "iconAnimation": { "type": "bounce", "when": "selected" } }
+{ "name": "大手門", "lnglat": [ … ], "iconAnimation": { "type": "ripple", "color": "#c0392b" } }
+
+// レイヤーは動かすが、この 1 件だけ止める
+{ "name": "休止中", "lnglat": [ … ], "iconAnimation": false }
+```
+
+| 値 | 意味 |
+|---|---|
+| `"pulse"` | ピンの大きさが脈打つ（最大 1.15 倍。ピンの下端の中央を軸に） |
+| `"ripple"` | ピンの足元から輪が広がる（ピンそのものは動かない） |
+| `"bounce"` | ピンが 12 px 跳ねて休む |
+| `{ type, when?, color? }` | `when`: `"always"`（既定）・`"selected"`（その POI を選んでいる間だけ）。`color`: 広がる輪の色（`#rgb`・`#rrggbb` だけ。既定は既定のピンの色） |
+| `false` | 動かさない（レイヤーの指定を打ち消す） |
+
+- **書ける場所**: POI・POI のレイヤー（設定ファイル・POI のファイル・`addPoiLayer`・`addMarker`）・レイヤーの参照の
+  上書きキー（`{ layer: <URL>, iconAnimation }`）・`iconTemplate` の出力（`{"icon": …, "iconAnimation": …}`）。
+  地図・アプリの段には書けません。
+- **値の決まり方**（近い順に 1 つ）: POI 自身の値（`false` も値）→ `iconTemplate` の出力 → POI のレイヤーの値。
+  決めるのは `createIconSet` の中の 1 か所で（同じ関数を通る MaplatCore-Pro も同じ決まりになります）、
+  `getMarker()`・`clickMarker` の detail には、決まった値が書いた形のまま載ります。
+- `iconTemplate` の出力は、POI が自分の `icon` を持たないときだけ読みます（持つ POI ではテンプレートを評価しません）。
+  その POI にも、POI のレイヤーの値は届きます。
+- **形の合わない値は、例外になりません。** 「無い」値は読み飛ばして次の段を見ます: 数・`null`・空の文字列・配列・
+  空でない文字列の `type` を持たない物・投げる getter。知らない `type`（`"sprite"`・`"Pulse"`・`{ "type": "nope" }`）は
+  「値」で、下の段より強く、その POI は動きません（1 種類につき 1 回だけ警告）。知らない `when` も動かしません。
+  レイヤー参照の上書きの空の文字列も「無い」です（データ側の値が残る）。
+- `ripple` の輪は、色の線（2 px）の下に白い縁取り（`ICON_ANIMATION.ripple.casingColor`・4 px）を同じ不透明度で描くので、
+  暗い地図の上でも見えます。`color` を指定しても縁取りは付きます。
+- **止まる条件**: 動かすピンが画面の範囲（縁に 32 px の余白）に 1 件以上在る（前面でも背面でも）・ページが見えている・
+  「動きを減らす」設定（`prefers-reduced-motion: reduce`）でない・要素が文書につながって大きさがある、の
+  全部が真のときだけ時計が回ります。1 つでも偽なら `requestAnimationFrame` を頼まず、地図を描き直しません
+  （描画 0 回）。回っている間も、描き直しを頼むのは段が替わったときだけです（1 秒 20 回まで）。
+- **動きを減らす設定**: `pulse`・`bounce` は止まったピン、`ripple` は止まった輪を 1 つ（半径 14 px・不透明度 0.6。
+  目印が消えないように）描きます。設定が変わったら、その場で従います。
+- **当たり判定・重なり順・選択は今のまま**: ピンは同じ `marker` の層にあり、押せるのはそのとき描かれているピンの
+  画像（輪は押せません）、選んでいるピンがいちばん上です。効果は描いている画像（選んでいれば `selectedIcon`、`icon` が
+  無ければ既定のピン）に掛かり、紙の外のピン（背面の地図。`hide-outside-pois` に従う）にも掛かります。
+  効果の大きさは画面の px で、拡大・回転で変わりません。
+- **時刻**: 全部のピンが同じ時刻で動きます（ずらしません）。動きの定数は `@maplat/core/common` の
+  `ICON_ANIMATION`、式は同じ所の `iconAnimationPose()`・`iconAnimationStep()` で、MaplatCore-Pro も読みます。
+  値は版で変わりうるものです。
+- `IconAnimationClock`（`@maplat/core/common`）は、いつ回すかを決める部品です（依存は契約だけ）。層 A を
+  **実装する**側のためのもので、アプリ向けではありません。
+
+```js
+const el = document.querySelector("maplat-app");
+if (el.supports("icon-animation")) {
+  el.addPoiLayer("event", { name: "開催中の催し", icon: "img/flag.png", iconAnimation: "pulse", pois: [] });
+  el.addMarker({ lnglat: [139.53, 36.24], name: "受付", iconAnimation: { type: "ripple", color: "#c0392b" } }, "event");
+}
+```
+
+スプライトと動く画像（GIF・APNG・WebP）は、この版には入っていません。`icon` に書いた動く GIF は、今までどおり
+1 コマ目で止まって出ます。
 
 ### 提供元の申告の出典（MaplatCore だけ）
 

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 設定ファイル（apps/<id>.json）・地図の設定・タイルはページ起点の相対パスで読まれるので、
+       基点を MaplatCore の公開ルート（public/ が載る / ）にそろえる（e2e/wc-conformance.html と同じ） -->
+  <base href="../">
+  <title>maplat-app 動くピン</title>
+  <style>
+    body { margin: 0; background: #fff; }
+    maplat-app { display: block; width: 1280px; height: 800px; }
+  </style>
+</head>
+<body>
+  <!-- <maplat-app id="app"> は e2e/icon-animation-page.ts が作る（外へ通信しない設定を setting に渡すため） -->
+  <script type="module" src="/e2e/icon-animation-page.ts"></script>
+</body>
+</html>

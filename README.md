@@ -132,7 +132,7 @@ before loading MaplatCore.
 The `pois` field of a map/app setting accepts several historical forms. All
 existing forms continue to work unchanged (backward compatible). A new **layer
 ref (wrapper)** form is added to let the app override per-layer presentation
-(`hide` / `title` / `icon` / `selectedIcon`) without editing the layer's
+(`hide` / `title` / `icon` / `selectedIcon` / `iconAnimation`) without editing the layer's
 FeatureCollection.
 
 | Form | Shape | Behaviour |
@@ -142,12 +142,12 @@ FeatureCollection.
 | FC array | `[FC, FC, ...]` | each FC becomes a layer keyed by `id` (legacy) |
 | POI object array | `[{lng, lat, name}, ...]` | single `main` layer (legacy) |
 | Old layer dict | `{ "<key>": <cluster>, ... }` | each value normalised (legacy) |
-| **Layer ref (wrapper) — array element** | `{ layer: <URL\|FC>, hide?, title?, icon?, selectedIcon? }` | `layer` is resolved/fetched, the FC is normalised, then the overrides are merged onto the resulting cluster |
-| **Layer ref — whole `pois`** | `{ layer: <URL\|FC>, hide?, title?, icon?, selectedIcon? }` with **at least one override key** | same merge, keyed by the FC `id`. Without an override key the object is treated as the old layer dict form (key `"layer"`) for backward compatibility |
+| **Layer ref (wrapper) — array element** | `{ layer: <URL\|FC>, hide?, title?, icon?, selectedIcon?, iconAnimation? }` | `layer` is resolved/fetched, the FC is normalised, then the overrides are merged onto the resulting cluster |
+| **Layer ref — whole `pois`** | `{ layer: <URL\|FC>, hide?, title?, icon?, selectedIcon?, iconAnimation? }` with **at least one override key** | same merge, keyed by the FC `id`. Without an override key the object is treated as the old layer dict form (key `"layer"`) for backward compatibility |
 
 Override semantics:
 
-- Only the four override keys are honoured. Unknown keys are **dropped with a
+- Only the five override keys are honoured. Unknown keys are **dropped with a
   `console.warn`** (no throw, forward-compatible).
 - `hide: true` (boolean true only) sets `cluster.hide = true`. `hide:false` /
   non-boolean values are ignored (the data-side value is kept).
@@ -155,6 +155,9 @@ Override semantics:
   `cluster.name`.
 - `icon` / `selectedIcon` (non-empty string only) map to `cluster.icon` /
   `cluster.selectedIcon`.
+- `iconAnimation` (`"pulse"` / `"ripple"` / `"bounce"`, `{ type, when?, color? }` or `false`; feature `icon-animation`)
+  maps to `cluster.iconAnimation`. A malformed value (an empty string included) is ignored (the data-side value is kept). See
+  [Animated pins](docs/api/maplat-app.md#animated-pins-feature-icon-animation).
 - Override **wins over** `FeatureCollection.properties` of the same name.
 - Internal cluster keys (`pois` / `id` / `namespaceID` / `__nextId`) cannot be
   overwritten from a wrapper (they are not override keys).
@@ -486,6 +489,28 @@ if (el.supports('text-layer')) {
   within its layer; a malformed or repeated `id` drops the item. Only fonts installed on the device are used (nothing is fetched).
 
 See [`docs/api/maplat-app.md`](docs/api/maplat-app.md#text-layers-feature-text-layer) for the full rules.
+
+### Animated pins (`iconAnimation`)
+
+A POI or a POI layer can move its pin without any new image: `"pulse"` (size pulses), `"ripple"`
+(a ring spreads from the foot) or `"bounce"`. Check `supports("icon-animation")` first.
+
+```jsonc
+"pois": {
+  "event": {
+    "name": "Today's events", "icon": "img/flag.png", "iconAnimation": "pulse",
+    "pois": [
+      { "name": "Reception", "lnglat": [139.53, 36.24] },
+      { "name": "Keep",      "lnglat": [139.54, 36.25], "iconAnimation": { "type": "bounce", "when": "selected" } },
+      { "name": "Closed",    "lnglat": [139.55, 36.23], "iconAnimation": false }
+    ]
+  }
+}
+```
+
+The POI's own value wins over the layer's (`false` cancels it). Nothing is redrawn while no moving pin is on
+the screen, the page is hidden or the user asked for reduced motion. See
+[`docs/api/maplat-app.md`](docs/api/maplat-app.md#animated-pins-feature-icon-animation) for the full rules.
 
 ### Copied IIIF metadata (`iiif`, `iiifMetadata`)
 

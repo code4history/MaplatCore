@@ -24,6 +24,7 @@ import {
   MAPLAT_APP_EVENTS,
   MAPLAT_APP_TAG,
   featuresOf,
+  resolveIconAnimation,
   type DisplayMode,
   type EnvelopeSpec,
   type LayerAFeatureMethodName,
@@ -197,6 +198,8 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
   #removed = false;
   /** 文字のレイヤーの登録簿の読み口（要素が渡す。クリックの当たりに使う）。無ければ文字は無い */
   textHost: { layers(): readonly NormalizedTextLayer[]; hidden(): ReadonlySet<string> } | null = null;
+  /** iconAnimation の決まり方を getMarker・clickMarker の detail に載せるか（機能 icon-animation。要素が渡す） */
+  iconAnimation = false;
   /** 視点の連続変化の始まり・止まり（要素が moveStart / moveEnd に変える） */
   onMove: ((kind: "start" | "end") => void) | null = null;
 
@@ -404,15 +407,28 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
   unselectMarker() {
     this.#selected = undefined;
   }
-  getMarker(id: string) {
+  /** iconAnimation の決まり方（POI 自身 → POI のレイヤー。契約の resolveIconAnimation。模擬には iconTemplate が無い）を載せた複製。 */
+  #resolved(poi: MaplatPoi, layer: MockPoiLayer): MaplatPoi {
+    if (!this.iconAnimation) return poi;
+    const copy = { ...poi } as Record<string, unknown>;
+    const animation = resolveIconAnimation(copy.iconAnimation, undefined, layer.iconAnimation);
+    if (animation === undefined) delete copy.iconAnimation;
+    else copy.iconAnimation = animation;
+    return copy as MaplatPoi;
+  }
+  #findPoi(id: string): { poi: MaplatPoi; layer: MockPoiLayer } | undefined {
     for (const layer of this.#layers.values()) {
       const poi = layer.pois.find(p => p.namespaceID === id || p.id === id);
-      if (poi) return poi;
+      if (poi) return { poi, layer };
     }
     return undefined;
   }
+  getMarker(id: string) {
+    const found = this.#findPoi(id);
+    return found ? this.#resolved(found.poi, found.layer) : undefined;
+  }
   updateMarker(id: string, data: Record<string, unknown>, overwrite?: boolean) {
-    const poi = this.getMarker(id);
+    const poi = this.#findPoi(id)?.poi;
     if (!poi) return undefined;
     if (overwrite) for (const k of Object.keys(poi)) if (k !== "id" && k !== "namespaceID") delete poi[k];
     Object.assign(poi, data);
@@ -692,7 +708,7 @@ export class MockLayerAApp extends EventTarget implements LayerAImplementation {
           const py = rect.top + rect.height / 2 - (my - this.#center[1]) / res;
           const dx = clientX - px;
           const dy = clientY - py;
-          if (Math.abs(dx) <= MOCK_PIN_SIZE[0] / 2 && dy <= 0 && dy >= -MOCK_PIN_SIZE[1]) hits.push(poi);
+          if (Math.abs(dx) <= MOCK_PIN_SIZE[0] / 2 && dy <= 0 && dy >= -MOCK_PIN_SIZE[1]) hits.push(this.#resolved(poi, layer));
         }
       }
     }
@@ -851,6 +867,7 @@ export function createMockMaplatAppClass(options: MockLayerAOptions = {}): Custo
   });
   const displayMode = features["display-mode"] === true;
   const textLayer = features["text-layer"] === true;
+  const iconAnimation = features["icon-animation"] === true;
 
   class MockMaplatAppElement extends MaplatAppElementBase {
     readonly implementation = implementation;
@@ -901,6 +918,7 @@ export function createMockMaplatAppClass(options: MockLayerAOptions = {}): Custo
     protected createImplementation(config: ElementStartupConfig): LayerAImplementation {
       const app = new MockLayerAApp(config);
       app.envelopes = this.#envelopes;
+      app.iconAnimation = iconAnimation;
       if (textLayer) {
         const registry = textRegistryOf(this);
         app.textHost = { layers: () => registry.layers, hidden: () => registry.hiddenIds() };

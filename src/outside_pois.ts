@@ -7,6 +7,8 @@ import { Feature } from "ol";
 import { Point } from "ol/geom";
 import { transform } from "ol/proj";
 import { markerStyleFrom } from "./map_ex";
+import type { IconAnimationSpec } from "./element_contract";
+import type { IconAnimationDisplay } from "./icon_animation";
 import { measureViewportOffset } from "./viewport_offset";
 
 /** 地図の marker 層の名前（MaplatMap のコンストラクタが作る層）。 */
@@ -42,6 +44,8 @@ export interface OutsidePoisApp {
   logger?: any;
   overlay?: boolean;
   __selectedMarker?: any;
+  /** 動くピン（機能 icon-animation）の描画と時計。動くピンの無いアプリでも持つが、何もしない */
+  __iconAnimation?: IconAnimationDisplay;
   __outsideSelection?: OutsideSelection;
   __hideOutsidePois?: boolean;
   getTransparency?(): any;
@@ -59,6 +63,8 @@ export type MarkerClass =
 export interface MarkerItem {
   data: any;
   icon?: any;
+  /** ピンの動き（機能 icon-animation。いま動かすものだけ。無ければ止まったピン） */
+  animation?: Required<IconAnimationSpec>;
   /** 前面の座標（範囲内の POI） */
   xy?: number[];
   /** メルカトル（範囲外の POI） */
@@ -208,13 +214,13 @@ export function markerSourceOf(map: any): any {
   return map?.getSource ? map.getSource(MARKER_LAYER) : undefined;
 }
 
-const featureOf = (item: MarkerItem): Feature => {
+const featureOf = (item: MarkerItem, app: OutsidePoisApp): Feature => {
   const xy = (item.xy || item.merc) as number[];
   const feature = new Feature({
     geometry: new Point(xy),
     datum: item.data
   });
-  const style = markerStyleFrom(item.icon);
+  const style = markerStyleFrom(item.icon, item.animation, app.__iconAnimation?.state);
   if (style) feature.setStyle(style);
   return feature;
 };
@@ -232,12 +238,20 @@ export function replaceMarkers(app: OutsidePoisApp, layers: MarkerLayers): void 
   front.clear();
   if (back) back.clear();
   if (layers.front.length > 0) {
-    front.addFeatures(layers.front.map(featureOf));
+    front.addFeatures(layers.front.map(item => featureOf(item, app)));
   }
   if (back && layers.back.length > 0) {
-    back.addFeatures(layers.back.map(featureOf));
+    back.addFeatures(layers.back.map(item => featureOf(item, app)));
   }
+  // 動くピンの座標を時計へ知らせる（動くピンが無ければ何もしない）
+  app.__iconAnimation?.markersReplaced({
+    front: animatedPoints(layers.front),
+    back: animatedPoints(layers.back)
+  });
 }
+
+const animatedPoints = (items: MarkerItem[]): number[][] =>
+  items.filter(item => item.animation).map(item => (item.xy || item.merc) as number[]);
 
 /**
  * 1 件を前面か背面へ足す（公開の setMarker の経路。層は消さない）。
@@ -247,7 +261,8 @@ export function addMarkerItem(
   app: OutsidePoisApp,
   data: any,
   icon: any,
-  classified: MarkerClass
+  classified: MarkerClass,
+  animation?: Required<IconAnimationSpec>
 ): void {
   if (classified.kind === "skip") return;
   const toBack =
@@ -255,7 +270,9 @@ export function addMarkerItem(
   const map = toBack ? app.backMap : app.mapObject;
   if (!map?.setMarker) return;
   const xy = classified.kind === "inside" ? classified.xy : classified.merc;
-  map.setMarker(xy, { datum: data }, icon);
+  // 動くピンだけ、段ごとの Style の関数を渡す（止まったピンは今までどおり icon をそのまま渡す）
+  map.setMarker(xy, { datum: data }, animation ? markerStyleFrom(icon, animation, app.__iconAnimation?.state) : icon);
+  if (animation) app.__iconAnimation?.markerAdded(toBack ? "back" : "front", xy as number[]);
 }
 
 /** 背面の地図の透過度（0〜100）。分からなければ 0。 */

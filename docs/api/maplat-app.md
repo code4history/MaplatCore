@@ -291,7 +291,7 @@ the next major version (2.0).
 - `supports(feature: string): boolean`
   - Feature query. Answers before the map is ready; unknown names are `false`.
     MaplatCore: `tile-cache`, `mapbox`, `pointer-move`, `envelopes`,
-    `attribution-extras`, `text-layer` are `true`; `display-mode`,
+    `attribution-extras`, `text-layer`, `icon-animation` are `true`; `display-mode`,
     `display-mode:map-warp` are `false`. On MaplatCore-Pro
     `attribution-extras` is `true` as well.
 - `setEnvelopes(items: EnvelopeSpec[]): void`
@@ -475,6 +475,86 @@ event.
       el.showTextLayer("labels");
     }
     ```
+
+### Animated pins (feature `icon-animation`)
+
+A POI and a POI layer take one more key, `iconAnimation`. The pin keeps its image; Maplat
+moves it. There is no new method, event, state key or attribute, and the `MaplatApp` class
+gets nothing. Check `supports("icon-animation")` (`true` on MaplatCore, `false` on
+MaplatCore-Pro for now). An implementation without the feature does not read the key and
+draws the pin still, as before.
+
+```jsonc
+// on a POI
+{ "name": "Reception", "lnglat": [139.53, 36.24], "iconAnimation": "ripple" }
+
+// on a POI layer (every pin of the layer moves)
+"pois": {
+  "event": { "name": "Today's events", "icon": "img/flag.png", "iconAnimation": "pulse", "pois": [ … ] }
+}
+
+// only while the pin is selected, in a ripple colour
+{ "name": "Keep", "lnglat": [ … ], "iconAnimation": { "type": "bounce", "when": "selected" } }
+{ "name": "Gate",  "lnglat": [ … ], "iconAnimation": { "type": "ripple", "color": "#c0392b" } }
+
+// the layer moves, this one stays still
+{ "name": "Closed", "lnglat": [ … ], "iconAnimation": false }
+```
+
+| Value | Meaning |
+|---|---|
+| `"pulse"` | the pin pulses in size (up to 1.15×, around the bottom centre of the pin) |
+| `"ripple"` | a ring spreads from the foot of the pin (the pin itself does not move) |
+| `"bounce"` | the pin jumps up 12 px and rests |
+| `{ type, when?, color? }` | `when`: `"always"` (default) or `"selected"` (only while the POI is selected); `color`: ripple ring colour, `#rgb` / `#rrggbb` only (default: the colour of the default pin) |
+| `false` | does not move (cancels the layer's value) |
+
+- **Where it can be written**: a POI, a POI layer (setting file, POI file, `addPoiLayer`,
+  `addMarker`), the override keys of a layer reference (`{ layer: <URL>, iconAnimation }`) and the
+  output of `iconTemplate` (`{"icon": …, "iconAnimation": …}`). Not on a map or on the app.
+- **Which value wins** (nearest first, one of): the POI's own value (`false` counts) → the
+  output of `iconTemplate` → the POI layer's value. `createIconSet` decides it (so
+  MaplatCore-Pro, which goes through the same function, decides the same way) and
+  `getMarker()` / the `clickMarker` detail carry the decided value as written.
+- The output of `iconTemplate` is read only when the POI has no `icon` of its own (the template
+  is not evaluated otherwise); the POI layer's value still reaches such a POI.
+- **Bad values never throw.** A value that is *absent* is skipped and the next level is read: a
+  number, `null`, an empty string, an array, an object without a non-empty string `type`, or a
+  throwing getter. An unknown `type` (`"sprite"`, `"Pulse"`, `{ "type": "nope" }`) is a *value*:
+  it wins over the lower levels and the POI does not move (warned about once per kind). An
+  unknown `when` does not move the pin either. An empty string in a layer-reference override is
+  absent as well (the data-side value is kept).
+- The ring of `ripple` has a white casing (`ICON_ANIMATION.ripple.casingColor`, 4 px) under the
+  coloured line (2 px) at the same opacity, so it stays visible on dark maps; a `color` keeps the casing.
+- **Stopping**: the animation clock runs only while all of these are true: at least one moving
+  pin is inside the screen (with a 32 px margin), on the foreground or on the background map; the
+  page is visible; the user does not ask for reduced motion
+  (`prefers-reduced-motion: reduce`); the element is attached and has a size. When any is false
+  no `requestAnimationFrame` is requested and the map is not redrawn (0 redraws). While it runs, a
+  redraw is asked for only when the step changes (20 steps per second at most).
+- **Reduced motion**: `pulse` and `bounce` are drawn still, `ripple` is drawn as one still ring
+  (radius 14 px, opacity 0.6), so the mark stays. A change of the setting is followed at once.
+- **Hit testing, order and selection are unchanged**: the pin is in the same `marker` layer,
+  the click hits the image drawn at that moment (the ring is never hit), and a selected pin is
+  on top. The effect applies to the image being drawn (`selectedIcon` while selected, the default
+  pin when there is no `icon`), and also to pins outside the paper (the background map, honouring
+  `hide-outside-pois`). The size of the effect is in screen pixels, whatever the zoom or rotation.
+- **Time**: every pin moves at the same moment (no phase shift). The motion constants are
+  `ICON_ANIMATION` in `@maplat/core/common`; the formulas are `iconAnimationPose()` /
+  `iconAnimationStep()` there, which MaplatCore-Pro reads too. The values may change between versions.
+- `IconAnimationClock` (`@maplat/core/common`) decides when to run (it depends on the contract
+  only). It is for those who **implement** layer A, not for applications.
+
+```js
+const el = document.querySelector("maplat-app");
+if (el.supports("icon-animation")) {
+  el.addPoiLayer("event", { name: "Today's events", icon: "img/flag.png", iconAnimation: "pulse", pois: [] });
+  el.addMarker({ lnglat: [139.53, 36.24], name: "Reception", iconAnimation: { type: "ripple", color: "#c0392b" } }, "event");
+}
+```
+
+Sprites and animated images (GIF / APNG / WebP) are not part of this version. An animated GIF
+written in `icon` is still drawn as its first frame, as before.
 
 ### Provider-declared attributions (MaplatCore only)
 

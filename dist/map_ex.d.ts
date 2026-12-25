@@ -1,10 +1,13 @@
 import { Feature, Map } from 'ol';
 import { Style } from 'ol/style';
+import { StyleFunction } from 'ol/style/Style';
+import { IconAnimationSpec } from './element_contract';
+import { IconAnimationState } from './icon_animation';
 /**
  * ピンの Style を icon（画像の URL・Icon の設定・Style）から作る。
  * 前面と背面でピンの見た目を 1 つの規則に保つため、setMarker と範囲外の描画が共有する。
  */
-export declare function markerStyleFrom(icon: any): Style;
+export declare function markerStyleFrom(icon: any, animation?: Required<IconAnimationSpec>, state?: IconAnimationState): Style | StyleFunction;
 export declare class MaplatMap extends Map {
     fakeGps: any;
     fakeRadius: any;

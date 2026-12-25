@@ -206,7 +206,9 @@ export const LAYER_A_FEATURES: Readonly<Record<string, Readonly<Record<LayerAImp
   // 地図の帰属表記の欄へ、地図のもの以外の表記を足せる（setExtraAttributions）
   "attribution-extras": { core: true, "core-pro": true },
   // 地図の上に文字だけを置く口（setTextLayer ほか 5 つのメソッド・clickText・state.hideTextLayer）
-  "text-layer": { core: true, "core-pro": false }
+  "text-layer": { core: true, "core-pro": false },
+  // POI・POI のレイヤーの iconAnimation（pulse・ripple・bounce）。メソッド・イベント・状態は足さない
+  "icon-animation": { core: true, "core-pro": false }
 };
 export const LAYER_A_FEATURE_NAMES = Object.keys(LAYER_A_FEATURES);
 
@@ -679,6 +681,8 @@ export interface MaplatPoi {
   /** マーカーの画像の URL（無ければ祖先の iconTemplate・icon、それも無ければ実装の既定のピン） */
   icon?: string;
   selectedIcon?: string;
+  /** ピンの動き（機能 icon-animation。無ければ動かさない）。決まり方は IconAnimationValue を参照 */
+  iconAnimation?: IconAnimationValue;
   [key: string]: unknown;
 }
 
@@ -697,6 +701,8 @@ export interface PoiLayer {
   /** レイヤーのマーカーの画像（無ければ POI ごと・実装の既定のピン） */
   icon?: string;
   selectedIcon?: string;
+  /** このレイヤーのピンの動き（POI 自身の iconAnimation が強い。機能 icon-animation） */
+  iconAnimation?: IconAnimationValue;
   /** 非表示か（無ければ表示） */
   hide?: boolean;
   pois: MaplatPoi[];
@@ -1600,6 +1606,7 @@ export function isMaplatPoi(v: unknown): v is MaplatPoi {
   if (!["name", "desc", "address", "html", "url"].every(k => isOptionalLocalized(o[k]))) return false;
   if (!isOptionalPoiMedia(o.image) || !isOptionalPoiMedia(o.media)) return false;
   if (!["icon", "selectedIcon", "poiStyle"].every(k => o[k] === undefined || typeof o[k] === "string")) return false;
+  if (o.iconAnimation !== undefined && !isIconAnimationValue(o.iconAnimation)) return false;
   const go = o.directgo as { href?: unknown } | undefined;
   return go === undefined || typeof go === "string" || (!!go && typeof go === "object" && typeof go.href === "string");
 }
@@ -1612,6 +1619,7 @@ export function isPoiLayer(v: unknown): v is PoiLayer {
   if (o.name !== undefined && !isLocalized(o.name)) return false;
   if (!["icon", "selectedIcon"].every(k => o[k] === undefined || typeof o[k] === "string")) return false;
   if (o.hide !== undefined && typeof o.hide !== "boolean") return false;
+  if (o.iconAnimation !== undefined && !isIconAnimationValue(o.iconAnimation)) return false;
   return Array.isArray(o.pois) && o.pois.every(isMaplatPoi);
 }
 
@@ -1638,4 +1646,154 @@ export function isLifecycleDetail(v: unknown): v is LifecycleDetail {
     keys[0] === "appData" &&
     keys[1] === "phaseId"
   );
+}
+
+// ---------------------------------------------------------------------------
+// アニメーションする POI のピン（機能 icon-animation）
+// ---------------------------------------------------------------------------
+
+/** 効果の名前。画像を用意しなくてよい 3 つ。 */
+export type IconAnimationType = "pulse" | "ripple" | "bounce";
+
+/** iconAnimation を詳しく書く形。 */
+export interface IconAnimationSpec {
+  type: IconAnimationType;
+  /** いつ動かすか。"always"（既定）・"selected"（選んでいる間だけ） */
+  when?: "always" | "selected";
+  /** 広がる輪の色（#rgb・#rrggbb。ripple だけが読む。既定は ICON_ANIMATION.ripple.defaultColor） */
+  color?: string;
+}
+
+/**
+ * POI・POI のレイヤーに書く値。文字列は `{ type }` の略。`false` は「動かさない」（レイヤーの指定を打ち消す）。
+ * 値の決まり方は近い順に 1 つ: POI 自身 → iconTemplate の出力 → POI のレイヤー（resolveIconAnimation）。
+ * 知らない type（後の版の効果）の文字列も、値としては通す（実装が読めなければ動かさない）。
+ */
+export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
+
+/**
+ * 動きの取り決め。実装（OpenLayers 版の Core・有償版）が同じ動きに揃えるための定数で、値は版で変わりうる
+ * （実装は版ごとにこの表を読む。画素までの一致は求めない）。時刻は stepMs ごとに丸めた「段」で扱う。
+ */
+/**
+ * 動きの取り決め（stepMs: 1 段の長さ ms＝1 秒 20 段）。pulse: 大きさが脈打つ（錨を軸に maxScale 倍）。
+ * bounce: 上へ跳ねて休む（周期の前半だけ動く）。ripple: 足元から輪が広がる（半径・太さは画面の px。
+ * casingColor・casingWidth: 色の線の下に同じ不透明度で描く縁取り。still: 動きを減らす設定のとき残す止まった輪）。
+ */
+export const ICON_ANIMATION = Object.freeze({
+  stepMs: 50,
+  pulse: Object.freeze({ periodSteps: 24, maxScale: 1.15 }),
+  bounce: Object.freeze({ periodSteps: 24, height: 12 }),
+  ripple: Object.freeze({
+    periodSteps: 32,
+    minRadius: 4,
+    maxRadius: 24,
+    maxOpacity: 0.8,
+    strokeWidth: 2,
+    casingColor: "#ffffff",
+    casingWidth: 4,
+    defaultColor: "#003dc5",
+    still: Object.freeze({ radius: 14, opacity: 0.6 })
+  })
+});
+
+const ICON_ANIMATION_TYPES: readonly string[] = ["pulse", "ripple", "bounce"];
+const ICON_ANIMATION_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const warnedIconAnimationTypes = new Set<string>();
+
+/**
+ * iconAnimation として「在る」値か。false・空でない文字列・空でない文字列の type を持つ物を通す（知らない type も値）。
+ * 数・配列・null・空の文字列・type の無い物は「無い」として、決まり方は次の段を見る。
+ */
+export function isIconAnimationValue(v: unknown): v is IconAnimationValue {
+  if (v === false) return true;
+  if (typeof v === "string") return v !== "";
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  try {
+    const type = (v as { type?: unknown }).type;
+    return typeof type === "string" && type !== "";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 値を読んで既定を埋める。動かさない（false・形が合わない・知らない type・知らない when）なら undefined。例外は投げない。
+ * 知らない type は、1 種類につき 1 回だけ警告する。
+ */
+export function normalizeIconAnimation(value: unknown): Required<IconAnimationSpec> | undefined {
+  try {
+    if (!isIconAnimationValue(value) || value === false) return undefined;
+    const spec = typeof value === "string" ? { type: value } : (value as { type: string; when?: unknown; color?: unknown });
+    const type = spec.type;
+    if (!ICON_ANIMATION_TYPES.includes(type)) {
+      const name = type.slice(0, 40);
+      if (name !== "" && warnedIconAnimationTypes.size < 20 && !warnedIconAnimationTypes.has(name)) {
+        warnedIconAnimationTypes.add(name);
+        console.warn(`[Maplat] unknown iconAnimation type: ${JSON.stringify(name)}`);
+      }
+      return undefined;
+    }
+    // 知らない when は動かさない（書き間違いで、選んだときだけのつもりが常に動くことを避ける）
+    const whenRaw = (spec as { when?: unknown }).when;
+    if (whenRaw !== undefined && whenRaw !== "always" && whenRaw !== "selected") return undefined;
+    const when = whenRaw === "selected" ? "selected" : "always";
+    const colorRaw = (spec as { color?: unknown }).color;
+    const color =
+      typeof colorRaw === "string" && ICON_ANIMATION_COLOR.test(colorRaw) ? colorRaw : ICON_ANIMATION.ripple.defaultColor;
+    return { type: type as IconAnimationType, when, color };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * iconAnimation の決まり方（近い順に 1 つ）。POI 自身（false も値）→ iconTemplate の出力 → POI のレイヤー。
+ * 「無い」値（undefined・null・数・空の文字列・type の無い物）は次の段へ進む。知らない type は値（その POI は動かさない）。見つからなければ undefined。
+ * 実装（Core の createIconSet・模擬・有償版）は、必ずこの関数で決める。
+ */
+export function resolveIconAnimation(own: unknown, fromTemplate: unknown, fromLayer: unknown): IconAnimationValue | undefined {
+  for (const v of [own, fromTemplate, fromLayer]) if (isIconAnimationValue(v)) return v;
+  return undefined;
+}
+
+/** 時刻（ms）から段の番号を返す（1 秒 20 段）。 */
+export function iconAnimationStep(nowMs: number): number {
+  return Number.isFinite(nowMs) ? Math.floor(nowMs / ICON_ANIMATION.stepMs) : 0;
+}
+
+/** iconAnimationPose の戻り値。 */
+export interface IconAnimationPose {
+  /** ピンの大きさの倍率（錨＝下端の中央を軸に） */
+  scale: number;
+  /** ピンを上へずらす量（CSS の px） */
+  lift: number;
+  /** 広がる輪（無ければ undefined）。中心は地点 */
+  ring?: { radius: number; opacity: number };
+}
+
+/** ある段での姿。動きを減らす設定のときは still に true を渡す（pulse・bounce は止まったピン、ripple は止まった輪）。 */
+export function iconAnimationPose(animation: Required<IconAnimationSpec>, step: number, still = false): IconAnimationPose {
+  const spec = ICON_ANIMATION[animation.type];
+  const s = Number.isFinite(step) ? step : 0;
+  const p = (((s % spec.periodSteps) + spec.periodSteps) % spec.periodSteps) / spec.periodSteps;
+  switch (animation.type) {
+    case "pulse":
+      return {
+        scale: still ? 1 : 1 + (ICON_ANIMATION.pulse.maxScale - 1) * ((1 - Math.cos(2 * Math.PI * p)) / 2),
+        lift: 0
+      };
+    case "bounce":
+      return { scale: 1, lift: still || p >= 0.5 ? 0 : ICON_ANIMATION.bounce.height * Math.sin(2 * Math.PI * p) };
+    default: {
+      const r = ICON_ANIMATION.ripple;
+      return {
+        scale: 1,
+        lift: 0,
+        ring: still
+          ? { radius: r.still.radius, opacity: r.still.opacity }
+          : { radius: r.minRadius + (r.maxRadius - r.minRadius) * p, opacity: r.maxOpacity * (1 - p) }
+      };
+    }
+  }
 }

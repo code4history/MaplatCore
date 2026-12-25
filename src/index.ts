@@ -60,6 +60,7 @@ import { ViewportOffsetCache, measureViewportOffset } from "./viewport_offset";
 import { AttributionDisplay, displayedAttributionSources, resolveAttributionLang } from "./attribution";
 import { TextLayerDisplay } from "./text_layer";
 import { notTextLayer } from "./text_layer_style";
+import { IconAnimationDisplay } from "./icon_animation";
 
 import { Coordinate } from "ol/coordinate";
 import BaseEvent from "ol/events/Event";
@@ -108,6 +109,17 @@ function markerIconFor(core: { __selectedMarker?: any }, data: any): any {
   const selected = core.__selectedMarker == data.namespaceID;
   if (!data.icon) return defaultPinIcon(selected);
   return selected && data.selectedIcon ? data.selectedIcon : data.icon;
+}
+
+/**
+ * POI のピンの動き（機能 icon-animation）。`when: "selected"` は、選んでいる POI だけ動かす。
+ * 動かさないときは undefined（止まったピン）。値の決まり方は createIconSet が済ませている。
+ */
+function markerAnimationFor(core: { __selectedMarker?: any }, data: any): Required<IconAnimationSpec> | undefined {
+  const animation = normalizeIconAnimation(data.iconAnimation);
+  if (!animation) return undefined;
+  if (animation.when === "selected" && core.__selectedMarker != data.namespaceID) return undefined;
+  return animation;
 }
 
 /**
@@ -197,8 +209,8 @@ interface PendingView {
 }
 
 // ライフサイクルの段階の正本は element_contract.ts の LIFECYCLE_PHASES
-// （型だけの import。element_contract.ts は何も import しないので依存は増えない）
-import type { LifecyclePhaseId, MapMeta } from "./element_contract";
+// （element_contract.ts は何も import しないので依存は増えない。動くピンの値の読み方 normalizeIconAnimation もここから読む）
+import { normalizeIconAnimation, type IconAnimationSpec, type LifecyclePhaseId, type MapMeta } from "./element_contract";
 
 interface LifecycleContext {
   phaseId: LifecyclePhaseId;
@@ -399,6 +411,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
   // 文字のレイヤーの描画（src/text_layer.ts）。レイヤーの写しと隠した状態は要素が持ち、地図を作ったときに渡す。
   // MaplatApp の prototype は公開面として固定しているので、メソッドにせず要素がこのフィールドを直接読む
   private __textLayer?: TextLayerDisplay;
+  // 動くピン（機能 icon-animation）の描画と時計（src/icon_animation.ts）。同じ理由でフィールドに持つ
+  __iconAnimation?: IconAnimationDisplay;
 
   lastClickEvent: any;
 
@@ -1137,6 +1151,12 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     // 文字のレイヤーの描画（前面・背面の text 層へ描く。レイヤーは要素が地図の準備の後に渡す）
     this.__textLayer?.dispose();
     this.__textLayer = new TextLayerDisplay(this);
+    // 動くピンの描画と時計。動くピンが無い間は何もしない（監視も描き直しも始めない）。移動の終わりに条件を見直す
+    this.__iconAnimation?.dispose();
+    this.__iconAnimation = new IconAnimationDisplay(this);
+    this.mapObject.on("moveend", () => queueMicrotask(() => this.__iconAnimation?.refresh()));
+    // 背面の地図は前面に遅れて動く（変換が非同期）ので、背面の移動の終わりでも見直す
+    this.backMap?.on("moveend", () => this.__iconAnimation?.refresh());
     // 地図の設定に attr が無い現代の地図と、Google の地図（attr があっても）の、提供元の申告の出典を読む。
     // 読むのは提供元の申告の型の source だけ（Google の copyright・TileJSON の attribution。attribution.ts の
     // providerAttributionKind）。ほかの source の出典（OpenLayers の既定値など）は読まない。
@@ -1708,9 +1728,10 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
   setMarker(data: any) {
     this.logger.debug(data);
     const icon = markerIconFor(this, data);
+    const animation = markerAnimationFor(this, data);
     // 範囲内なら前面の marker 層、範囲外なら背面（前面がメルカトルの地図なら前面）へ 1 件だけ足す
     return classifyMarker(this, data).then(classified => {
-      addMarkerItem(this, data, icon, classified);
+      addMarkerItem(this, data, icon, classified, animation);
     });
   }
   resetMarker() {
@@ -1844,7 +1865,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
         const dataCopy = applyPoiTemplates(data, ...ancestors);
         const item: MarkerItem = {
           data: dataCopy,
-          icon: markerIconFor(this, dataCopy)
+          icon: markerIconFor(this, dataCopy),
+          animation: markerAnimationFor(this, dataCopy)
         };
         if (this.__selectedMarker == dataCopy.namespaceID) {
           selected = item;
@@ -2553,6 +2575,7 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
       this.__resizeObserver = new ResizeObserver(() => {
         this.__applyInitialViewpoint();
         this.__schedulePendingView();
+        this.__iconAnimation?.refresh();
       });
       this.__resizeObserver.observe(div);
     }
@@ -2942,6 +2965,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     this.__attribution = undefined;
     this.__textLayer?.dispose();
     this.__textLayer = undefined;
+    this.__iconAnimation?.dispose();
+    this.__iconAnimation = undefined;
     // 今まで要素の経路だけが塞いでいた漏れを旧クラスでも塞ぐ。
     // OL の Map を target から外して内部の ResizeObserver・リスナを解放し、MapLibre の地図も消す。
     this.mapObject?.setTarget?.(undefined);

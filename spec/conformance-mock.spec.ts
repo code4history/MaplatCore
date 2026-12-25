@@ -91,6 +91,19 @@ runLayerAConformance(
   { describe, it }
 );
 
+// icon-animation（動くピン）を真にした有償版の列の模擬。決まり方・形の検査が、Core の列でなくても通ることを確かめる
+runLayerAConformance(
+  {
+    implementation: "core-pro",
+    tagName: "maplat-app-anim-mock",
+    register: () => defineMockMaplatApp("maplat-app-anim-mock", { implementation: "core-pro", features: { "icon-animation": true } }),
+    fixture,
+    expectedFeatures: { ...featuresOf("core-pro"), "icon-animation": true },
+    timeout: 5000
+  },
+  { describe, it }
+);
+
 describe("模擬の層 A: 文字のレイヤーの隠した状態の保存", () => {
   it("restoreSession で隠した分を、外している間に見せても、付け直すと保存の値が追いつく", async () => {
     const keys = ["epoch", "hideTextLayer"];
@@ -484,8 +497,8 @@ describe("適合テスト群の形", () => {
       fixture,
       capabilities: { layout: true }
     });
-    // 既定の箱の寸法と、マーカーのクリック（clickMarker → clickMarkers）と、文字のクリック（clickText）
-    expect(withLayout.length).toBe(cases.length + 3);
+    // 既定の箱の寸法と、マーカーのクリック（clickMarker → clickMarkers）と、動くピンの押下（icon-animation）と、文字のクリック（clickText）
+    expect(withLayout.length).toBe(cases.length + 4);
   });
 
   it("light DOM の検査は、text-layer が偽でも真でも流れる（shadowRoot を持つ要素は不合格になる）", async () => {

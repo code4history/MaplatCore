@@ -7,6 +7,7 @@ import { BackmapSource, MaplatSource, mapSourceFactory } from './source_ex';
 import { ViewpointArray } from './source/mixin';
 import { OutsideSelection } from './outside_pois';
 import { Geolocation } from './geolocation';
+import { IconAnimationDisplay } from './icon_animation';
 import { Coordinate } from 'ol/coordinate';
 import { default as BaseEvent } from 'ol/events/Event';
 import { MapMeta } from './element_contract';
@@ -184,6 +185,7 @@ export declare class MaplatApp extends EventTarget implements ElementImplementat
     private __attribution?;
     private __attributionLangOption?;
     private __textLayer?;
+    __iconAnimation?: IconAnimationDisplay;
     lastClickEvent: any;
     /** @internal */
     protected __startupLocked: boolean;
