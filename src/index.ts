@@ -1155,6 +1155,8 @@ export class MaplatApp extends EventTarget implements ElementImplementationInter
     this.__iconAnimation?.dispose();
     this.__iconAnimation = new IconAnimationDisplay(this);
     this.mapObject.on("moveend", () => queueMicrotask(() => this.__iconAnimation?.refresh()));
+    // 背面の地図は前面に遅れて動く（変換が非同期）ので、背面の移動の終わりでも見直す
+    this.backMap?.on("moveend", () => this.__iconAnimation?.refresh());
     // 地図の設定に attr が無い現代の地図と、Google の地図（attr があっても）の、提供元の申告の出典を読む。
     // 読むのは提供元の申告の型の source だけ（Google の copyright・TileJSON の attribution。attribution.ts の
     // providerAttributionKind）。ほかの source の出典（OpenLayers の既定値など）は読まない。

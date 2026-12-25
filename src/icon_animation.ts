@@ -124,7 +124,7 @@ export class IconAnimationDisplay {
     });
   }
 
-  /** 描く側が読む時計の面。 */
+  // 描く側が読む時計の面。
   get state(): IconAnimationState {
     return this.#clock;
   }
@@ -133,20 +133,20 @@ export class IconAnimationDisplay {
     return this.#clock.running;
   }
 
-  /** marker の層を入れ替えた後に、動くピンの座標を控えて時計に知らせる。 */
+  // marker の層を入れ替えた後に、動くピンの座標を控えて時計に知らせる。
   markersReplaced(points: AnimatedPoints): void {
     this.#front = points.front;
     this.#back = points.back;
     this.#clock.refresh();
   }
 
-  /** 1 件足したとき（公開の setMarker の経路）。 */
+  // 1 件足したとき（公開の setMarker の経路）。
   markerAdded(side: "front" | "back", xy: number[]): void {
     (side === "back" ? this.#back : this.#front).push(xy);
     this.#clock.refresh();
   }
 
-  /** 移動の終わり・大きさの変化・要素の付け外しのときに、条件を見直す。 */
+  // 移動の終わり・大きさの変化・要素の付け外しのときに、条件を見直す。
   refresh(): void {
     this.#clock.refresh();
   }
@@ -157,7 +157,7 @@ export class IconAnimationDisplay {
     this.#back = [];
   }
 
-  /** 動かすべきピンが、画面の範囲（縁に 32 px の余白）に 1 件以上在り、地図に大きさが在るか。 */
+  // 動かすべきピンが、画面の範囲（縁に 32 px の余白）に 1 件以上在り、地図に大きさが在るか。
   #active(): boolean {
     const maps: Array<[any, number[][]]> = [
       [this.#app.mapObject, this.#front],
@@ -178,7 +178,7 @@ export class IconAnimationDisplay {
     return false;
   }
 
-  /** 前面・背面の marker の層を描き直す（Style の関数を呼び直させる）。 */
+  // 前面・背面の marker の層を描き直す（Style の関数を呼び直させる）。
   #render(): void {
     for (const map of [this.#app.mapObject, this.#app.backMap]) {
       map?.getLayer?.("marker")?.changed?.();

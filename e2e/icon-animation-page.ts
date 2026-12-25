@@ -45,7 +45,7 @@ const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const app = () => el.app as any;
 const front = () => app().mapObject;
 const back = () => app().backMap;
-const display = () => app().__iconAnimation;
+const display = () => (el.app as any)?.__iconAnimation;
 
 /** 床の無い見た目の確認用に、幅 20×高さ 40 の赤い四角の PNG（data URL）。錨は下端の中央なので、箱はそのまま測れる。 */
 function boxIcon(w = 20, h = 40, color = "#e00000"): string {

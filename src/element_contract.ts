@@ -1676,22 +1676,22 @@ export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
  * （実装は版ごとにこの表を読む。画素までの一致は求めない）。時刻は stepMs ごとに丸めた「段」で扱う。
  */
 export const ICON_ANIMATION = Object.freeze({
-  /** 1 段の長さ（ms）。1 秒 20 段 */
+  // 1 段の長さ（ms）。1 秒 20 段
   stepMs: 50,
-  /** 大きさが脈打つ。錨（ピンの下端の中央）を軸に scale 倍 */
+  // 大きさが脈打つ。錨（ピンの下端の中央）を軸に scale 倍
   pulse: Object.freeze({ periodSteps: 24, maxScale: 1.15 }),
-  /** 上へ跳ねて、休む（周期の前半だけ動く） */
+  // 上へ跳ねて、休む（周期の前半だけ動く）
   bounce: Object.freeze({ periodSteps: 24, height: 12 }),
-  /** 足元から輪が広がる（半径・太さは画面の px） */
+  // 足元から輪が広がる（半径・太さは画面の px）
   ripple: Object.freeze({
     periodSteps: 32,
     minRadius: 4,
     maxRadius: 24,
     maxOpacity: 0.8,
     strokeWidth: 2,
-    /** 既定の色（既定のピンの青） */
+    // 既定の色（既定のピンの青）
     defaultColor: "#003dc5",
-    /** 「動きを減らす」設定のとき残す止まった輪 */
+    // 「動きを減らす」設定のとき残す止まった輪
     still: Object.freeze({ radius: 14, opacity: 0.6 })
   })
 });
@@ -1722,9 +1722,10 @@ export function normalizeIconAnimation(value: unknown): Required<IconAnimationSp
     const spec = typeof value === "string" ? { type: value } : (value as { type: string; when?: unknown; color?: unknown });
     const type = spec.type;
     if (!ICON_ANIMATION_TYPES.includes(type)) {
-      if (type !== "" && warnedIconAnimationTypes.size < 20 && !warnedIconAnimationTypes.has(type.slice(0, 40))) {
-        warnedIconAnimationTypes.add(type.slice(0, 40));
-        console.warn(`[Maplat] iconAnimation: unknown type ignored: ${JSON.stringify(type.slice(0, 40))}`);
+      const name = type.slice(0, 40);
+      if (name !== "" && warnedIconAnimationTypes.size < 20 && !warnedIconAnimationTypes.has(name)) {
+        warnedIconAnimationTypes.add(name);
+        console.warn(`[Maplat] iconAnimation: unknown type ignored: ${JSON.stringify(name)}`);
       }
       return undefined;
     }

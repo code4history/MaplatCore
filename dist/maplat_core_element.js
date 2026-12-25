@@ -6,7 +6,10 @@ function c(a, e) {
   if (!(a === null || typeof a != "object") && typeof e == "string")
     return Object.hasOwn(a, e) ? a[e] : void 0;
 }
-class O {
+function O() {
+  return typeof matchMedia != "function" ? !1 : matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+class P {
   // Map の挿入順が「足した順」。同じ id の置き換えは位置を変えない
   #s = /* @__PURE__ */ new Map();
   // 隠している id の集まり（レイヤーが在るかどうかと別に持つ）
@@ -69,7 +72,7 @@ class O {
       try {
         this.#l(e, t);
       } catch (i) {
-        this.#r(`${this.#n}: setTextLayer("${e}") ignored: the argument could not be read (${P(i)}).`);
+        this.#r(`${this.#n}: setTextLayer("${e}") ignored: the argument could not be read (${R(i)}).`);
       }
   }
   #l(e, t) {
@@ -152,22 +155,19 @@ class O {
     ), i.length > 0 && this.#r(`${this.#n}: setTextLayer("${e}"): ${i.join("; ")}.`);
   }
 }
-function P(a) {
+function R(a) {
   try {
     return a instanceof Error ? a.message : String(a);
   } catch {
     return "error";
   }
 }
-const R = "1.3.0", $ = Object.freeze(_("core")), u = (a) => Array.isArray(a) && Number.isFinite(a[0]) && Number.isFinite(a[1]);
-function D() {
-  return typeof matchMedia != "function" ? !1 : matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+const $ = "1.3.0", D = Object.freeze(_("core")), u = (a) => Array.isArray(a) && Number.isFinite(a[0]) && Number.isFinite(a[1]);
 class C extends S {
   /** 実装の種別。有償版は "core-pro"。 */
   implementation = "core";
   /** 実装の版（@maplat/core の版）。 */
-  version = R;
+  version = $;
   // 枠線（setEnvelopes）の最後の指定。地図を切り替えたら描き直す
   #s = [];
   #t = 0;
@@ -181,7 +181,7 @@ class C extends S {
   #r = !1;
   // 文字のレイヤー（setTextLayer ほか）の登録簿。地図を作る前に足した分も、作り直した後も残る。
   // 描くのは中身（MaplatApp の __textLayer）で、変わるたびに全体の写しを渡し直す
-  #e = new O({
+  #e = new P({
     label: `<${y}>`,
     onChange: (e) => this.#p(e)
   });
@@ -307,7 +307,7 @@ class C extends S {
     const t = this.requireImplementation("zoomBy").mapObject?.getView?.();
     if (!t) return;
     const i = t.getZoom();
-    typeof i == "number" && (typeof t.animate == "function" && !D() ? t.animate({ zoom: i + e, duration: 250 }) : t.setZoom(i + e));
+    typeof i == "number" && (typeof t.animate == "function" && !O() ? t.animate({ zoom: i + e, duration: 250 }) : t.setZoom(i + e));
   }
   /**
    * MaplatApp の生成（テスト用の差し替え口）。
@@ -318,7 +318,7 @@ class C extends S {
   }
   // ---- 基底クラスの hook ----
   features() {
-    return $;
+    return D;
   }
   /**
    * 互換モードでは、要素の機能系キーの getter が Core の実際の値（設定ファイルから読んだ値を含む）を返す。

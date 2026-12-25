@@ -27,10 +27,12 @@ export interface PoiTemplateLevel {
     /** iconTemplate が無い・使えないときに使うマーカーの画像 */
     icon?: unknown;
     selectedIcon?: unknown;
+    /** POI のレイヤー（祖先の先頭）のときだけ読む。POI 自身・iconTemplate の出力より弱い */
+    iconAnimation?: unknown;
     [key: string]: unknown;
 }
 /** 評価が POI に補うキー（MaplatPoi の同名のキー） */
-export type PoiTemplateFields = Pick<MaplatPoi, "icon" | "selectedIcon" | "html" | "poiStyle">;
+export type PoiTemplateFields = Pick<MaplatPoi, "icon" | "selectedIcon" | "html" | "poiStyle" | "iconAnimation">;
 /**
  * POI の複製に、祖先の iconTemplate・icon から icon・selectedIcon を補って返す。
  * 祖先は近い段から順に見て、最初に使える段の値を使う（iconTemplate が評価できない段は、同じ段の icon・

@@ -58,6 +58,8 @@ export declare class MockLayerAApp extends EventTarget implements LayerAImplemen
         layers(): readonly NormalizedTextLayer[];
         hidden(): ReadonlySet<string>;
     } | null;
+    /** iconAnimation の決まり方を getMarker・clickMarker の detail に載せるか（機能 icon-animation。要素が渡す） */
+    iconAnimation: boolean;
     /** 視点の連続変化の始まり・止まり（要素が moveStart / moveEnd に変える） */
     onMove: ((kind: "start" | "end") => void) | null;
     constructor(config: ElementStartupConfig);

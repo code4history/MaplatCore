@@ -1214,13 +1214,16 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
         el.removeEventListener("clickMap", onMap);
       });
       // 跳ねている間も、ピンの胴（地点から 24 px 上）は常にピンの中。描画の済むまで押し直す
+      // （描画の済む前の押しは clickMap になるので、clickMarker が出た押しの間の clickMap だけを数える）
+      let mapsBeforeTap = 0;
       for (let i = 0; i < 15 && markers === 0; i++) {
+        mapsBeforeTap = maps;
         tapAt(cx, cy - 24);
         await sleep(400);
       }
       await sleep(300);
       same(markers, 1, "clickMarker count");
-      same(maps, 0, "clickMap count");
+      same(maps - mapsBeforeTap, 0, "clickMap count during the tap that pressed the pin");
       assert(isMaplatPoi(marker), `clickMarker detail: ${JSON.stringify(marker)}`);
       same((marker as { iconAnimation?: unknown }).iconAnimation, "bounce", "detail.iconAnimation");
       const id = (marker as { namespaceID: string }).namespaceID;

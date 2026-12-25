@@ -360,6 +360,8 @@ export interface MaplatPoi {
     /** マーカーの画像の URL（無ければ祖先の iconTemplate・icon、それも無ければ実装の既定のピン） */
     icon?: string;
     selectedIcon?: string;
+    /** ピンの動き（機能 icon-animation。無ければ動かさない）。決まり方は IconAnimationValue を参照 */
+    iconAnimation?: IconAnimationValue;
     [key: string]: unknown;
 }
 /**
@@ -377,6 +379,8 @@ export interface PoiLayer {
     /** レイヤーのマーカーの画像（無ければ POI ごと・実装の既定のピン） */
     icon?: string;
     selectedIcon?: string;
+    /** このレイヤーのピンの動き（POI 自身の iconAnimation が強い。機能 icon-animation） */
+    iconAnimation?: IconAnimationValue;
     /** 非表示か（無ければ表示） */
     hide?: boolean;
     pois: MaplatPoi[];
@@ -976,4 +980,76 @@ export declare function isMaplatPoi(v: unknown): v is MaplatPoi;
 export declare function isPoiLayer(v: unknown): v is PoiLayer;
 export declare function isSourceLoadedDetail(v: unknown): v is SourceLoadedItem[];
 export declare function isLifecycleDetail(v: unknown): v is LifecycleDetail;
+/** 効果の名前。画像を用意しなくてよい 3 つ。 */
+export type IconAnimationType = "pulse" | "ripple" | "bounce";
+/** iconAnimation を詳しく書く形。 */
+export interface IconAnimationSpec {
+    type: IconAnimationType;
+    /** いつ動かすか。"always"（既定）・"selected"（選んでいる間だけ） */
+    when?: "always" | "selected";
+    /** 広がる輪の色（#rgb・#rrggbb。ripple だけが読む。既定は ICON_ANIMATION.ripple.defaultColor） */
+    color?: string;
+}
+/**
+ * POI・POI のレイヤーに書く値。文字列は `{ type }` の略。`false` は「動かさない」（レイヤーの指定を打ち消す）。
+ * 値の決まり方は近い順に 1 つ: POI 自身 → iconTemplate の出力 → POI のレイヤー（resolveIconAnimation）。
+ * 知らない type（後の版の効果）の文字列も、値としては通す（実装が読めなければ動かさない）。
+ */
+export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
+/**
+ * 動きの取り決め。実装（OpenLayers 版の Core・有償版）が同じ動きに揃えるための定数で、値は版で変わりうる
+ * （実装は版ごとにこの表を読む。画素までの一致は求めない）。時刻は stepMs ごとに丸めた「段」で扱う。
+ */
+export declare const ICON_ANIMATION: Readonly<{
+    stepMs: 50;
+    pulse: Readonly<{
+        periodSteps: 24;
+        maxScale: 1.15;
+    }>;
+    bounce: Readonly<{
+        periodSteps: 24;
+        height: 12;
+    }>;
+    ripple: Readonly<{
+        periodSteps: 32;
+        minRadius: 4;
+        maxRadius: 24;
+        maxOpacity: 0.8;
+        strokeWidth: 2;
+        defaultColor: "#003dc5";
+        still: Readonly<{
+            radius: 14;
+            opacity: 0.6;
+        }>;
+    }>;
+}>;
+/** iconAnimation として形が合うか（知らない type の文字列は通す。数・配列・null・type の無い物は通さない）。 */
+export declare function isIconAnimationValue(v: unknown): v is IconAnimationValue;
+/**
+ * 値を読んで既定を埋める。動かさない（false・形が合わない・知らない type）なら undefined。例外は投げない。
+ * 知らない type は、1 種類につき 1 回だけ警告する。
+ */
+export declare function normalizeIconAnimation(value: unknown): Required<IconAnimationSpec> | undefined;
+/**
+ * iconAnimation の決まり方（近い順に 1 つ）。POI 自身（false も値）→ iconTemplate の出力 → POI のレイヤー。
+ * 形の合わない値（undefined・null・数など）は無いものとして次へ進む。見つからなければ undefined。
+ * 実装（Core の createIconSet・模擬・有償版）は、必ずこの関数で決める。
+ */
+export declare function resolveIconAnimation(own: unknown, fromTemplate: unknown, fromLayer: unknown): IconAnimationValue | undefined;
+/** 時刻（ms）から段の番号を返す（1 秒 20 段）。 */
+export declare function iconAnimationStep(nowMs: number): number;
+/** iconAnimationPose の戻り値。 */
+export interface IconAnimationPose {
+    /** ピンの大きさの倍率（錨＝下端の中央を軸に） */
+    scale: number;
+    /** ピンを上へずらす量（CSS の px） */
+    lift: number;
+    /** 広がる輪（無ければ undefined）。中心は地点 */
+    ring?: {
+        radius: number;
+        opacity: number;
+    };
+}
+/** ある段での姿。動きを減らす設定のときは still に true を渡す（pulse・bounce は止まったピン、ripple は止まった輪）。 */
+export declare function iconAnimationPose(animation: Required<IconAnimationSpec>, step: number, still?: boolean): IconAnimationPose;
 export {};

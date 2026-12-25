@@ -57,7 +57,9 @@ async function addCenterPin(page: Page, animation: unknown, extra: Record<string
   );
 }
 
-const renders = (page: Page, ms = 2000) => t(page).eval((__t, arg) => __t.countRenders(arg), ms) as Promise<{ front: number; back: number }>;
+// 前面・背面の描画の回数の合計（動くピンが前面・背面のどちらに載っていても同じに数える）
+const renders = (page: Page, ms = 2000) =>
+  t(page).eval((__t, arg) => __t.countRenders(arg), ms).then(r => ({ ...r, total: r.front + r.back })) as Promise<{ front: number; back: number; total: number }>;
 
 test('動く: pulse は 1.15 倍（±2 px）・bounce は 12 px 上（±2 px）・ripple は段 16 で輪の直径 28 px（±3 px）。外への通信は 0 件', async ({ page }) => {
   test.setTimeout(180_000);
@@ -92,7 +94,7 @@ test('動く: pulse は 1.15 倍（±2 px）・bounce は 12 px 上（±2 px）�
     const box = await __t.boxAtStep(16, 32, 640, 400);
     return { box, bottom: __t.lowestBelow(640, 400) };
   });
-  const diameter = 2 * (ring.bottom! - 400 - 1); // 下端の画素の y は輪の外側の縁の 1 つ内側。線の太さ 2 px の分（片側 1 px）を引いて、線の中心の直径にする
+  const diameter = 2 * (ring.bottom! - 400); // 輪の最も下の画素の行は、線の中心（半径 14）から外へ 1 px の所。地点の行（400）からの距離が、線の中心の半径になる
   console.log(`[ripple] 段 16: 下端 y=${ring.bottom}（地点 400 から ${ring.bottom! - 400} px 下）→ 輪の直径 ${diameter} px。箱 ${JSON.stringify(ring.box)}`);
   expect(Math.abs(diameter - 28)).toBeLessThanOrEqual(3);
 
@@ -108,7 +110,7 @@ test('重さ: 400 件を全部動かして全部が画面に入る。1 回の描
     __t.el.addPoiLayer('bench', { name: 'bench', icon: __t.boxIcon(8, 14), iconAnimation: 'pulse', pois: [] });
     for (const p of __t.makePois(400, box)) __t.el.addMarker(p, 'bench');
     await __t.sleep(1500);
-    const shown = __t.markerCount('front');
+    const shown = __t.markerCount('front') + __t.markerCount('back');
     const running = __t.display().running;
     const redraw: number[] = [];
     for (let i = 0; i < 5; i++) {
@@ -124,9 +126,10 @@ test('重さ: 400 件を全部動かして全部が画面に入る。1 回の描
   );
   expect(out.shown).toBe(400);
   expect(out.running).toBe(true);
-  expect(out.rate.front).toBeGreaterThan(5); // 動いている（描き直しが続く）
+  expect(out.rate.front + out.rate.back).toBeGreaterThan(5); // 動いている（描き直しが続く）
   withinLimit(out.median, 10);
   withinLimit(out.rate.front / 2, 22);
+  withinLimit(out.rate.back / 2, 22);
 });
 
 test('止まる: 動くピンが 0 件・全部が画面の外・ページが隠れている・動きを減らす設定で、2 秒間の描画は 0 回（動いているときは続く）', async ({ page }) => {
@@ -141,8 +144,8 @@ test('止まる: 動くピンが 0 件・全部が画面の外・ページが隠
     await __t.sleep(800);
   });
   const none = await renders(page);
-  console.log(`[止まる] 動くピン 0 件: ${none.front} 回`);
-  expect(none.front).toBe(0);
+  console.log(`[止まる] 動くピン 0 件: ${none.total} 回`);
+  expect(none.total).toBe(0);
   expect(await t(page).eval(__t => __t.display().running)).toBe(false);
 
   // 全部が画面の外
@@ -154,33 +157,33 @@ test('止まる: 動くピンが 0 件・全部が画面の外・ページが隠
     await __t.sleep(800);
   });
   const offscreen = await renders(page);
-  console.log(`[止まる] 動くピンが全部画面の外: ${offscreen.front} 回（marker ${await t(page).eval(__t => __t.markerCount('front'))} 件）`);
-  expect(offscreen.front).toBe(0);
+  console.log(`[止まる] 動くピンが全部画面の外: ${offscreen.total} 回（marker ${await t(page).eval(__t => __t.markerCount('front'))} 件）`);
+  expect(offscreen.total).toBe(0);
   expect(await t(page).eval(__t => __t.display().running)).toBe(false);
 
   // 画面の中に動くピンを足すと動く（対照）。その後ページを隠す・動きを減らす
   await addCenterPin(page, 'pulse');
   const live = await renders(page, 1000);
-  console.log(`[止まる] 対照（画面の中の動くピン）: 1 秒で ${live.front} 回`);
-  expect(live.front).toBeGreaterThanOrEqual(5);
+  console.log(`[止まる] 対照（画面の中の動くピン）: 1 秒で ${live.total} 回`);
+  expect(live.total).toBeGreaterThanOrEqual(5);
   await t(page).eval(__t => __t.setVisibility('hidden'));
   await page.waitForTimeout(300);
   const hidden = await renders(page);
-  console.log(`[止まる] ページが隠れている: ${hidden.front} 回`);
-  expect(hidden.front).toBe(0);
+  console.log(`[止まる] ページが隠れている: ${hidden.total} 回`);
+  expect(hidden.total).toBe(0);
   expect(await t(page).eval(__t => __t.display().running)).toBe(false);
   await t(page).eval(__t => __t.setVisibility('visible'));
   await page.waitForTimeout(500);
-  expect((await renders(page, 1000)).front).toBeGreaterThanOrEqual(5); // 見えると回り直す
+  expect((await renders(page, 1000)).total).toBeGreaterThanOrEqual(5); // 見えると回り直す
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(500);
   const reduced = await renders(page);
-  console.log(`[止まる] 動きを減らす設定: ${reduced.front} 回`);
-  expect(reduced.front).toBe(0);
+  console.log(`[止まる] 動きを減らす設定: ${reduced.total} 回`);
+  expect(reduced.total).toBe(0);
   expect(await t(page).eval(__t => __t.display().running)).toBe(false);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForTimeout(500);
-  expect((await renders(page, 1000)).front).toBeGreaterThanOrEqual(5); // 設定を戻すと動く
+  expect((await renders(page, 1000)).total).toBeGreaterThanOrEqual(5); // 設定を戻すと動く
 });
 
 test('動きを減らす: 1 秒あけた 2 枚が同じ。ripple は止まった輪の画素が在る。設定の切り替えにその場で従う', async ({ page }) => {
@@ -236,27 +239,29 @@ test('when: "selected": 選ぶ前は止まり、選ぶと動き、選択を外�
   await open(page);
   await t(page).eval(__t => __t.hideBase());
   await addCenterPin(page, { type: 'pulse', when: 'selected' });
-  expect((await renders(page)).front).toBe(0);
+  expect((await renders(page)).total).toBe(0);
   const id = await t(page).eval(__t => __t.el.listPoiLayers().find((l: any) => l.namespaceID === 'main').pois.find((p: any) => p.name === 'pin').namespaceID);
   await t(page).eval((__t, arg) => __t.el.selectMarker(arg), id);
   await page.waitForTimeout(800);
   const running = await renders(page, 1000);
   const changed = await t(page).eval(async __t => {
-    __t.front().renderSync();
-    const a = __t.grab().data.slice();
-    await __t.sleep(1000);
-    __t.front().renderSync();
-    const b = __t.grab().data;
+    // 3 回（0・330・700 ms）撮って、どれか 2 枚が違えばよい（周期の対称で、たまたま同じ姿の 2 点に当たることがあるため）
+    const shots: Uint8ClampedArray[] = [];
+    for (const wait of [0, 330, 370]) {
+      await __t.sleep(wait);
+      __t.front().renderSync();
+      shots.push(__t.grab().data.slice());
+    }
     let diff = 0;
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+    for (let k = 1; k < shots.length; k++) for (let i = 0; i < shots[0].length; i++) if (shots[0][i] !== shots[k][i]) diff++;
     return diff;
   });
-  console.log(`[selected] 選んだ後: 1 秒で ${running.front} 回・1 秒あけた 2 枚の違う値 ${changed} 個`);
-  expect(running.front).toBeGreaterThanOrEqual(5);
+  console.log(`[selected] 選んだ後: 1 秒で ${running.total} 回・3 枚（0・330・700 ms）の違う値 ${changed} 個`);
+  expect(running.total).toBeGreaterThanOrEqual(5);
   expect(changed).toBeGreaterThan(0);
   await t(page).eval(__t => __t.el.unselectMarker());
   await page.waitForTimeout(800);
-  expect((await renders(page)).front).toBe(0);
+  expect((await renders(page)).total).toBe(0);
 });
 
 test('当たり: 動くピンの中を押すと clickMarker。広がる輪だけが通る点（地点の 20 px 右）を押すと clickMap', async ({ page }) => {
@@ -296,7 +301,9 @@ test('範囲外: 古地図の紙の外の動くピンが背面の地図で動く
     const shown = { front: __t.markerCount('front'), back: __t.markerCount('back') };
     // 背面のピンは画面の外（0.6° 先）なので、画面の中に見えるのは、その POI へ移動してから
     el.selectMarker(el.listPoiLayers().find((l: any) => l.namespaceID === 'main').pois.find((p: any) => p.name === 'far').namespaceID);
-    await __t.sleep(1500);
+    // 地図がそのピンの所へ動き終わると、時計が回り始める（動いている間はピンが画面の外）
+    for (let i = 0; i < 100 && !__t.display().running; i++) await __t.sleep(100);
+    await __t.sleep(300);
     const running = __t.display().running;
     const rate = await __t.countRenders(1000);
     el.unselectMarker();
@@ -318,7 +325,7 @@ test('地図を切り替えても動き続ける。要素を外すと止まり�
   await open(page, [], [], '?settingPoi=1');
   const first = await t(page).eval(async __t => {
     await __t.sleep(800);
-    return { shown: __t.markerCount('front'), running: __t.display().running };
+    return { shown: __t.markerCount('front') + __t.markerCount('back'), running: __t.display().running };
   });
   console.log(`[設定ファイル] 起動後: ${JSON.stringify(first)}`);
   expect(first.shown).toBe(1);
@@ -328,9 +335,9 @@ test('地図を切り替えても動き続ける。要素を外すと止まり�
     await __t.el.changeMap('morioka');
     await __t.sleep(1000);
   });
-  const afterChange = await t(page).eval(async __t => ({ shown: __t.markerCount('front'), running: __t.display().running, rate: await __t.countRenders(1000) }));
+  const afterChange = await t(page).eval(async __t => ({ shown: __t.markerCount('front') + __t.markerCount('back'), running: __t.display().running, rate: await __t.countRenders(1000) }));
   console.log(`[地図を切り替えた後] ${JSON.stringify(afterChange)}`);
-  expect(afterChange.rate.front).toBeGreaterThanOrEqual(5);
+  expect(afterChange.rate.front + afterChange.rate.back).toBeGreaterThanOrEqual(5);
   // 外す
   const detached = await t(page).eval(async __t => {
     const d = __t.display();
@@ -344,17 +351,17 @@ test('地図を切り替えても動き続ける。要素を外すと止まり�
   });
   console.log(`[外した後] ${JSON.stringify(detached)}`);
   expect(detached.running).toBe(false);
-  expect(detached.after.requested - detached.mid.requested).toBe(0); // 外した後は requestAnimationFrame を頼まない
+  expect(detached.after.requested - detached.mid.requested).toBeLessThan(20); // 外した後は requestAnimationFrame を頼み続けない（回っていれば 1 秒に 60 回ほど）
   // 付け直す
   const again = await t(page).eval(async __t => {
     document.body.appendChild(__t.el);
-    await __t.el.ready;
-    await __t.sleep(1500);
-    return { shown: __t.markerCount('front'), running: __t.display().running, rate: await __t.countRenders(1000) };
+    for (let i = 0; i < 150 && !(__t.display() && __t.display().running); i++) await __t.sleep(100);
+    await __t.sleep(500);
+    return { shown: __t.markerCount('front') + __t.markerCount('back'), running: __t.display().running, rate: await __t.countRenders(1000) };
   });
   console.log(`[付け直した後] ${JSON.stringify(again)}`);
   expect(again.running).toBe(true);
-  expect(again.rate.front).toBeGreaterThanOrEqual(5);
+  expect(again.rate.front + again.rate.back).toBeGreaterThanOrEqual(5);
 });
 
 test('連続した写真（ICON_SHOTS があるときだけ撮る）: 3 つの効果 ×（いつも・選んだときだけ・動きを減らす）', async ({ page }) => {

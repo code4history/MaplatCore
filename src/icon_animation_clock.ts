@@ -19,11 +19,11 @@ export function prefersReducedMotion(): boolean {
 }
 
 export interface IconAnimationClockOptions {
-  /** 動かすべきピンが画面の範囲に在り、要素が文書につながって大きさを持つか */
+  // 動かすべきピンが画面の範囲に在り、要素が文書につながって大きさを持つか
   active(): boolean;
-  /** 描き直しを頼む（段が替わったとき・「動きを減らす」設定が変わったとき） */
+  // 描き直しを頼む（段が替わったとき・「動きを減らす」設定が変わったとき）
   render(): void;
-  /** 時刻（ms）。既定は performance.now() */
+  // 時刻（ms）。既定は performance.now()
   now?(): number;
 }
 
@@ -40,23 +40,23 @@ export class IconAnimationClock {
     this.#options = options;
   }
 
-  /** いまの段。描く側（Style）が読む。 */
+  // いまの段。描く側（Style）が読む。
   get step(): number {
     return this.#step;
   }
 
-  /** 「動きを減らす」設定か（描く側が読む。最初に読んだときから、設定の変化を追う）。 */
+  // 「動きを減らす」設定か（描く側が読む。最初に読んだときから、設定の変化を追う）。
   get still(): boolean {
     this.#listen();
     return this.#reduced;
   }
 
-  /** 回っているか（試験用）。 */
+  // 回っているか（試験用）。
   get running(): boolean {
     return this.#raf !== undefined;
   }
 
-  /** 条件を見直して、回す・止めるを決める。 */
+  // 条件を見直して、回す・止めるを決める。
   refresh(): void {
     if (this.#disposed) return;
     this.#listen();
@@ -78,7 +78,7 @@ export class IconAnimationClock {
     return this.#options.active();
   }
 
-  /** ページの見え方・動きを減らす設定の監視を、最初に要るときに 1 度だけ始める（動くピンの無いアプリでは始めない）。 */
+  // ページの見え方・動きを減らす設定の監視を、最初に要るときに 1 度だけ始める（動くピンの無いアプリでは始めない）。
   #listen(): void {
     if (this.#started || this.#disposed) return;
     this.#started = true;
