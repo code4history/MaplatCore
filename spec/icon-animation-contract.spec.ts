@@ -5,6 +5,8 @@ import {
   LAYER_A_FEATURES,
   iconAnimationPose,
   iconAnimationStep,
+  iconSpriteFits,
+  iconSpriteRect,
   isIconAnimationValue,
   isMaplatPoi,
   isPoiLayer,
@@ -78,8 +80,8 @@ describe("normalizeIconAnimation", () => {
       when: "selected",
       color: "#abc"
     });
-    expect(normalizeIconAnimation({ type: "ripple", color: "red" })?.color).toBe(ICON_ANIMATION.ripple.defaultColor);
-    expect(normalizeIconAnimation({ type: "ripple", color: "url(javascript:1)" })?.color).toBe(ICON_ANIMATION.ripple.defaultColor);
+    expect(normalizeIconAnimation({ type: "ripple", color: "red" })).toMatchObject({ color: ICON_ANIMATION.ripple.defaultColor });
+    expect(normalizeIconAnimation({ type: "ripple", color: "url(javascript:1)" })).toMatchObject({ color: ICON_ANIMATION.ripple.defaultColor });
     expect(normalizeIconAnimation({ type: "pulse", when: "bogus" })).toBeUndefined();
   });
   it("動かさない値（false・数・配列・null・空・知らない type・投げる getter）は undefined。例外にしない", () => {
@@ -151,6 +153,68 @@ describe("resolveIconAnimation（近い順に 1 つ）", () => {
     expect(ICON_ANIMATION.ripple.casingColor).toBe("#ffffff");
     expect(ICON_ANIMATION.ripple.casingWidth).toBe(4);
     expect(ICON_ANIMATION.ripple.casingWidth).toBeGreaterThan(ICON_ANIMATION.ripple.strokeWidth);
+  });
+});
+
+describe("sprite（コマ送りの画像）", () => {
+  const sheet = { type: "sprite", width: 32, height: 48, frames: 8 } as const;
+  const read = (extra: Record<string, unknown> = {}) => {
+    const v = normalizeIconAnimation({ ...sheet, ...extra });
+    if (v?.type !== "sprite") throw new Error("not a sprite");
+    return v;
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("既定は 1 行・10 fps・いつも。fps は 0〜20 に収め、読めない fps は既定", () => {
+    expect(read()).toEqual({ type: "sprite", width: 32, height: 48, frames: 8, columns: 8, fps: 10, when: "always" });
+    expect(read({ columns: 4, fps: 5, when: "selected" })).toMatchObject({ columns: 4, fps: 5, when: "selected" });
+    expect(read({ fps: 60 }).fps).toBe(20);
+    expect(read({ fps: 0 }).fps).toBe(0);
+    for (const fps of [-1, NaN, "5", null]) expect(read({ fps }).fps).toBe(10);
+  });
+  it("大きさ・コマの数が読めなければ undefined（警告は 1 回だけ）", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const bad = [{ width: 0 }, { width: 31.5 }, { height: undefined }, { height: "48" }, { frames: 0 }, { frames: 1001 }, { columns: 0 }, { columns: "4" }, { width: 1025 }, { when: "sometimes" }];
+    for (const extra of bad) expect(normalizeIconAnimation({ ...sheet, ...extra }), JSON.stringify(extra)).toBeUndefined();
+    expect(normalizeIconAnimation("sprite")).toBeUndefined();
+    expect(warn.mock.calls.filter(c => String(c[0]).includes("sprite")).length).toBeLessThanOrEqual(1);
+  });
+  it("コマは段から決まる: 10 fps は 2 段に 1 コマ、20 fps は 1 段に 1 コマ、一周して戻る。止まるときは 0", () => {
+    const at = (fps: number, step: number, still = false) => iconAnimationPose(read({ fps }), step, still).frame;
+    expect([0, 1, 2, 3, 15, 16].map(s => at(10, s))).toEqual([0, 0, 1, 1, 7, 0]);
+    expect([0, 1, 7, 8].map(s => at(20, s))).toEqual([0, 1, 7, 0]);
+    expect([0, 19, 20, 40].map(s => at(1, s))).toEqual([0, 0, 1, 2]);
+    expect([5, 99].map(s => at(0, s))).toEqual([0, 0]);
+    expect(at(10, 9, true)).toBe(0);
+    for (const s of [-1, -17, NaN, Infinity]) expect(Number.isInteger(at(10, s)) && at(10, s)! >= 0 && at(10, s)! < 8).toBe(true);
+    // 時刻から求める実際の段（大きな数）でも、コマは 1 つずつ進む
+    const base = 40_000_000;
+    const seq = Array.from({ length: 160 }, (_, i) => at(3, base + i)!);
+    for (let i = 1; i < seq.length; i++) expect([0, 1]).toContain((seq[i]! - seq[i - 1]! + 8) % 8);
+  });
+  it("コマの四角: 折り返しの並べ方・範囲の外の番号", () => {
+    const grid = read({ frames: 6, columns: 4 });
+    expect(iconSpriteRect(grid, 0)).toEqual({ x: 0, y: 0, width: 32, height: 48 });
+    expect(iconSpriteRect(grid, 3)).toEqual({ x: 96, y: 0, width: 32, height: 48 });
+    expect(iconSpriteRect(grid, 5)).toEqual({ x: 32, y: 48, width: 32, height: 48 });
+    expect(iconSpriteRect(grid, 6)).toEqual(iconSpriteRect(grid, 0));
+    expect(iconSpriteRect(grid, NaN)).toEqual(iconSpriteRect(grid, 0));
+  });
+  it("画像の大きさは、並べ方とちょうど合うときだけコマに切る", () => {
+    expect(iconSpriteFits(read(), 256, 48)).toBe(true);
+    expect(iconSpriteFits(read(), 32, 48)).toBe(false);
+    expect(iconSpriteFits(read(), 256, 96)).toBe(false);
+    expect(iconSpriteFits(read({ frames: 6, columns: 4 }), 128, 96)).toBe(true);
+    expect(iconSpriteFits(read({ frames: 6, columns: 4 }), 192, 48)).toBe(false);
+  });
+  it("false が下の段の sprite を打ち消すときは fps: 0（1 コマ目で止める）。ほかの効果なら false のまま", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(resolveIconAnimation(false, undefined, sheet)).toEqual({ ...sheet, columns: 8, fps: 0, when: "always" });
+    expect(resolveIconAnimation(undefined, false, sheet)).toMatchObject({ type: "sprite", fps: 0 });
+    expect(resolveIconAnimation(false, "pulse", sheet)).toBe(false);
+    expect(resolveIconAnimation(false, undefined, { type: "sprite" })).toBe(false);
+    expect(resolveIconAnimation(false, undefined, false)).toBe(false);
+    expect(createIconSet({ iconAnimation: false }, { icon: "s.png", iconAnimation: sheet }).iconAnimation).toMatchObject({ fps: 0 });
   });
 });
 

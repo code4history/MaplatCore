@@ -207,7 +207,7 @@ export const LAYER_A_FEATURES: Readonly<Record<string, Readonly<Record<LayerAImp
   "attribution-extras": { core: true, "core-pro": true },
   // 地図の上に文字だけを置く口（setTextLayer ほか 5 つのメソッド・clickText・state.hideTextLayer）
   "text-layer": { core: true, "core-pro": true },
-  // POI・POI のレイヤーの iconAnimation（pulse・ripple・bounce）。メソッド・イベント・状態は足さない
+  // POI・POI のレイヤーの iconAnimation（pulse・ripple・bounce・sprite）。メソッド・イベント・状態は足さない
   "icon-animation": { core: true, "core-pro": true }
 };
 export const LAYER_A_FEATURE_NAMES = Object.keys(LAYER_A_FEATURES);
@@ -1665,11 +1665,35 @@ export interface IconAnimationSpec {
 }
 
 /**
- * POI・POI のレイヤーに書く値。文字列は `{ type }` の略。`false` は「動かさない」（レイヤーの指定を打ち消す）。
+ * コマ送りの画像（スプライト）。ピンの画像（`icon`・`selectedIcon`）を、同じ大きさのコマを左上から右へ・上から下へ
+ * 並べた 1 枚として読み、コマを順に出す。画像の大きさは、幅 `columns × width`・高さ `行の数 × height` ちょうど
+ * （合わない画像は、コマに切らずに 1 枚の画像として出す）。
+ */
+export interface IconSpriteSpec {
+  type: "sprite";
+  /** 1 コマの幅（画像の px。そのまま画面の px になる） */
+  width: number;
+  /** 1 コマの高さ（画像の px） */
+  height: number;
+  /** コマの数 */
+  frames: number;
+  /** 横に並べたコマの数（既定は frames。1 列に並べた画像） */
+  columns?: number;
+  /** 1 秒に送るコマの数（0〜20。既定は ICON_ANIMATION.sprite.defaultFps。0 は 1 コマ目で止める） */
+  fps?: number;
+  /** いつ動かすか。"always"（既定）・"selected"（選んでいる間だけ。ほかの間は 1 コマ目） */
+  when?: "always" | "selected";
+}
+
+/** 既定を埋めた値（normalizeIconAnimation の戻り値）。 */
+export type NormalizedIconAnimation = Required<IconAnimationSpec> | Required<IconSpriteSpec>;
+
+/**
+ * POI・POI のレイヤーに書く値。文字列は `{ type }` の略（sprite は略せない）。`false` は「動かさない」（レイヤーの指定を打ち消す）。
  * 値の決まり方は近い順に 1 つ: POI 自身 → iconTemplate の出力 → POI のレイヤー（resolveIconAnimation）。
  * 知らない type（後の版の効果）の文字列も、値としては通す（実装が読めなければ動かさない）。
  */
-export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
+export type IconAnimationValue = IconAnimationType | IconAnimationSpec | IconSpriteSpec | false;
 
 /**
  * 動きの取り決め。実装（OpenLayers 版の Core・有償版）が同じ動きに揃えるための定数で、値は版で変わりうる
@@ -1678,6 +1702,7 @@ export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
  * stepMs: 1 段の長さ ms（1 秒 20 段）。pulse: 大きさが脈打つ（錨を軸に maxScale 倍）。
  * bounce: 上へ跳ねて休む（周期の前半だけ動く）。ripple: 足元から輪が広がる（半径・太さは画面の px。
  * casingColor・casingWidth: 色の線の下に同じ不透明度で描く縁取り。still: 動きを減らす設定のとき残す止まった輪）。
+ * sprite: コマ送り（defaultFps: fps を省いたとき。maxFps: 上限で、1 段に 1 コマ。maxFrames・maxSize: コマの数・1 コマの辺の上限）。
  */
 export const ICON_ANIMATION = Object.freeze({
   stepMs: 50,
@@ -1693,7 +1718,8 @@ export const ICON_ANIMATION = Object.freeze({
     casingWidth: 4,
     defaultColor: "#003dc5",
     still: Object.freeze({ radius: 14, opacity: 0.6 })
-  })
+  }),
+  sprite: Object.freeze({ defaultFps: 10, maxFps: 20, maxFrames: 1000, maxSize: 1024 })
 });
 
 const ICON_ANIMATION_TYPES: readonly string[] = ["pulse", "ripple", "bounce"];
@@ -1716,27 +1742,73 @@ export function isIconAnimationValue(v: unknown): v is IconAnimationValue {
   }
 }
 
+/** 知らない type・読めない sprite の警告（同じ文は 1 回だけ。20 種類まで）。 */
+function warnIconAnimationOnce(message: string): void {
+  if (warnedIconAnimationTypes.size >= 20 || warnedIconAnimationTypes.has(message)) return;
+  warnedIconAnimationTypes.add(message);
+  console.warn(`[Maplat] ${message}`);
+}
+
+const intIn = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max;
+
+/** sprite の値を読む。コマの大きさ・数が読めなければ undefined。 */
+function normalizeIconSprite(spec: Record<string, unknown>, when: "always" | "selected"): Required<IconSpriteSpec> | undefined {
+  const limit = ICON_ANIMATION.sprite;
+  const { width, height, frames, fps } = spec;
+  const columns = spec.columns === undefined ? frames : spec.columns;
+  if (
+    !intIn(width, limit.maxSize) ||
+    !intIn(height, limit.maxSize) ||
+    !intIn(frames, limit.maxFrames) ||
+    !intIn(columns, limit.maxFrames)
+  ) {
+    warnIconAnimationOnce('iconAnimation "sprite" needs whole numbers for width, height and frames (and columns, if given)');
+    return undefined;
+  }
+  const rate = typeof fps === "number" && Number.isFinite(fps) && fps >= 0 ? Math.min(fps, limit.maxFps) : limit.defaultFps;
+  return { type: "sprite", width, height, frames, columns, fps: rate, when };
+}
+
+/** 画像の大きさが、sprite のコマの並べ方とちょうど合うか。合わない画像は、コマに切らずに 1 枚の画像として描く。 */
+export function iconSpriteFits(sprite: Required<IconSpriteSpec>, imageWidth: number, imageHeight: number): boolean {
+  return (
+    imageWidth === sprite.columns * sprite.width && imageHeight === Math.ceil(sprite.frames / sprite.columns) * sprite.height
+  );
+}
+
+/** frame 番目（0 から）のコマの、画像の中の四角。 */
+export function iconSpriteRect(
+  sprite: Required<IconSpriteSpec>,
+  frame: number
+): { x: number; y: number; width: number; height: number } {
+  const i = Number.isFinite(frame) ? ((Math.floor(frame) % sprite.frames) + sprite.frames) % sprite.frames : 0;
+  return {
+    x: (i % sprite.columns) * sprite.width,
+    y: Math.floor(i / sprite.columns) * sprite.height,
+    width: sprite.width,
+    height: sprite.height
+  };
+}
+
 /**
  * 値を読んで既定を埋める。動かさない（false・形が合わない・知らない type・知らない when）なら undefined。例外は投げない。
- * 知らない type は、1 種類につき 1 回だけ警告する。
+ * 知らない type・コマの大きさや数の読めない sprite は、1 種類につき 1 回だけ警告する。
  */
-export function normalizeIconAnimation(value: unknown): Required<IconAnimationSpec> | undefined {
+export function normalizeIconAnimation(value: unknown): NormalizedIconAnimation | undefined {
   try {
     if (!isIconAnimationValue(value) || value === false) return undefined;
     const spec = typeof value === "string" ? { type: value } : (value as { type: string; when?: unknown; color?: unknown });
     const type = spec.type;
-    if (!ICON_ANIMATION_TYPES.includes(type)) {
+    if (type !== "sprite" && !ICON_ANIMATION_TYPES.includes(type)) {
       const name = type.slice(0, 40);
-      if (name !== "" && warnedIconAnimationTypes.size < 20 && !warnedIconAnimationTypes.has(name)) {
-        warnedIconAnimationTypes.add(name);
-        console.warn(`[Maplat] unknown iconAnimation type: ${JSON.stringify(name)}`);
-      }
+      if (name !== "") warnIconAnimationOnce(`unknown iconAnimation type: ${JSON.stringify(name)}`);
       return undefined;
     }
     // 知らない when は動かさない（書き間違いで、選んだときだけのつもりが常に動くことを避ける）
     const whenRaw = (spec as { when?: unknown }).when;
     if (whenRaw !== undefined && whenRaw !== "always" && whenRaw !== "selected") return undefined;
     const when = whenRaw === "selected" ? "selected" : "always";
+    if (type === "sprite") return normalizeIconSprite(spec as Record<string, unknown>, when);
     const colorRaw = (spec as { color?: unknown }).color;
     const color =
       typeof colorRaw === "string" && ICON_ANIMATION_COLOR.test(colorRaw) ? colorRaw : ICON_ANIMATION.ripple.defaultColor;
@@ -1749,11 +1821,16 @@ export function normalizeIconAnimation(value: unknown): Required<IconAnimationSp
 /**
  * iconAnimation の決まり方（近い順に 1 つ）。POI 自身（false も値）→ iconTemplate の出力 → POI のレイヤー。
  * 「無い」値（undefined・null・数・空の文字列・type の無い物）は次の段へ進む。知らない type は値（その POI は動かさない）。見つからなければ undefined。
+ * false が下の段の sprite を打ち消すときは、コマの並べ方を残して `fps: 0`（1 コマ目で止める）にする
+ * （false のままだと、コマを並べた画像の全体がピンとして出てしまう）。
  * 実装（Core の createIconSet・模擬・有償版）は、必ずこの関数で決める。
  */
 export function resolveIconAnimation(own: unknown, fromTemplate: unknown, fromLayer: unknown): IconAnimationValue | undefined {
-  for (const v of [own, fromTemplate, fromLayer]) if (isIconAnimationValue(v)) return v;
-  return undefined;
+  const values = [own, fromTemplate, fromLayer].filter(isIconAnimationValue);
+  if (values[0] !== false) return values[0];
+  const below = values.find(v => v !== false);
+  const sprite = typeof below === "object" && below.type === "sprite" ? normalizeIconAnimation(below) : undefined;
+  return sprite?.type === "sprite" ? { ...sprite, fps: 0 } : false;
 }
 
 /** 時刻（ms）から段の番号を返す（1 秒 20 段）。 */
@@ -1769,12 +1846,18 @@ export interface IconAnimationPose {
   lift: number;
   /** 広がる輪（無ければ undefined）。中心は地点 */
   ring?: { radius: number; opacity: number };
+  /** 出すコマ（0 から。sprite だけ）。画像の中の四角は iconSpriteRect */
+  frame?: number;
 }
 
-/** ある段での姿。動きを減らす設定のときは still に true を渡す（pulse・bounce は止まったピン、ripple は止まった輪）。 */
-export function iconAnimationPose(animation: Required<IconAnimationSpec>, step: number, still = false): IconAnimationPose {
-  const spec = ICON_ANIMATION[animation.type];
+/** ある段での姿。動きを減らす設定のときは still に true を渡す（pulse・bounce は止まったピン、ripple は止まった輪、sprite は 1 コマ目）。 */
+export function iconAnimationPose(animation: NormalizedIconAnimation, step: number, still = false): IconAnimationPose {
   const s = Number.isFinite(step) ? step : 0;
+  if (animation.type === "sprite") {
+    const count = Math.floor((s * ICON_ANIMATION.stepMs * animation.fps) / 1000);
+    return { scale: 1, lift: 0, frame: still ? 0 : ((count % animation.frames) + animation.frames) % animation.frames };
+  }
+  const spec = ICON_ANIMATION[animation.type];
   const p = (((s % spec.periodSteps) + spec.periodSteps) % spec.periodSteps) / spec.periodSteps;
   switch (animation.type) {
     case "pulse":

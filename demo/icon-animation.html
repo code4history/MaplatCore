@@ -40,12 +40,12 @@
     <maplat-app id="app" app-id="morioka" map-id="morioka_ndl"></maplat-app>
     <aside>
       <section>
-        <h2>効果 3 つ ×（いつも・選んだときだけ）</h2>
-        <p>地図の中央に 3 × 2 の見本を並べます。上の段は<b>いつも</b>、下の段は<b>選んだときだけ</b>（押すと動く）です。</p>
+        <h2>動き 4 つ ×（いつも・選んだときだけ）</h2>
+        <p>地図の中央に 4 × 2 の見本を並べます。上の段は<b>いつも</b>、下の段は<b>選んだときだけ</b>（押すと動く）です。</p>
         <table>
-          <tr><th></th><th>pulse</th><th>ripple</th><th>bounce</th></tr>
-          <tr><th>いつも</th><td>脈打つ</td><td>広がる輪</td><td>弾む</td></tr>
-          <tr><th>選んだとき</th><td>押すと動く</td><td>押すと動く</td><td>押すと動く</td></tr>
+          <tr><th></th><th>pulse</th><th>ripple</th><th>bounce</th><th>sprite</th></tr>
+          <tr><th>いつも</th><td>脈打つ</td><td>広がる輪</td><td>弾む</td><td>コマ送り</td></tr>
+          <tr><th>選んだとき</th><td>押すと動く</td><td>押すと動く</td><td>押すと動く</td><td>押すと動く</td></tr>
         </table>
         <div class="row" style="margin-top:6px">
           <button id="samples" data-testid="samples">見本を並べる</button>
@@ -54,7 +54,7 @@
       </section>
       <section>
         <h2>動きを減らす</h2>
-        <p>OS の「視差効果を減らす」「アニメーションを減らす」を入れると、<code>pulse</code>・<code>bounce</code> は止まったピン、<code>ripple</code> は止まった輪 1 つになります（切り替えにその場で従います）。</p>
+        <p>OS の「視差効果を減らす」「アニメーションを減らす」を入れると、<code>pulse</code>・<code>bounce</code> は止まったピン、<code>ripple</code> は止まった輪 1 つ、<code>sprite</code> は 1 コマ目になります（切り替えにその場で従います）。</p>
       </section>
       <section>
         <h2>400 件</h2>

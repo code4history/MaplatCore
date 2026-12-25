@@ -12,8 +12,12 @@ import type { StyleFunction } from "ol/style/Style";
 import {
   ICON_ANIMATION,
   iconAnimationPose,
+  iconSpriteFits,
+  iconSpriteRect,
   type IconAnimationPose,
-  type IconAnimationSpec
+  type IconAnimationSpec,
+  type IconSpriteSpec,
+  type NormalizedIconAnimation
 } from "./element_contract";
 import { IconAnimationClock } from "./icon_animation_clock";
 
@@ -24,6 +28,15 @@ export interface IconAnimationState {
 }
 
 type Animation = Required<IconAnimationSpec>;
+type Sprite = Required<IconSpriteSpec>;
+
+/**
+ * ピン 1 件の動き。paused: いまは動かさない（時計に数えない）。コマ送りの画像は、動かさない間も 1 コマ目を切り出して描くので、
+ * 動きの指定を消さずに paused を付ける。
+ */
+export type MarkerAnimation = NormalizedIconAnimation & { paused?: boolean };
+
+const PAUSED: IconAnimationState = { step: 0, still: true };
 
 /** 画面の縁の外にあっても動かす余白（px）。縁をまたぐピンの輪が切れないように。 */
 const VIEW_MARGIN_PX = 32;
@@ -82,20 +95,56 @@ function buildFrame(src: string, animation: Animation, index: number): Style[] {
   return pose.ring ? [ringStyle(pose.ring, animation.color), pin] : [pin];
 }
 
+/** 作り置きの組を引く（無ければ空の組を作る）。 */
+function cachedSet(key: string): Style[][] {
+  let set = frameCache.get(key);
+  if (!set) {
+    if (frameCache.size >= MAX_CACHED_SETS) frameCache.clear();
+    set = [];
+    frameCache.set(key, set);
+  }
+  return set;
+}
+
+/** sprite の 1 コマの Style。OpenLayers が画像の中の四角だけを描き、当たりもその四角だけになる。 */
+function spriteFrameStyle(src: string, sprite: Sprite, frame: number): Style {
+  const { x, y, width, height } = iconSpriteRect(sprite, frame);
+  return new Style({ image: new Icon({ anchor: [0.5, 1.0], src, offset: [x, y], size: [width, height] }) });
+}
+
+const warnedSheets = new Set<string>();
+
+/** コマ送りの画像の Style の関数。大きさの合わない画像は、読めた後に 1 枚の画像として描く。 */
+function spriteMarkerStyle(src: string, sprite: Sprite, state: IconAnimationState): StyleFunction {
+  const { width, height, frames, columns } = sprite;
+  const set = cachedSet(`sprite|${width}x${height}|${frames}/${columns}|${src}`);
+  let whole: Style[] | undefined;
+  return () => {
+    const frame = iconAnimationPose(sprite, state.step, state.still).frame ?? 0;
+    const first = (set[0] ??= [spriteFrameStyle(src, sprite, 0)]);
+    const size = (first[0]!.getImage() as Icon).getImageSize();
+    if (size && !iconSpriteFits(sprite, size[0]!, size[1]!)) {
+      if (warnedSheets.size < 20 && !warnedSheets.has(src)) {
+        warnedSheets.add(src);
+        console.warn(
+          `[Maplat] iconAnimation "sprite": the image is ${size[0]}x${size[1]} px, not ${columns} columns of ${width}x${height} px (${frames} frames); drawn as one picture`
+        );
+      }
+      return (whole ??= [iconStyle(src, { scale: 1, lift: 0 })]);
+    }
+    return (set[frame] ??= [spriteFrameStyle(src, sprite, frame)]);
+  };
+}
+
 /**
  * 画像の URL・効果・色ごとの、段ごとの Style（作り置き。1 段は初めて要るときに作る）を返す関数。
- * state の段・「動きを減らす」設定を、描くたびに読む。
+ * state の段・「動きを減らす」設定を、描くたびに読む。paused なら、いつも止まった姿。
  */
-export function animatedMarkerStyle(src: string, animation: Animation, state: IconAnimationState): StyleFunction {
-  const key = `${animation.type}|${animation.color}|${src}`;
-  let frames = frameCache.get(key);
-  if (!frames) {
-    if (frameCache.size >= MAX_CACHED_SETS) frameCache.clear();
-    frames = [];
-    frameCache.set(key, frames);
-  }
+export function animatedMarkerStyle(src: string, animation: MarkerAnimation, clock: IconAnimationState): StyleFunction {
+  const state = animation.paused ? PAUSED : clock;
+  if (animation.type === "sprite") return spriteMarkerStyle(src, animation, state);
+  const set = cachedSet(`${animation.type}|${animation.color}|${src}`);
   const period = periodOf(animation);
-  const set = frames;
   return () => {
     const index = state.still ? period : ((state.step % period) + period) % period;
     return (set[index] ??= buildFrame(src, animation, index));

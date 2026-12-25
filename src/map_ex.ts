@@ -13,8 +13,7 @@ import { NowMap } from "./source/nowmap";
 import { MapboxLayer } from "./layer_mapbox";
 import { MapLibreLayer } from "./layer_maplibre";
 import { normalizeArg } from "./functions";
-import type { IconAnimationSpec } from "./element_contract";
-import { animatedMarkerStyle, type IconAnimationState } from "./icon_animation";
+import { animatedMarkerStyle, type IconAnimationState, type MarkerAnimation } from "./icon_animation";
 import { TEXT_LAYER_NAME, textFeatureStyle, textRenderOrder } from "./text_layer_style";
 
 // @ts-ignore
@@ -71,7 +70,7 @@ const markerDefaultStyle = new Style({
  */
 export function markerStyleFrom(
   icon: any,
-  animation?: Required<IconAnimationSpec>,
+  animation?: MarkerAnimation,
   state?: IconAnimationState
 ): Style | StyleFunction {
   if (!icon) return markerDefaultStyle;

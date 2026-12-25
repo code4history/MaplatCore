@@ -98,9 +98,18 @@ export {
   normalizeIconAnimation,
   resolveIconAnimation,
   iconAnimationStep,
-  iconAnimationPose
+  iconAnimationPose,
+  iconSpriteFits,
+  iconSpriteRect
 } from "./element_contract";
-export type { IconAnimationType, IconAnimationSpec, IconAnimationValue, IconAnimationPose } from "./element_contract";
+export type {
+  IconAnimationType,
+  IconAnimationSpec,
+  IconSpriteSpec,
+  NormalizedIconAnimation,
+  IconAnimationValue,
+  IconAnimationPose
+} from "./element_contract";
 export { IconAnimationClock, prefersReducedMotion } from "./icon_animation_clock";
 export type { IconAnimationClockOptions } from "./icon_animation_clock";
 export type {

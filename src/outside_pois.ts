@@ -7,8 +7,7 @@ import { Feature } from "ol";
 import { Point } from "ol/geom";
 import { transform } from "ol/proj";
 import { markerStyleFrom } from "./map_ex";
-import type { IconAnimationSpec } from "./element_contract";
-import type { IconAnimationDisplay } from "./icon_animation";
+import type { IconAnimationDisplay, MarkerAnimation } from "./icon_animation";
 import { measureViewportOffset } from "./viewport_offset";
 
 /** 地図の marker 層の名前（MaplatMap のコンストラクタが作る層）。 */
@@ -63,8 +62,8 @@ export type MarkerClass =
 export interface MarkerItem {
   data: any;
   icon?: any;
-  /** ピンの動き（機能 icon-animation。いま動かすものだけ。無ければ止まったピン） */
-  animation?: Required<IconAnimationSpec>;
+  /** ピンの動き（機能 icon-animation。無ければ止まったピン。paused はいま動かさないコマ送りの画像） */
+  animation?: MarkerAnimation;
   /** 前面の座標（範囲内の POI） */
   xy?: number[];
   /** メルカトル（範囲外の POI） */
@@ -251,7 +250,7 @@ export function replaceMarkers(app: OutsidePoisApp, layers: MarkerLayers): void 
 }
 
 const animatedPoints = (items: MarkerItem[]): number[][] =>
-  items.filter(item => item.animation).map(item => (item.xy || item.merc) as number[]);
+  items.filter(item => item.animation && !item.animation.paused).map(item => (item.xy || item.merc) as number[]);
 
 /**
  * 1 件を前面か背面へ足す（公開の setMarker の経路。層は消さない）。
@@ -262,7 +261,7 @@ export function addMarkerItem(
   data: any,
   icon: any,
   classified: MarkerClass,
-  animation?: Required<IconAnimationSpec>
+  animation?: MarkerAnimation
 ): void {
   if (classified.kind === "skip") return;
   const toBack =
@@ -272,7 +271,7 @@ export function addMarkerItem(
   const xy = classified.kind === "inside" ? classified.xy : classified.merc;
   // 動くピンだけ、段ごとの Style の関数を渡す（止まったピンは今までどおり icon をそのまま渡す）
   map.setMarker(xy, { datum: data }, animation ? markerStyleFrom(icon, animation, app.__iconAnimation?.state) : icon);
-  if (animation) app.__iconAnimation?.markerAdded(toBack ? "back" : "front", xy as number[]);
+  if (animation && !animation.paused) app.__iconAnimation?.markerAdded(toBack ? "back" : "front", xy as number[]);
 }
 
 /** 背面の地図の透過度（0〜100）。分からなければ 0。 */
