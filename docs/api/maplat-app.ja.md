@@ -286,7 +286,7 @@ Pro 専用のメソッド（`setDisplayMode`・`getDisplayMode`）は MaplatCore
 |---|---|---|---|
 | `setDisplayMode`・`getDisplayMode` | `display-mode` | 無し | 有り |
 | `setExtraAttributions` | `attribution-extras` | 有り | 有り |
-| `setTextLayer`・`removeTextLayer`・`showTextLayer`・`hideTextLayer`・`listTextLayers` | `text-layer` | 有り | 無し |
+| `setTextLayer`・`removeTextLayer`・`showTextLayer`・`hideTextLayer`・`listTextLayers` | `text-layer` | 有り | 有り |
 
 - `setExtraAttributions(owner: string, attributions: readonly string[]): void`（機能名 `attribution-extras`）
   - 地図の右下の帰属表記の欄に、地図のもの以外の帰属表記（位置検索などの提供元の帰属表記）を足します。
@@ -338,7 +338,8 @@ datum も無く、マーカーの件数（`poi_number`）・`listPoiLayers()`・
   - `minZoom`・`maxZoom`（レイヤーと文字）は `mercZoom` と比べ、両端を含みます。レイヤーと文字の両方の範囲に
     入っているときだけ描き、範囲を持つ文字は `mercZoom` が分かるまで描きません。
   - 位置は POI と同じ決まりです: 前面の地図の紙の内なら前面、紙の外なら背面の地図（前面がメルカトルの地図なら
-    前面）に置き、`hide-outside-pois` で外のものは描きません。`x`・`y` が紙の外なら描きません。
+    前面）に置き、`hide-outside-pois` で外のものは描きません。`x`・`y` が紙の外なら描きません。範囲外の POI を
+    持たない実装（有償の版）は、紙の外の文字を描きません。
   - 重なる文字は常に間引きます。**先に足したものが残ります**（先のレイヤー、その中で `items` の先）。箱は下地です
     （下記）。ピンとは間引き合いません。地図を回しても文字は水平のままで、線・面の上、現在地とピンの下に重なります。
   - 入力は信頼できない値として写します。呼び手の値は変えません（凍結した値でも例外にしません）。文字が空・
@@ -398,7 +399,7 @@ datum も無く、マーカーの件数（`poi_number`）・`listPoiLayers()`・
 
 POI と POI のレイヤーに、鍵 `iconAnimation` を 1 つ書けます。ピンの画像はそのままで、Maplat が動かします。
 メソッド・イベント・状態のキー・属性は足しません。旧クラス `MaplatApp` にも何も足しません。使う前に
-`supports("icon-animation")` を確かめてください（MaplatCore は `true`、MaplatCore-Pro は今は `false`）。
+`supports("icon-animation")` を確かめてください（MaplatCore・MaplatCore-Pro とも `true`）。
 この機能を持たない実装は鍵を読まず、今までどおり止まったピンを描きます。
 
 ```jsonc

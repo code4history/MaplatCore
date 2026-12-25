@@ -80,13 +80,13 @@ export function defaultPinIcon(selected = false): string {
   return selected ? assets.defaultpin_selected : assets.defaultpin;
 }
 
+/** これより長く押し続けた（押してから離すまで）あとは、押せる文字を押したことにしない（ms）。 */
+const TEXT_LONG_PRESS_MS = 500;
+
 /**
  * 起動時と起動後で共有する機能系キーの既定値（prepareMap と applyRuntimeOptions が読む）。
  * export しない（公開面を増やさない）。`controls` は起動時だけの値なので表に入れない（共有インスタンス回避）。
  */
-/** これより長く押し続けた（押してから離すまで）あとは、押せる文字を押したことにしない（ms）。 */
-const TEXT_LONG_PRESS_MS = 500;
-
 const RUNTIME_DEFAULTS = {
   noRotate: false,
   northUp: false,

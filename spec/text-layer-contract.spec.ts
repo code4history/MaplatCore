@@ -30,7 +30,7 @@ const item = (text: string, extra: Record<string, unknown> = {}) => ({ text, lng
 
 describe("文字のレイヤー: 機能の表・メソッド・イベントの表", () => {
   it("機能名は text-layer。Core の列は真（Core が描く）、有償版の列は追随するまで偽", () => {
-    expect(LAYER_A_FEATURES["text-layer"]).toEqual({ core: true, "core-pro": false });
+    expect(LAYER_A_FEATURES["text-layer"]).toEqual({ core: true, "core-pro": true });
   });
   it("機能つきのメソッドの表に 5 行足す。Pro 固有の表は中身を変えない", () => {
     expect(LAYER_A_FEATURE_METHODS.filter(m => m.feature === "text-layer").map(m => m.method)).toEqual([

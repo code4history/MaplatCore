@@ -216,6 +216,6 @@ describe("形の検査・機能の表", () => {
   it("機能 icon-animation が表にある", () => {
     expect(Object.keys(LAYER_A_FEATURES["icon-animation"]!).sort()).toEqual(["core", "core-pro"]);
     expect(LAYER_A_FEATURES["icon-animation"]!.core).toBe(true);
-    expect(LAYER_A_FEATURES["icon-animation"]!["core-pro"]).toBe(false);
+    expect(LAYER_A_FEATURES["icon-animation"]!["core-pro"]).toBe(true);
   });
 });
