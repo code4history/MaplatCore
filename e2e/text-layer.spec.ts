@@ -8,6 +8,8 @@
 //   - 画面を 90 度回しても、下地の箱が横長のまま
 //   - 古地図の紙の外の文字が背面の地図に出る。hide-outside-pois で出なくなる
 //   - 隠す・見せるの往復・要素を外して付け直しても文字が出る
+//   - クリック（マウスと、390×844 のタッチ）: 押せる文字は clickText だけ・ピンが先・押せない文字と間引かれた側は clickMap・
+//     長押しとドラッグの後は出さない・カーソル・地図を切り替えた直後・回した地図・紙の外・当たり判定を増やさないこと
 //   - 古地図・現代地図の写真（人が見る。環境変数 TEXT_SHOTS があるときだけ撮る。外へ通信する）
 // 実行: node_modules/.bin/playwright test --config=e2e/text-layer.playwright.config.ts（単独・port 5199）
 // CI（pnpm run test:e2e:ci＝playwright-ci.config.ts）でも拾われる（時間の合否と写真は環境変数を立てたときだけ）。
@@ -32,14 +34,14 @@ const t = (page: Page) => ({
 // 現代の地図の代わりの無地のタイル（1×1 の PNG）。外へ通信しない設定（e2e/text-layer-page.ts）が読む
 const BASE_TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
-async function open(page: Page, external: string[] = [], errors: string[] = [], real = false) {
+async function open(page: Page, external: string[] = [], errors: string[] = [], real = false, size = { width: 1300, height: 820 }) {
   await page.route('**/tiles/e2e_base/**', route => route.fulfill({ status: 200, contentType: 'image/png', body: BASE_TILE }));
   page.on('request', req => {
     const url = new URL(req.url());
     if (/^https?:$/.test(url.protocol) && !['127.0.0.1', 'localhost'].includes(url.hostname)) external.push(req.url());
   });
   page.on('pageerror', err => errors.push(String(err)));
-  await page.setViewportSize({ width: 1300, height: 820 });
+  await page.setViewportSize(size);
   await page.goto(real ? '/e2e/text-layer.html?real=1' : '/e2e/text-layer.html');
   await page.waitForFunction(() => (window as any).__textPageReady === true, undefined, { timeout: 90000 });
   await page.evaluate(() => (window as any).__t.ready());
@@ -508,4 +510,299 @@ test('写真: 古地図と現代地図に文字を置く（人が見る。本物
   await page.screenshot({ path: `${SHOTS}/text-modern-map.png` });
   const count = await t(page).eval(__t => __t.features('front').length + __t.features('back').length);
   expect(count).toBeGreaterThan(0);
+});
+
+// ---- クリック ----
+
+type Pt = { x: number; y: number };
+type Scene = Record<'btn' | 'plain' | 'pinned' | 'aOnly' | 'bOnly' | 'empty' | 'center', Pt>;
+/** 下地の中ほど（地点の 24px 上）。 */
+const plate = (p: Pt): Pt => ({ x: p.x, y: p.y - 24 });
+/** clickMap（非同期で出る）が出るのを待つ長さ。 */
+const SETTLE = 700;
+
+const mouse = {
+  name: 'マウス',
+  size: { width: 1300, height: 820 },
+  tap: async (page: Page, p: Pt) => page.mouse.click(p.x, p.y),
+  longPress: async (page: Page, p: Pt) => {
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.waitForTimeout(900);
+    await page.mouse.up();
+  },
+  drag: async (page: Page, p: Pt) => {
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(p.x + 40, p.y + 30, { steps: 8 });
+    await page.mouse.up();
+  }
+};
+
+/** タッチ: tap は touchscreen、長押しとドラッグは CDP の touch で（pointer events が出る）。 */
+const touch = {
+  name: 'タッチ（390×844）',
+  size: { width: 390, height: 844 },
+  tap: async (page: Page, p: Pt) => page.touchscreen.tap(p.x, p.y),
+  longPress: async (page: Page, p: Pt) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
+    await page.waitForTimeout(900);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  },
+  drag: async (page: Page, p: Pt) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x + i * 5, y: p.y + i * 4 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+};
+
+const clicks = (page: Page): Promise<string[]> => page.evaluate(() => [...(window as any).__t.clickLog]);
+const clearClicks = (page: Page) => page.evaluate(() => (window as any).__t.clearClicks());
+const clickLogAfter = async (page: Page, act: () => Promise<unknown>) => {
+  await clearClicks(page);
+  await act();
+  await page.waitForTimeout(SETTLE);
+  return clicks(page);
+};
+const sceneOf = (page: Page): Promise<Scene> => t(page).eval(__t => __t.clickScene()) as Promise<Scene>;
+
+for (const input of [mouse, touch]) {
+  test.describe(`文字のクリック: ${input.name}`, () => {
+    if (input === touch) test.use({ hasTouch: true, isMobile: true, viewport: touch.size });
+
+    test('押せる文字は clickText だけ（clickMap は出ない）。押せない文字・文字の無い所は clickMap。ピンと重なる点は clickMarker だけ', async ({ page }) => {
+      test.setTimeout(120_000);
+      const errors: string[] = [];
+      await open(page, [], errors, false, input.size);
+      const scene = await sceneOf(page);
+      // 描き終わっていること: 押せる文字の地物が載っている
+      expect(await t(page).eval(__t => __t.features('front').length)).toBe(5);
+
+      expect(await clickLogAfter(page, () => input.tap(page, plate(scene.btn)))).toEqual(['clickText:S/btn']);
+      // 押せない文字は無いものとして clickMap（clickMapXy・clickMapMerc・clickMap）
+      const plain = await clickLogAfter(page, () => input.tap(page, plate(scene.plain)));
+      expect(plain.filter(c => c.startsWith('clickText'))).toEqual([]);
+      expect(plain).toContain('clickMap');
+      // 文字の無い所は clickMap
+      const empty = await clickLogAfter(page, () => input.tap(page, scene.empty));
+      expect(empty).toContain('clickMap');
+      expect(empty.filter(c => c.startsWith('clickText'))).toEqual([]);
+      // ピンと押せる文字が重なる点: clickMarker・clickMarkers だけ
+      expect(await clickLogAfter(page, () => input.tap(page, plate(scene.pinned)))).toEqual(['clickMarker', 'clickMarkers']);
+      // 間引かれた側（b の箱のうち a の箱の外）は当たらない。a の側は当たる
+      const thinned = await clickLogAfter(page, () => input.tap(page, plate(scene.bOnly)));
+      expect(thinned.filter(c => c.startsWith('clickText'))).toEqual([]);
+      expect(thinned).toContain('clickMap');
+      expect(await clickLogAfter(page, () => input.tap(page, plate(scene.aOnly)))).toEqual(['clickText:S/a']);
+      // 隠すと当たらず、見せると当たる
+      await t(page).eval(async __t => {
+        __t.el.hideTextLayer('S');
+        await __t.sleep(300);
+      });
+      const hidden = await clickLogAfter(page, () => input.tap(page, plate(scene.btn)));
+      expect(hidden.filter(c => c.startsWith('clickText'))).toEqual([]);
+      expect(hidden).toContain('clickMap');
+      await t(page).eval(async __t => {
+        __t.el.showTextLayer('S');
+        await __t.sleep(500);
+      });
+      expect(await clickLogAfter(page, () => input.tap(page, plate(scene.btn)))).toEqual(['clickText:S/btn']);
+      expect(errors).toEqual([]);
+    });
+
+    test('長押し・ドラッグの後に clickText を出さない', async ({ page }) => {
+      test.setTimeout(120_000);
+      await open(page, [], [], false, input.size);
+      const scene = await sceneOf(page);
+      const long = await clickLogAfter(page, () => input.longPress(page, plate(scene.btn)));
+      expect(long.filter(c => c.startsWith('clickText')), `長押し: ${JSON.stringify(long)}`).toEqual([]);
+      expect(long, '長押しは押せる文字を押したことにせず、clickMap になる').toContain('clickMap');
+      const drag = await clickLogAfter(page, () => input.drag(page, plate(scene.btn)));
+      expect(drag.filter(c => c.startsWith('clickText')), `ドラッグ: ${JSON.stringify(drag)}`).toEqual([]);
+      // 動かした後の地図でも、普通の押しは当たる（描き直しの後の位置で）
+      await t(page).eval(async __t => {
+        await __t.renderComplete();
+        await __t.sleep(300);
+      });
+    });
+
+    test('地図を切り替えた直後に前の地図の文字が当たらない（mapChanged の中・描き直しの前も）', async ({ page }) => {
+      test.setTimeout(120_000);
+      await open(page, [], [], false, input.size);
+      const out = await t(page).eval(async __t => {
+        const el = __t.el;
+        const app = el.app;
+        const rect = el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const center = await el.clientPointToLngLat(cx, cy);
+        el.setTextLayer('tied', {
+          mapID: 'morioka_ndl',
+          items: [{ id: 'old', text: '前の地図', lnglat: [center.longitude, center.latitude], clickable: true }]
+        });
+        await __t.renderComplete();
+        await __t.sleep(500);
+        const pixel = [cx - rect.left, cy - rect.top - 24];
+        const evtAt = () => ({ pixel, coordinate: app.mapObject.getCoordinateFromPixel(pixel) });
+        const before = app.__textLayer.hitAt(evtAt());
+        let inHandler: unknown = 'unset';
+        el.addEventListener('mapChanged', () => {
+          // 切り替えの同期の区間: OpenLayers の前のコマの描画はまだ前の地図の文字を持っているが、当たってはいけない
+          inHandler = app.__textLayer.hitAt(evtAt()) ?? null;
+        });
+        await el.changeMap('morioka');
+        const right = app.__textLayer.hitAt(evtAt()) ?? null;
+        return { before, inHandler, right, cx, cy };
+      });
+      expect(out.before).toEqual({ layer: 'tied', id: 'old' });
+      expect(out.inHandler).toBeNull();
+      expect(out.right).toBeNull();
+      // 実際の押しでも、切り替えた直後は clickText が出ない
+      const after = await clickLogAfter(page, () => input.tap(page, { x: out.cx, y: out.cy - 24 }));
+      expect(after.filter(c => c.startsWith('clickText'))).toEqual([]);
+      // 結んだ地図へ戻すと、また当たる
+      await t(page).eval(async __t => {
+        await __t.el.changeMap('morioka_ndl');
+        await __t.renderComplete();
+        await __t.sleep(600);
+      });
+      expect(await clickLogAfter(page, () => input.tap(page, { x: out.cx, y: out.cy - 24 }))).toEqual(['clickText:tied/old']);
+    });
+  });
+}
+
+test('カーソル: 押せる文字の上だけ pointer。ピンの上も pointer。押せない文字・間引かれた側・何も無い所は戻る', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  const scene = await sceneOf(page);
+  const cursorAt = async (p: Pt) => {
+    await page.mouse.move(p.x, p.y, { steps: 3 });
+    await page.waitForTimeout(150);
+    return page.evaluate(() => (window as any).__t.cursor());
+  };
+  expect(await cursorAt(scene.empty)).toBe('');
+  expect(await cursorAt(plate(scene.btn))).toBe('pointer');
+  expect(await cursorAt(scene.empty)).toBe('');
+  expect(await cursorAt(plate(scene.plain))).toBe('');
+  expect(await cursorAt(plate(scene.pinned))).toBe('pointer');
+  expect(await cursorAt(plate(scene.aOnly))).toBe('pointer');
+  expect(await cursorAt(plate(scene.bOnly))).toBe('');
+  // 隠すと戻る
+  await t(page).eval(async __t => {
+    __t.el.hideTextLayer('S');
+    await __t.sleep(300);
+  });
+  expect(await cursorAt(plate(scene.btn))).toBe('');
+});
+
+test('当たり判定を増やさない: 文字を使わない・押せる文字が無いとき、移動・クリックで文字の層を判定しない', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  // 文字の層だけを見る当たり判定（layerFilter が文字の層を通すもの）の回数を数える
+  const install = () =>
+    page.evaluate(() => {
+      const map = (window as any).__t.el.app.mapObject;
+      const stats = { text: 0 };
+      (window as any).__textHitStats = stats;
+      if (!(map.__orig)) {
+        map.__orig = map.forEachFeatureAtPixel.bind(map);
+        map.forEachFeatureAtPixel = (pixel: number[], cb: unknown, opts: any) => {
+          if (opts?.layerFilter?.({ get: () => 'text' })) stats.text++;
+          return map.__orig(pixel, cb, opts);
+        };
+      }
+    });
+  const moveAndClick = async () => {
+    for (const [x, y] of [[300, 300], [400, 350], [500, 400], [600, 450]]) await page.mouse.move(x, y, { steps: 2 });
+    await page.mouse.click(640, 400);
+    await page.waitForTimeout(300);
+    return page.evaluate(() => (window as any).__textHitStats.text);
+  };
+  await install();
+  // 1) 文字のレイヤーが無い
+  expect(await moveAndClick()).toBe(0);
+  // 2) 押せない文字だけ
+  await t(page).eval(async __t => {
+    const rect = __t.el.getBoundingClientRect();
+    const c = await __t.el.clientPointToLngLat(rect.left + 640, rect.top + 400);
+    __t.el.setTextLayer('plain', { items: [{ id: 'p', text: '押せない', lnglat: [c.longitude, c.latitude] }] });
+    await __t.renderComplete();
+    await __t.sleep(400);
+  });
+  expect(await moveAndClick()).toBe(0);
+  // 3) 押せる文字を足すと、判定が働く（試験の対照）
+  await t(page).eval(async __t => {
+    const rect = __t.el.getBoundingClientRect();
+    const c = await __t.el.clientPointToLngLat(rect.left + 640, rect.top + 400);
+    __t.el.setTextLayer('yes', { items: [{ id: 'y', text: '押せる', lnglat: [c.longitude, c.latitude], clickable: true }] });
+    await __t.renderComplete();
+    await __t.sleep(400);
+  });
+  expect(await moveAndClick()).toBeGreaterThan(0);
+  // 4) 隠すと、また判定しない
+  await t(page).eval(async __t => {
+    __t.el.hideTextLayer('yes');
+    await __t.sleep(300);
+  });
+  await page.evaluate(() => ((window as any).__textHitStats.text = 0));
+  expect(await moveAndClick()).toBe(0);
+});
+
+test('回した地図でも、下地の見た目の位置で当たる（水平のまま）', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  const out = await t(page).eval(async __t => {
+    const el = __t.el;
+    const rect = el.getBoundingClientRect();
+    const center = await el.clientPointToLngLat(rect.left + 640, rect.top + 400);
+    el.setTextLayer('rot', { items: [{ id: 'r', text: '回らない文字', lnglat: [center.longitude, center.latitude], clickable: true }] });
+    el.app.mapObject.getView().setRotation(Math.PI / 2);
+    const p = await el.lngLatToClientPoint(center.longitude, center.latitude);
+    await __t.waitForText(p.x - rect.left, p.y - rect.top, 5000);
+    await __t.renderComplete();
+    await __t.sleep(300);
+    return { x: p.x, y: p.y };
+  });
+  // 見た目の位置（画面の上方向へ 24px）は当たる。回した向きの上（画面の右・左へ 24px）は文字の箱の外側なので外れる…
+  // 箱は横に長いので、真下（地点の下）と、箱の外の上の方を外れとして見る
+  expect(await clickLogAfter(page, () => page.mouse.click(out.x, out.y - 24))).toEqual(['clickText:rot/r']);
+  const below = await clickLogAfter(page, () => page.mouse.click(out.x, out.y + 30));
+  expect(below.filter(c => c.startsWith('clickText'))).toEqual([]);
+  const farUp = await clickLogAfter(page, () => page.mouse.click(out.x, out.y - 80));
+  expect(farUp.filter(c => c.startsWith('clickText'))).toEqual([]);
+  // 箱の横端（幅 100px の箱の半分より外）も外れる
+  const side = await clickLogAfter(page, () => page.mouse.click(out.x + 70, out.y - 24));
+  expect(side.filter(c => c.startsWith('clickText'))).toEqual([]);
+});
+
+test('古地図の紙の外の文字（背面の地図）も押せる。紙の内の文字より後ろ・hide-outside-pois で当たらなくなる', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  const out = await t(page).eval(async __t => {
+    const el = __t.el;
+    // 紙の外が画面に入るまで引く
+    const view = el.app.mapObject.getView();
+    view.setResolution(view.getResolution() * 16);
+    await __t.renderComplete();
+    await __t.sleep(600);
+    const spot = await __t.findOutsidePoint();
+    if (!spot) return null;
+    el.setTextLayer('far', { items: [{ id: 'far', text: '紙の外', lnglat: spot.lnglat, clickable: true }] });
+    await __t.renderComplete();
+    await __t.sleep(600);
+    return { x: spot.x, y: spot.y, back: __t.features('back').length, front: __t.features('front').length };
+  });
+  expect(out, '画面に紙の外が入っていること').not.toBeNull();
+  expect(out!.back).toBe(1);
+  expect(await clickLogAfter(page, () => page.mouse.click(out!.x, out!.y - 24))).toEqual(['clickText:far/far']);
+  // 範囲外を描かない指定にすると、文字ごと無くなり当たらない
+  await t(page).eval(async __t => {
+    __t.el.hideOutsidePois = true;
+    await __t.sleep(500);
+    await __t.renderComplete();
+  });
+  const hiddenOutside = await clickLogAfter(page, () => page.mouse.click(out!.x, out!.y - 24));
+  expect(hiddenOutside.filter(c => c.startsWith('clickText'))).toEqual([]);
 });

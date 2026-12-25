@@ -69,8 +69,7 @@ runLayerAConformanceInPage(
     implementation: "core",
     register,
     fixture,
-    // 実物の Core は文字のレイヤーの描画までで、clickText はまだ出さない（クリックを入れるときに textClick を外す）
-    capabilities: { layout: true, textClick: impl !== "core" },
+    capabilities: { layout: true },
     timeout: 30000
   },
   r => {

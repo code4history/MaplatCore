@@ -29,19 +29,38 @@ function makeApp(options: { manual?: boolean; mapID?: string; wmts?: boolean; wi
     }
   };
   const renders = { front: 0, back: 0 };
+  // 当たり判定（OpenLayers の forEachFeatureAtPixel の見せかけ）: 試験が hits に入れた地物を、layerFilter を通してコールバックへ渡す
+  const hits = { front: [] as any[], back: [] as any[], calls: 0 };
+  const textLayerStub = { get: (key: string) => (key === "name" ? "text" : undefined) };
+  const otherLayerStub = { get: (key: string) => (key === "name" ? "marker" : undefined) };
+  const forEachAt = (list: () => any[]) => (_pixel: number[], cb: (f: any) => unknown, opts?: any) => {
+    hits.calls++;
+    if (opts?.layerFilter && !opts.layerFilter(textLayerStub)) return undefined;
+    if (opts?.layerFilter?.(otherLayerStub)) return undefined; // 文字の層だけを見る指定であること
+    for (const f of list()) {
+      const r = cb(f);
+      if (r) return r;
+    }
+    return undefined;
+  };
   const app: any = {
     from,
     mapObject: {
       getSource: (name: string) => (name === "text" ? front : undefined),
-      render: () => renders.front++
+      render: () => renders.front++,
+      forEachFeatureAtPixel: forEachAt(() => hits.front)
     },
     backMap:
       options.withBack === false
         ? undefined
-        : { getSource: (name: string) => (name === "text" ? back : undefined), render: () => renders.back++ },
+        : {
+            getSource: (name: string) => (name === "text" ? back : undefined),
+            render: () => renders.back++,
+            forEachFeatureAtPixel: forEachAt(() => hits.back)
+          },
     __hideOutsidePois: false
   };
-  return { app, front, back, pending, calls, from };
+  return { app, front, back, pending, calls, from, hits };
 }
 
 const layerOf = (id: string, items: Array<Record<string, unknown>>, extra: Record<string, unknown> = {}): NormalizedTextLayer =>
@@ -346,5 +365,118 @@ describe("文字の Style（契約の定数から作る）", () => {
     const { text } = createTextStyleEntry({ color: "#000000", size: 14, lang: undefined });
     expect(text.getFont()).not.toMatch(/url\(|https?:/);
     expect(text.getFont()).toMatch(/^600 14px 'Hiragino Sans'/);
+  });
+});
+
+describe("TextLayerDisplay: クリックの当たり", () => {
+  const evtIn = { pixel: [10, 10], coordinate: [50, 50] }; // 紙の内
+  const evtOut = { pixel: [10, 10], coordinate: [500, 50] }; // 紙の外
+
+  it("押せる文字だけ当たる。押せない文字は無いものとして undefined。当たりは { layer, id }", async () => {
+    const { app, front, hits } = makeApp();
+    const display = new TextLayerDisplay(app);
+    display.setLayers([layerOf("L", [inside("a", 10, 10, { id: "yes", clickable: true }), inside("b", 20, 10, { id: "no" })])], new Set());
+    await flush();
+    const byId = (id: string) => front.getFeatures().find(f => f.get(TEXT_KEY.id) === id)!;
+    hits.front = [byId("no")];
+    expect(display.hitAt(evtIn)).toBeUndefined();
+    hits.front = [byId("no"), byId("yes")];
+    expect(display.hitAt(evtIn)).toEqual({ layer: "L", id: "yes" });
+  });
+
+  it("層が空・押せる文字が無いときは、当たり判定を呼ばない（pointermove のたびの費用が増えない）", async () => {
+    const { app, hits } = makeApp();
+    const display = new TextLayerDisplay(app);
+    expect(display.hitAt(evtIn)).toBeUndefined();
+    display.setLayers([layerOf("L", [inside("a"), inside("b", 20, 10)])], new Set());
+    await flush();
+    expect(display.hasClickable()).toBe(false);
+    expect(display.hitAt(evtIn)).toBeUndefined();
+    expect(hits.calls).toBe(0);
+    display.setLayers([layerOf("L", [inside("a", 10, 10, { clickable: true })])], new Set());
+    await flush();
+    expect(display.hasClickable()).toBe(true);
+    display.setLayers([layerOf("L", [inside("a", 10, 10, { clickable: true })])], new Set(["L"]));
+    await flush();
+    expect(display.hasClickable()).toBe(false); // 隠した層は押せる文字に数えない
+  });
+
+  it("隠した・範囲外・間引きなどで層に載っていない地物は、OpenLayers の前のコマの当たりが返しても当たらない", async () => {
+    const { app, front, hits } = makeApp();
+    const display = new TextLayerDisplay(app);
+    display.setLayers([layerOf("L", [inside("a", 10, 10, { id: "x", clickable: true })])], new Set());
+    await flush();
+    const feature = front.getFeatures()[0];
+    hits.front = [feature];
+    expect(display.hitAt(evtIn)).toEqual({ layer: "L", id: "x" });
+    // 地図の切り替え（同期の区間）: 層は空。描き直しの前に前のコマの当たりが来ても返さない
+    display.mapSwitched();
+    expect(display.hitAt(evtIn)).toBeUndefined();
+    // 隠す
+    display.refresh();
+    await flush();
+    display.setLayers([layerOf("L", [inside("a", 10, 10, { id: "x", clickable: true })])], new Set(["L"]));
+    await flush();
+    expect(display.hitAt(evtIn)).toBeUndefined();
+  });
+
+  it("置き換え・隠す・外すの直後は、描き直し（位置の判定の完了）の前でも、前のレイヤーの文字に当たらない", async () => {
+    const { app, front, hits, pending } = makeApp({ manual: true });
+    const display = new TextLayerDisplay(app);
+    const first = layerOf("L", [inside("a", 10, 10, { id: "x", clickable: true })]);
+    display.setLayers([first], new Set());
+    pending.splice(0).forEach(p => p.resolve());
+    await flush();
+    hits.front = [front.getFeatures()[0]];
+    expect(display.hitAt(evtIn)).toEqual({ layer: "L", id: "x" });
+    // 置き換え: 新しい写しの位置の判定が終わるまで、層には前の地物が残る（見た目もそのまま）が、当たらない
+    display.setLayers([layerOf("L", [inside("a", 10, 10, { id: "x" })])], new Set());
+    expect(front.getFeatures().length).toBe(1);
+    expect(display.hitAt(evtIn)).toBeUndefined();
+    pending.splice(0).forEach(p => p.resolve());
+    await flush();
+    // 外した直後
+    display.setLayers([first], new Set());
+    pending.splice(0).forEach(p => p.resolve());
+    await flush();
+    hits.front = [front.getFeatures()[0]];
+    expect(display.hitAt(evtIn)).toEqual({ layer: "L", id: "x" });
+    display.setLayers([], new Set());
+    expect(display.hitAt(evtIn)).toBeUndefined();
+  });
+
+  it("紙の外の文字（背面）は、紙の外の点でだけ当たる。前面に当たりがあれば前面が先", async () => {
+    const { app, back, front, hits } = makeApp();
+    const display = new TextLayerDisplay(app);
+    display.setLayers(
+      [layerOf("L", [{ ...outside("far"), id: "far", clickable: true }, inside("near", 10, 10, { id: "near", clickable: true })])],
+      new Set()
+    );
+    await flush();
+    hits.back = [back.getFeatures()[0]];
+    expect(display.hitAt(evtOut)).toEqual({ layer: "L", id: "far" });
+    // 紙が覆う点では、背面の文字は見えない（POI の背面のピンと同じ規則）
+    expect(display.hitAt(evtIn)).toBeUndefined();
+    hits.front = [front.getFeatures()[0]];
+    expect(display.hitAt(evtOut)).toEqual({ layer: "L", id: "near" });
+  });
+
+  it("emitClick は登録した受け手へ { layer, id } の写しを渡す。投げる受け手も他を止めない。dispose の後は渡さない", async () => {
+    const { app } = makeApp();
+    const display = new TextLayerDisplay(app);
+    const got: unknown[] = [];
+    display.setClickHandler(hit => got.push(hit));
+    const hit = { layer: "L", id: "x" };
+    display.emitClick(hit);
+    expect(got).toEqual([hit]);
+    expect(got[0]).not.toBe(hit);
+    display.setClickHandler(() => {
+      throw new Error("handler");
+    });
+    expect(() => display.emitClick(hit)).not.toThrow();
+    display.setClickHandler(hit2 => got.push(hit2));
+    display.dispose();
+    display.emitClick(hit);
+    expect(got.length).toBe(1);
   });
 });

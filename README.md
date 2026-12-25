@@ -474,6 +474,9 @@ if (el.supports('text-layer')) {
   that map is displayed, and is the way to place texts by `x`/`y` (pixels of the old map).
 - Overlapping texts are thinned: the one added earlier stays. Texts stay horizontal when
   the map rotates, and sit above lines and polygons and below the current position and pins.
+- Set `clickable: true` on an item to make its plate pressable: the element dispatches
+  `clickText` (`{ layer, id }`) instead of `clickMap`, and the cursor becomes a pointer
+  over it. Pins win where they overlap a text, and texts that are hidden or thinned out are not hit.
 - `minZoom` / `maxZoom` compare against `mercZoom` (ends included). The set of hidden
   layers is kept in `state.hideTextLayer` (restored by `restore` / `restoreSession`), and
   "hide markers" does not hide texts.
