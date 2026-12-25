@@ -3,7 +3,7 @@ function Qe(O) {
 }
 var Ae = { exports: {} }, Ye = Ae.exports, Ie;
 function et() {
-  return Ie || (Ie = 1, (function(O, U) {
+  return Ie || (Ie = 1, (function(O, D) {
     (function(S, I) {
       O.exports = I();
     })(typeof self < "u" ? self : Ye, function() {
@@ -733,7 +733,7 @@ function et() {
               fields: ["target"]
             }), ae = k.extend("BinOp", {
               fields: ["left", "right"]
-            }), ye = ae.extend("In"), y = ae.extend("Is"), C = ae.extend("Or"), D = ae.extend("And"), V = de.extend("Not"), q = ae.extend("Add"), z = ae.extend("Concat"), ne = ae.extend("Sub"), Y = ae.extend("Mul"), ce = ae.extend("Div"), pe = ae.extend("FloorDiv"), he = ae.extend("Mod"), Ge = ae.extend("Pow"), We = de.extend("Neg"), $e = de.extend("Pos"), He = k.extend("Compare", {
+            }), ye = ae.extend("In"), y = ae.extend("Is"), C = ae.extend("Or"), U = ae.extend("And"), V = de.extend("Not"), q = ae.extend("Add"), z = ae.extend("Concat"), ne = ae.extend("Sub"), Y = ae.extend("Mul"), ce = ae.extend("Div"), pe = ae.extend("FloorDiv"), he = ae.extend("Mod"), Ge = ae.extend("Pow"), We = de.extend("Neg"), $e = de.extend("Pos"), He = k.extend("Compare", {
               fields: ["expr", "ops"]
             }), Je = k.extend("CompareOperand", {
               fields: ["expr", "type"]
@@ -816,7 +816,7 @@ function et() {
               In: ye,
               Is: y,
               Or: C,
-              And: D,
+              And: U,
               Not: V,
               Add: q,
               Concat: z,
@@ -2076,42 +2076,42 @@ else {`), this._emit("cb()")), this._emitLine("}");
                     }, G, $);
                   } else if (u.indexOf(se) !== -1) {
                     this.forward();
-                    var y = ["==", "===", "!=", "!==", "<=", ">=", "//", "**"], C = se + this.current(), D;
+                    var y = ["==", "===", "!=", "!==", "<=", ">=", "//", "**"], C = se + this.current(), U;
                     switch (g.indexOf(y, C) !== -1 && (this.forward(), se = C, g.indexOf(y, C + this.current()) !== -1 && (se = C + this.current(), this.forward())), se) {
                       case "(":
-                        D = i;
+                        U = i;
                         break;
                       case ")":
-                        D = p;
+                        U = p;
                         break;
                       case "[":
-                        D = l;
+                        U = l;
                         break;
                       case "]":
-                        D = s;
+                        U = s;
                         break;
                       case "{":
-                        D = f;
+                        U = f;
                         break;
                       case "}":
-                        D = h;
+                        U = h;
                         break;
                       case ",":
-                        D = A;
+                        U = A;
                         break;
                       case ":":
-                        D = N;
+                        U = N;
                         break;
                       case "~":
-                        D = F;
+                        U = F;
                         break;
                       case "|":
-                        D = d;
+                        U = d;
                         break;
                       default:
-                        D = x;
+                        U = x;
                     }
-                    return Q(D, se, G, $);
+                    return Q(U, se, G, $);
                   } else if (W = this._extractUntil(E + u), W.match(/^[-+]?[0-9]+$/))
                     if (this.current() === ".") {
                       this.forward();
@@ -2815,14 +2815,14 @@ else {`), this._emit("cb()")), this._emitLine("}");
             function m(y) {
               return y !== y;
             }
-            function w(y, C, D) {
+            function w(y, C, U) {
               var V, q = [], z = [];
               for (V = 0; V < y.length; V++)
                 V % C === 0 && z.length && (q.push(z), z = []), z.push(y[V]);
               if (z.length) {
-                if (D)
+                if (U)
                   for (V = z.length; V < C; V++)
-                    z.push(D);
+                    z.push(U);
                 q.push(z);
               }
               return q;
@@ -2837,24 +2837,24 @@ else {`), this._emit("cb()")), this._emitLine("}");
             function B(y, C) {
               if (y = _(y, ""), C = C || 80, y.length >= C)
                 return y;
-              var D = C - y.length, V = g.repeat(" ", D / 2 - D % 2), q = g.repeat(" ", D / 2);
+              var U = C - y.length, V = g.repeat(" ", U / 2 - U % 2), q = g.repeat(" ", U / 2);
               return E.copySafeness(y, V + y + q);
             }
             u.center = B;
-            function P(y, C, D) {
-              return D ? y || C : y !== void 0 ? y : C;
+            function P(y, C, U) {
+              return U ? y || C : y !== void 0 ? y : C;
             }
             u.default = P;
-            function k(y, C, D) {
+            function k(y, C, U) {
               if (!g.isObject(y))
                 throw new g.TemplateError("dictsort filter: val must be an object");
               var V = [];
               for (var q in y)
                 V.push([q, y[q]]);
               var z;
-              if (D === void 0 || D === "key")
+              if (U === void 0 || U === "key")
                 z = 0;
-              else if (D === "value")
+              else if (U === "value")
                 z = 1;
               else
                 throw new g.TemplateError("dictsort filter: You can only sort by either key or value");
@@ -2888,21 +2888,21 @@ else {`), this._emit("cb()")), this._emitLine("}");
               return g.groupBy(y, C, this.env.opts.throwOnUndefined);
             }
             u.groupby = c;
-            function e(y, C, D) {
+            function e(y, C, U) {
               if (y = _(y, ""), y === "")
                 return "";
               C = C || 4;
               var V = y.split(`
 `), q = g.repeat(" ", C), z = V.map(function(ne, Y) {
-                return Y === 0 && !D ? ne : "" + q + ne;
+                return Y === 0 && !U ? ne : "" + q + ne;
               }).join(`
 `);
               return E.copySafeness(y, z);
             }
             u.indent = e;
-            function r(y, C, D) {
-              return C = C || "", D && (y = g.map(y, function(V) {
-                return V[D];
+            function r(y, C, U) {
+              return C = C || "", U && (y = g.map(y, function(V) {
+                return V[U];
               })), y.join(C);
             }
             u.join = r;
@@ -2920,9 +2920,9 @@ else {`), this._emit("cb()")), this._emitLine("}");
                 return y.split("");
               if (g.isObject(y))
                 return g._entries(y || {}).map(function(C) {
-                  var D = C[0], V = C[1];
+                  var U = C[0], V = C[1];
                   return {
-                    key: D,
+                    key: U,
                     value: V
                   };
                 });
@@ -2945,10 +2945,10 @@ else {`), this._emit("cb()")), this._emitLine("}");
             }
             u.random = h;
             function x(y) {
-              function C(D, V, q) {
+              function C(U, V, q) {
                 V === void 0 && (V = "truthy");
                 var z = this, ne = z.env.getTest(V);
-                return g.toArray(D).filter(function(Y) {
+                return g.toArray(U).filter(function(Y) {
                   return ne.call(z, Y, q) === y;
                 });
               }
@@ -2956,21 +2956,21 @@ else {`), this._emit("cb()")), this._emitLine("}");
             }
             u.reject = x(!1);
             function A(y, C) {
-              return y.filter(function(D) {
-                return !D[C];
+              return y.filter(function(U) {
+                return !U[C];
               });
             }
             u.rejectattr = A, u.select = x(!0);
             function N(y, C) {
-              return y.filter(function(D) {
-                return !!D[C];
+              return y.filter(function(U) {
+                return !!U[C];
               });
             }
             u.selectattr = N;
-            function F(y, C, D, V) {
+            function F(y, C, U, V) {
               var q = y;
               if (C instanceof RegExp)
-                return y.replace(C, D);
+                return y.replace(C, U);
               typeof V > "u" && (V = -1);
               var z = "";
               if (typeof C == "number")
@@ -2980,46 +2980,46 @@ else {`), this._emit("cb()")), this._emitLine("}");
               if (typeof y == "number" && (y = "" + y), typeof y != "string" && !(y instanceof E.SafeString))
                 return y;
               if (C === "")
-                return z = D + y.split("").join(D) + D, E.copySafeness(y, z);
+                return z = U + y.split("").join(U) + U, E.copySafeness(y, z);
               var ne = y.indexOf(C);
               if (V === 0 || ne === -1)
                 return y;
               for (var Y = 0, ce = 0; ne > -1 && (V === -1 || ce < V); )
-                z += y.substring(Y, ne) + D, Y = ne + C.length, ce++, ne = y.indexOf(C, Y);
+                z += y.substring(Y, ne) + U, Y = ne + C.length, ce++, ne = y.indexOf(C, Y);
               return Y < y.length && (z += y.substring(Y)), E.copySafeness(q, z);
             }
             u.replace = F;
             function d(y) {
               var C;
-              return g.isString(y) ? C = l(y) : C = g.map(y, function(D) {
-                return D;
+              return g.isString(y) ? C = l(y) : C = g.map(y, function(U) {
+                return U;
               }), C.reverse(), g.isString(y) ? E.copySafeness(y, C.join("")) : C;
             }
             u.reverse = d;
-            function L(y, C, D) {
+            function L(y, C, U) {
               C = C || 0;
               var V = Math.pow(10, C), q;
-              return D === "ceil" ? q = Math.ceil : D === "floor" ? q = Math.floor : q = Math.round, q(y * V) / V;
+              return U === "ceil" ? q = Math.ceil : U === "floor" ? q = Math.floor : q = Math.round, q(y * V) / V;
             }
             u.round = L;
-            function v(y, C, D) {
+            function v(y, C, U) {
               for (var V = Math.floor(y.length / C), q = y.length % C, z = [], ne = 0, Y = 0; Y < C; Y++) {
                 var ce = ne + Y * V;
                 Y < q && ne++;
                 var pe = ne + (Y + 1) * V, he = y.slice(ce, pe);
-                D && Y >= q && he.push(D), z.push(he);
+                U && Y >= q && he.push(U), z.push(he);
               }
               return z;
             }
             u.slice = v;
-            function R(y, C, D) {
-              return D === void 0 && (D = 0), C && (y = g.map(y, function(V) {
+            function R(y, C, U) {
+              return U === void 0 && (U = 0), C && (y = g.map(y, function(V) {
                 return V[C];
-              })), D + y.reduce(function(V, q) {
+              })), U + y.reduce(function(V, q) {
                 return V + q;
               }, 0);
             }
-            u.sum = R, u.sort = E.makeMacro(["value", "reverse", "case_sensitive", "attribute"], [], function(y, C, D, V) {
+            u.sum = R, u.sort = E.makeMacro(["value", "reverse", "case_sensitive", "attribute"], [], function(y, C, U, V) {
               var q = this, z = g.map(y, function(Y) {
                 return Y;
               }), ne = g.getAttrGetter(V);
@@ -3027,7 +3027,7 @@ else {`), this._emit("cb()")), this._emitLine("}");
                 var pe = V ? ne(Y) : Y, he = V ? ne(ce) : ce;
                 if (q.env.opts.throwOnUndefined && V && (pe === void 0 || he === void 0))
                   throw new TypeError('sort: attribute "' + V + '" resolved to undefined');
-                return !D && g.isString(pe) && g.isString(he) && (pe = pe.toLowerCase(), he = he.toLowerCase()), pe < he ? C ? 1 : -1 : pe > he ? C ? -1 : 1 : 0;
+                return !U && g.isString(pe) && g.isString(he) && (pe = pe.toLowerCase(), he = he.toLowerCase()), pe < he ? C ? 1 : -1 : pe > he ? C ? -1 : 1 : 0;
               }), z;
             });
             function j(y) {
@@ -3036,7 +3036,7 @@ else {`), this._emit("cb()")), this._emitLine("}");
             u.string = j;
             function M(y, C) {
               y = _(y, "");
-              var D = /<\/?([a-z][a-z0-9]*)\b[^>]*>|<!--[\s\S]*?-->/gi, V = X(y.replace(D, "")), q = "";
+              var U = /<\/?([a-z][a-z0-9]*)\b[^>]*>|<!--[\s\S]*?-->/gi, V = X(y.replace(U, "")), q = "";
               return C ? q = V.replace(/^ +| +$/gm, "").replace(/ +/g, " ").replace(/(\r\n)/g, `
 `).replace(/\n\n\n+/g, `
 
@@ -3045,8 +3045,8 @@ else {`), this._emit("cb()")), this._emitLine("}");
             u.striptags = M;
             function Z(y) {
               y = _(y, "");
-              var C = y.split(" ").map(function(D) {
-                return K(D);
+              var C = y.split(" ").map(function(U) {
+                return K(U);
               });
               return E.copySafeness(y, C.join(" "));
             }
@@ -3055,11 +3055,11 @@ else {`), this._emit("cb()")), this._emitLine("}");
               return E.copySafeness(y, y.replace(/^\s*|\s*$/g, ""));
             }
             u.trim = X;
-            function Q(y, C, D, V) {
+            function Q(y, C, U, V) {
               var q = y;
               if (y = _(y, ""), C = C || 255, y.length <= C)
                 return y;
-              if (D)
+              if (U)
                 y = y.substring(0, C);
               else {
                 var z = y.lastIndexOf(" ", C);
@@ -3076,17 +3076,17 @@ else {`), this._emit("cb()")), this._emitLine("}");
               var C = encodeURIComponent;
               if (g.isString(y))
                 return C(y);
-              var D = g.isArray(y) ? y : g._entries(y);
-              return D.map(function(V) {
+              var U = g.isArray(y) ? y : g._entries(y);
+              return U.map(function(V) {
                 var q = V[0], z = V[1];
                 return C(q) + "=" + C(z);
               }).join("&");
             }
             u.urlencode = oe;
             var ee = /^(?:\(|<|&lt;)?(.*?)(?:\.|,|\)|\n|&gt;)?$/, G = /^[\w.!#$%&'*+\-\/=?\^`{|}~]+@[a-z\d\-]+(\.[a-z\d\-]+)+$/i, $ = /^https?:\/\/.*$/, W = /^www\./, se = /\.(?:org|net|com)(?:\:|\/|$)/;
-            function fe(y, C, D) {
+            function fe(y, C, U) {
               m(C) && (C = 1 / 0);
-              var V = D === !0 ? ' rel="nofollow"' : "", q = y.split(/(\s+)/).filter(function(z) {
+              var V = U === !0 ? ' rel="nofollow"' : "", q = y.split(/(\s+)/).filter(function(z) {
                 return z && z.length;
               }).map(function(z) {
                 var ne = z.match(ee), Y = ne ? ne[1] : z, ce = Y.substr(0, C);
@@ -3102,13 +3102,13 @@ else {`), this._emit("cb()")), this._emitLine("}");
             }
             u.wordcount = de;
             function ae(y, C) {
-              var D = parseFloat(y);
-              return m(D) ? C : D;
+              var U = parseFloat(y);
+              return m(U) ? C : U;
             }
             u.float = ae;
-            var ye = E.makeMacro(["value", "default", "base"], [], function(y, C, D) {
-              D === void 0 && (D = 10);
-              var V = parseInt(y, D);
+            var ye = E.makeMacro(["value", "default", "base"], [], function(y, C, U) {
+              U === void 0 && (U = 10);
+              var V = parseInt(y, U);
               return m(V) ? C : V;
             });
             u.int = ye, u.d = u.default, u.e = u.escape;
@@ -3578,7 +3578,7 @@ const xe = /* @__PURE__ */ Qe(tt), Ce = /* @__PURE__ */ new Set([
   }).constructor,
   Object,
   Reflect
-]), be = (O, U) => Object.prototype.hasOwnProperty.call(O, U), nt = (O) => typeof O == "symbol" ? O : String(O), rt = /^(?:[\w$]|[^\p{ASCII}\p{C}\p{Z}])+$/u, it = /[\\\r\n\u2028\u2029]/, Me = (O) => {
+]), be = (O, D) => Object.prototype.hasOwnProperty.call(O, D), nt = (O) => typeof O == "symbol" ? O : String(O), rt = /^(?:[\w$]|[^\p{ASCII}\p{C}\p{Z}])+$/u, it = /[\\\r\n\u2028\u2029]/, Me = (O) => {
   throw new Error("The name " + JSON.stringify(O) + " is not allowed in templates");
 }, Pe = (O) => {
   rt.test(String(O)) || Me(O);
@@ -3602,8 +3602,8 @@ const xe = /* @__PURE__ */ Qe(tt), Ce = /* @__PURE__ */ new Set([
       return O.name?.typename === "Array" ? O.name.children ?? [] : [];
     case "Macro":
     case "Caller": {
-      const U = O.args?.children[O.args.children.length - 1];
-      return U?.typename === "Dict" || U?.typename === "KeywordArgs" ? (U.children ?? []).map((S) => S.key) : [];
+      const D = O.args?.children[O.args.children.length - 1];
+      return D?.typename === "Dict" || D?.typename === "KeywordArgs" ? (D.children ?? []).map((S) => S.key) : [];
     }
     default:
       return [];
@@ -3617,22 +3617,22 @@ const xe = /* @__PURE__ */ Qe(tt), Ce = /* @__PURE__ */ new Set([
   if (O.typename === "Symbol")
     Pe(O.value);
   else if (O.typename === "Is") {
-    const U = O.right?.name ?? O.right;
-    U?.value !== void 0 && Pe(U.value);
+    const D = O.right?.name ?? O.right;
+    D?.value !== void 0 && Pe(D.value);
   } else O.typename === "FunCall" && we(O.name);
-  for (const U of ot(O))
-    if (Re(U), Ce.has(String(U?.value)))
-      throw new Error("Assigning to `" + String(U?.value) + "` is not allowed in templates");
+  for (const D of ot(O))
+    if (Re(D), Ce.has(String(D?.value)))
+      throw new Error("Assigning to `" + String(D?.value) + "` is not allowed in templates");
   st(O).forEach(Re);
-}, ct = (O) => typeof O == "object" && O !== null && "typename" in O, Ne = (O, U) => {
-  Array.isArray(O) ? O.forEach((S) => Ne(S, U)) : ct(O) && (U(O), Object.values(O).forEach((S) => Ne(S, U)));
+}, ct = (O) => typeof O == "object" && O !== null && "typename" in O, Ne = (O, D) => {
+  Array.isArray(O) ? O.forEach((S) => Ne(S, D)) : ct(O) && (D(O), Object.values(O).forEach((S) => Ne(S, D)));
 }, ut = (O) => {
   if (typeof O != "string")
     throw new Error("Templates must be strings");
-  const U = xe;
+  const D = xe;
   let S;
   try {
-    S = U.parser.parse(O);
+    S = D.parser.parse(O);
   } catch {
     return;
   }
@@ -3640,16 +3640,16 @@ const xe = /* @__PURE__ */ Qe(tt), Ce = /* @__PURE__ */ new Set([
 }, pt = () => xe.runtime, ft = () => {
   const O = new xe.Environment([]);
   O.loaders = [];
-  const U = O;
-  return U.getFilter = function(S) {
+  const D = O;
+  return D.getFilter = function(S) {
     if (!be(this.filters, S) || !this.filters[S])
       throw new Error("filter not found: " + S);
     return this.filters[S];
-  }, U.getTest = function(S) {
+  }, D.getTest = function(S) {
     if (!be(this.tests, S) || !this.tests[S])
       throw new Error("test not found: " + S);
     return this.tests[S];
-  }, U.getGlobal = function(S) {
+  }, D.getGlobal = function(S) {
     if (!be(this.globals, S) || typeof this.globals[S] > "u")
       throw new Error("global not found: " + S);
     return this.globals[S];
@@ -3657,17 +3657,17 @@ const xe = /* @__PURE__ */ Qe(tt), Ce = /* @__PURE__ */ new Set([
 };
 let Te = !1;
 function ht(O) {
-  const U = pt();
-  if (Te || !U)
+  const D = pt();
+  if (Te || !D)
     return O();
-  const S = U.memberLookup, I = U.contextOrFrameLookup, T = U.callWrap;
-  U.memberLookup = (g, E) => {
+  const S = D.memberLookup, I = D.contextOrFrameLookup, T = D.callWrap;
+  D.memberLookup = (g, E) => {
     if (g == null || Ee.has(g))
       return;
     const u = nt(E);
     if (!(typeof u == "string" && Ce.has(u)) && !Ee.has(g[u]))
       return S(g, u);
-  }, U.contextOrFrameLookup = (g, E, u) => {
+  }, D.contextOrFrameLookup = (g, E, u) => {
     const _ = String(u);
     if (Ce.has(_))
       return;
@@ -3678,7 +3678,7 @@ function ht(O) {
     }
     if (!Ee.has(m))
       return m;
-  }, U.callWrap = (g, E, u, _) => {
+  }, D.callWrap = (g, E, u, _) => {
     if (Ee.has(g))
       throw new Error("Unable to call `" + String(E) + "`, which is not allowed in templates");
     return T(g, E, u, _);
@@ -3686,17 +3686,17 @@ function ht(O) {
   try {
     return O();
   } finally {
-    U.memberLookup = S, U.contextOrFrameLookup = I, U.callWrap = T, Te = !1;
+    D.memberLookup = S, D.contextOrFrameLookup = I, D.callWrap = T, Te = !1;
   }
 }
 function mt(O) {
-  const U = {};
+  const D = {};
   for (const [I, T] of Object.entries(O.templates))
-    ut(T), U[I] = xe.compile(T, ft());
+    ut(T), D[I] = xe.compile(T, ft());
   const S = (I) => {
     I.result = {};
     for (const T of Object.keys(O.templates))
-      I.result[T] = U[T].render(I.properties || {});
+      I.result[T] = D[T].render(I.properties || {});
   };
   return ht(() => {
     "features" in O.geojson ? O.geojson.features.forEach(S) : S(O.geojson);
@@ -3706,7 +3706,7 @@ const dt = {
   templateExtractor: mt
 };
 function De(O) {
-  const U = {
+  const D = {
     max_zoom: "maxZoom",
     min_zoom: "minZoom",
     envelope_lnglats: "envelopeLngLats",
@@ -3744,9 +3744,9 @@ function De(O) {
     mercator_x_shift: "mercatorXShift",
     mercator_y_shift: "mercatorYShift"
   };
-  return Object.keys(U).reduce((S, I) => {
+  return Object.keys(D).reduce((S, I) => {
     if (S[I] !== void 0)
-      throw new Error(`Invalid Maplat option key: ${I}. Use "${U[I]}" instead.`);
+      throw new Error(`Invalid Maplat option key: ${I}. Use "${D[I]}" instead.`);
     return S;
   }, O);
 }
@@ -3805,33 +3805,35 @@ const _t = Object.freeze({
 });
 _t.textLength * 4;
 function gt(O) {
-  if (O === !1 || typeof O == "string") return !0;
+  if (O === !1) return !0;
+  if (typeof O == "string") return O !== "";
   if (!O || typeof O != "object" || Array.isArray(O)) return !1;
   try {
-    return typeof O.type == "string";
+    const D = O.type;
+    return typeof D == "string" && D !== "";
   } catch {
     return !1;
   }
 }
-function bt(O, U, S) {
-  for (const I of [O, U, S]) if (gt(I)) return I;
+function bt(O, D, S) {
+  for (const I of [O, D, S]) if (gt(I)) return I;
 }
 const Se = /\{%-?\s*(end)?(raw|verbatim)\s*-?%\}/g;
 function kt(O) {
   if (!O.includes("{%")) return O;
-  const U = [];
+  const D = [];
   Se.lastIndex = 0;
   for (let u = Se.exec(O); u; u = Se.exec(O))
-    U.push({ start: u.index, end: u.index + u[0].length, close: !!u[1], kind: u[2] });
-  if (U.length === 0) return O;
+    D.push({ start: u.index, end: u.index + u[0].length, close: !!u[1], kind: u[2] });
+  if (D.length === 0) return O;
   const S = { raw: [], verbatim: [] };
-  U.forEach((u, _) => {
+  D.forEach((u, _) => {
     u.close && S[u.kind].push(_);
   });
   const I = { raw: 0, verbatim: 0 };
   let T = "", g = 0, E = 0;
-  for (; E < U.length; ) {
-    const u = U[E];
+  for (; E < D.length; ) {
+    const u = D[E];
     if (u.close) {
       E++;
       continue;
@@ -3843,13 +3845,13 @@ function kt(O) {
       E++;
       continue;
     }
-    T += O.slice(g, u.start), g = U[_[m]].end, E = _[m] + 1;
+    T += O.slice(g, u.start), g = D[_[m]].end, E = _[m] + 1;
   }
   return T + O.slice(g);
 }
-function Be(O, U, S) {
-  const I = O.indexOf(U);
-  return I >= 0 && O.indexOf(S, I + U.length) >= 0;
+function Be(O, D, S) {
+  const I = O.indexOf(D);
+  return I >= 0 && O.indexOf(S, I + D.length) >= 0;
 }
 const Et = 'MaplatApp: poiTemplate/iconTemplate written in the lodash.template syntax (<% %>, <%= %>, <%- %>, ${ }) is no longer evaluated since @maplat/core 1.3.0, and was ignored. Rewrite it in the Nunjucks syntax ({{ }}, {% %}); wrap literal "<%" or "${" in {% raw %}...{% endraw %}.', wt = 'See the "Removed" section of the 1.3.0 CHANGELOG: https://github.com/code4history/MaplatCore/blob/master/CHANGELOG.md';
 let je = !1, Ke = !1;
@@ -3857,34 +3859,34 @@ function Ue(O) {
   return Array.from(O).slice(0, 80).join("");
 }
 function xt(O) {
-  const U = kt(O);
-  return Be(U, "<%", "%>") || Be(U, "${", "}");
+  const D = kt(O);
+  return Be(D, "<%", "%>") || Be(D, "${", "}");
 }
-function Ot(O, U) {
-  je || (je = !0, console.warn(`${Et} First template found (${O}): "${Ue(U)}". ${wt}`));
+function Ot(O, D) {
+  je || (je = !0, console.warn(`${Et} First template found (${O}): "${Ue(D)}". ${wt}`));
 }
-function Fe(O, U) {
+function Fe(O, D) {
   if (Ke) return;
   Ke = !0;
-  const I = (U instanceof Error ? U.message : String(U)).split(`
+  const I = (D instanceof Error ? D.message : String(D)).split(`
 `).map((T) => T.trim()).filter((T) => T).join(" ");
   console.warn(`MaplatApp: a poiTemplate/iconTemplate failed to render and was ignored: ${I}. First template: "${Ue(O)}".`);
 }
-function Ve(O, U, S) {
-  if (xt(U)) {
-    Ot(O, U);
+function Ve(O, D, S) {
+  if (xt(D)) {
+    Ot(O, D);
     return;
   }
   try {
     const I = { type: "Feature", geometry: null, properties: S };
-    return dt.templateExtractor({ geojson: I, templates: { t: U } }), I.result.t;
+    return dt.templateExtractor({ geojson: I, templates: { t: D } }), I.result.t;
   } catch (I) {
-    Fe(U, I);
+    Fe(D, I);
     return;
   }
 }
-function Lt(O, U) {
-  const S = Ve("iconTemplate", O, U);
+function Lt(O, D) {
+  const S = Ve("iconTemplate", O, D);
   if (S === void 0) return;
   let I;
   try {
@@ -3899,11 +3901,11 @@ function Lt(O, U) {
   }
   return I;
 }
-function Tt(O, ...U) {
+function Tt(O, ...D) {
   const S = De(Object.assign({}, O));
   let I;
   if (!S.icon) {
-    const E = U.reduce(
+    const E = D.reduce(
       (u, _) => {
         if (u) return u;
         const m = _.iconTemplate, w = m ? Lt(m, S) : void 0;
@@ -3921,16 +3923,16 @@ function Tt(O, ...U) {
   }
   let T;
   try {
-    T = U[0]?.iconAnimation;
+    T = D[0]?.iconAnimation;
   } catch {
     T = void 0;
   }
   const g = bt(S.iconAnimation, I, T);
   return g === void 0 ? delete S.iconAnimation : S.iconAnimation = g, S;
 }
-function St(O, ...U) {
+function St(O, ...D) {
   const S = De(O);
-  return S.html ? S : U.reduce((I, T) => {
+  return S.html ? S : D.reduce((I, T) => {
     if (I) return I;
     const g = T.poiTemplate;
     if (g) {
@@ -3939,9 +3941,9 @@ function St(O, ...U) {
     }
   }, void 0) || S;
 }
-function At(O, ...U) {
-  const S = Tt(O, ...U);
-  return St(S, ...U);
+function At(O, ...D) {
+  const S = Tt(O, ...D);
+  return St(S, ...D);
 }
 export {
   At as applyPoiTemplates,

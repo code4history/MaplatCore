@@ -78,6 +78,12 @@ test('動く: pulse は 1.15 倍（±2 px）・bounce は 12 px 上（±2 px）�
   expect(Math.abs(pulse12.w - 20 * 1.15)).toBeLessThanOrEqual(2);
   expect(Math.abs(pulse12.maxY - pulse0.maxY)).toBeLessThanOrEqual(1); // 錨（下端）は動かない
 
+  // 動くピンの在る側（前面）だけを描き直す。点の無い側（背面）は 1 回も描き直さない
+  const sides = await renders(page, 1000);
+  console.log(`[描き直す側] 前面だけに動くピン: 前面 ${sides.front} 回・背面 ${sides.back} 回`);
+  expect(sides.front).toBeGreaterThanOrEqual(5);
+  expect(sides.back).toBe(0);
+
   // bounce: 段 12（休み）で上端、段 6 で 12 px 上
   await t(page).eval(__t => __t.el.clearMarker());
   await addCenterPin(page, 'bounce');
@@ -97,6 +103,19 @@ test('動く: pulse は 1.15 倍（±2 px）・bounce は 12 px 上（±2 px）�
   const diameter = 2 * (ring.bottom! - 400); // 輪の最も下の画素の行は、線の中心（半径 14）から外へ 1 px の所。地点の行（400）からの距離が、線の中心の半径になる
   console.log(`[ripple] 段 16: 下端 y=${ring.bottom}（地点 400 から ${ring.bottom! - 400} px 下）→ 輪の直径 ${diameter} px。箱 ${JSON.stringify(ring.box)}`);
   expect(Math.abs(diameter - 28)).toBeLessThanOrEqual(3);
+
+  // 輪はピンの下に描かれる: 輪が横切る位置（段 4 で半径約 6.5 px。真上は地点の 6〜7 px 上）のピンの画素は、ピンの色のまま
+  const crossing = await t(page).eval(async __t => ({
+    top: await __t.pixelAtStep(4, 32, 640, 393),
+    side: await __t.pixelAtStep(4, 32, 646, 396)
+  }));
+  console.log(`[ripple の重なり] 輪が横切る位置のピンの画素: ${JSON.stringify(crossing)}`);
+  for (const px of [crossing.top, crossing.side]) {
+    expect(px[0]).toBeGreaterThanOrEqual(215); // 赤（#e00000）のまま。輪が上にあると紫に寄って B が上がる
+    expect(px[1]).toBeLessThanOrEqual(5);
+    expect(px[2]).toBeLessThanOrEqual(5);
+    expect(px[3]).toBe(255);
+  }
 
   expect(external).toEqual([]);
   expect(errors).toEqual([]);

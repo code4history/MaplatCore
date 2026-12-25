@@ -133,4 +133,59 @@ describe("IconAnimationClock", () => {
     clock.refresh();
     expect(frames.length).toBe(0);
   });
+
+  it("render の中から refresh() を呼んでも、止まらない再帰（RangeError）にならず、止める指示が効く", () => {
+    let active = true;
+    const holder: { clock?: IconAnimationClock } = {};
+    const render = vi.fn(() => holder.clock?.refresh());
+    const clock = new IconAnimationClock({ active: () => active, render, now: () => now });
+    holder.clock = clock;
+    expect(() => clock.refresh()).not.toThrow();
+    expect(frames.length).toBe(1);
+    now = 60;
+    expect(() => flush()).not.toThrow();
+    active = false;
+    now = 120;
+    flush();
+    expect(clock.running).toBe(false);
+    expect(frames.length).toBe(0);
+  });
+
+  it("動くピンの無い間は visibilitychange・matchMedia の監視を付けない", async () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const { IconAnimationDisplay } = await import("../src/icon_animation");
+    const display = new IconAnimationDisplay({ mapObject: {}, backMap: undefined });
+    display.refresh();
+    display.markersReplaced({ front: [], back: [] });
+    expect(add.mock.calls.filter(c => c[0] === "visibilitychange").length).toBe(0);
+    expect(media.listeners.length).toBe(0);
+    display.dispose();
+    add.mockRestore();
+  });
+
+  it("動くピンの在る側の地図だけを描き直す（点の無い側は changed を呼ばない）", async () => {
+    const { IconAnimationDisplay } = await import("../src/icon_animation");
+    const mk = () => {
+      const changed = vi.fn();
+      const target = document.createElement("div");
+      document.body.appendChild(target);
+      return {
+        changed,
+        getLayer: () => ({ changed }),
+        getTargetElement: () => target,
+        getSize: () => [100, 100],
+        getView: () => ({ getResolution: () => 1, calculateExtent: () => [0, 0, 100, 100] })
+      };
+    };
+    const front = mk();
+    const back = mk();
+    const display = new IconAnimationDisplay({ mapObject: front, backMap: back });
+    display.markersReplaced({ front: [[10, 10]], back: [] });
+    expect(front.changed).toHaveBeenCalledTimes(1);
+    expect(back.changed).not.toHaveBeenCalled();
+    flush();
+    expect(front.changed.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(back.changed).not.toHaveBeenCalled();
+    display.dispose();
+  });
 });

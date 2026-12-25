@@ -18,15 +18,20 @@ export function prefersReducedMotion(): boolean {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+/**
+ * 時計の入力。active: 動かすべきピンが画面の範囲に在り、要素が文書につながって大きさを持つか。
+ * render: 描き直しを頼む（段が替わったとき・「動きを減らす」設定が変わったとき）。now: 時刻（ms。既定は performance.now()）。
+ */
 export interface IconAnimationClockOptions {
-  // 動かすべきピンが画面の範囲に在り、要素が文書につながって大きさを持つか
   active(): boolean;
-  // 描き直しを頼む（段が替わったとき・「動きを減らす」設定が変わったとき）
   render(): void;
-  // 時刻（ms）。既定は performance.now()
   now?(): number;
 }
 
+/**
+ * 動かしてよいかを決める時計。step: いまの段（描く側が読む）。still: 「動きを減らす」設定か（最初に読んだときから変化を追う）。
+ * running: 回っているか。refresh(): 条件を見直して回す・止めるを決める。監視（visibilitychange・matchMedia）は、最初に要るときに 1 度だけ始める。
+ */
 export class IconAnimationClock {
   readonly #options: IconAnimationClockOptions;
   #step = 0;
@@ -40,23 +45,19 @@ export class IconAnimationClock {
     this.#options = options;
   }
 
-  // いまの段。描く側（Style）が読む。
   get step(): number {
     return this.#step;
   }
 
-  // 「動きを減らす」設定か（描く側が読む。最初に読んだときから、設定の変化を追う）。
   get still(): boolean {
     this.#listen();
     return this.#reduced;
   }
 
-  // 回っているか（試験用）。
   get running(): boolean {
     return this.#raf !== undefined;
   }
 
-  // 条件を見直して、回す・止めるを決める。
   refresh(): void {
     if (this.#disposed) return;
     this.#listen();
@@ -78,7 +79,6 @@ export class IconAnimationClock {
     return this.#options.active();
   }
 
-  // ページの見え方・動きを減らす設定の監視を、最初に要るときに 1 度だけ始める（動くピンの無いアプリでは始めない）。
   #listen(): void {
     if (this.#started || this.#disposed) return;
     this.#started = true;
@@ -93,7 +93,7 @@ export class IconAnimationClock {
   readonly #onVisibility = (): void => this.refresh();
 
   readonly #onMedia = (): void => {
-    const reduced = prefersReducedMotion();
+    const reduced = !!this.#media?.matches;
     if (reduced === this.#reduced) return;
     this.#reduced = reduced;
     // 止まった姿（動きを減らす）か動く姿かへ、その場で描き直す
@@ -115,6 +115,8 @@ export class IconAnimationClock {
   #tick = (first = false): void => {
     this.#raf = undefined;
     if (this.#disposed) return;
+    // 次の requestAnimationFrame を先に頼む（render の中から refresh が呼ばれても、二重に始めず、止める指示が効く）
+    this.#raf = requestAnimationFrame(() => this.#tick());
     const now = this.#options.now ? this.#options.now() : typeof performance !== "undefined" ? performance.now() : Date.now();
     const step = iconAnimationStep(now);
     // 回り始めの 1 回目は、止まっている間に古くなった姿を描き直す
@@ -122,6 +124,5 @@ export class IconAnimationClock {
       this.#step = step;
       this.#options.render();
     }
-    this.#raf = requestAnimationFrame(() => this.#tick());
   };
 }

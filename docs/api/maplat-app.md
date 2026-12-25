@@ -516,8 +516,16 @@ draws the pin still, as before.
   output of `iconTemplate` → the POI layer's value. `createIconSet` decides it (so
   MaplatCore-Pro, which goes through the same function, decides the same way) and
   `getMarker()` / the `clickMarker` detail carry the decided value as written.
-- **Bad values** (a number, an empty string, an unknown `type`, a throwing getter) mean "does not
-  move" and never throw. An unknown `type` is warned about once per kind.
+- The output of `iconTemplate` is read only when the POI has no `icon` of its own (the template
+  is not evaluated otherwise); the POI layer's value still reaches such a POI.
+- **Bad values never throw.** A value that is *absent* is skipped and the next level is read: a
+  number, `null`, an empty string, an array, an object without a non-empty string `type`, or a
+  throwing getter. An unknown `type` (`"sprite"`, `"Pulse"`, `{ "type": "nope" }`) is a *value*:
+  it wins over the lower levels and the POI does not move (warned about once per kind). An
+  unknown `when` does not move the pin either. An empty string in a layer-reference override is
+  absent as well (the data-side value is kept).
+- The ring of `ripple` has a white casing (`ICON_ANIMATION.ripple.casingColor`, 4 px) under the
+  coloured line (2 px) at the same opacity, so it stays visible on dark maps; a `color` keeps the casing.
 - **Stopping**: the animation clock runs only while all of these are true: at least one moving
   pin is inside the screen (with a 32 px margin), on the foreground or on the background map; the
   page is visible; the user does not ask for reduced motion

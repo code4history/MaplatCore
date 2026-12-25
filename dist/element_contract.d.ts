@@ -1000,6 +1000,11 @@ export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
  * 動きの取り決め。実装（OpenLayers 版の Core・有償版）が同じ動きに揃えるための定数で、値は版で変わりうる
  * （実装は版ごとにこの表を読む。画素までの一致は求めない）。時刻は stepMs ごとに丸めた「段」で扱う。
  */
+/**
+ * 動きの取り決め（stepMs: 1 段の長さ ms＝1 秒 20 段）。pulse: 大きさが脈打つ（錨を軸に maxScale 倍）。
+ * bounce: 上へ跳ねて休む（周期の前半だけ動く）。ripple: 足元から輪が広がる（半径・太さは画面の px。
+ * casingColor・casingWidth: 色の線の下に同じ不透明度で描く縁取り。still: 動きを減らす設定のとき残す止まった輪）。
+ */
 export declare const ICON_ANIMATION: Readonly<{
     stepMs: 50;
     pulse: Readonly<{
@@ -1016,6 +1021,8 @@ export declare const ICON_ANIMATION: Readonly<{
         maxRadius: 24;
         maxOpacity: 0.8;
         strokeWidth: 2;
+        casingColor: "#ffffff";
+        casingWidth: 4;
         defaultColor: "#003dc5";
         still: Readonly<{
             radius: 14;
@@ -1023,16 +1030,19 @@ export declare const ICON_ANIMATION: Readonly<{
         }>;
     }>;
 }>;
-/** iconAnimation として形が合うか（知らない type の文字列は通す。数・配列・null・type の無い物は通さない）。 */
+/**
+ * iconAnimation として「在る」値か。false・空でない文字列・空でない文字列の type を持つ物を通す（知らない type も値）。
+ * 数・配列・null・空の文字列・type の無い物は「無い」として、決まり方は次の段を見る。
+ */
 export declare function isIconAnimationValue(v: unknown): v is IconAnimationValue;
 /**
- * 値を読んで既定を埋める。動かさない（false・形が合わない・知らない type）なら undefined。例外は投げない。
+ * 値を読んで既定を埋める。動かさない（false・形が合わない・知らない type・知らない when）なら undefined。例外は投げない。
  * 知らない type は、1 種類につき 1 回だけ警告する。
  */
 export declare function normalizeIconAnimation(value: unknown): Required<IconAnimationSpec> | undefined;
 /**
  * iconAnimation の決まり方（近い順に 1 つ）。POI 自身（false も値）→ iconTemplate の出力 → POI のレイヤー。
- * 形の合わない値（undefined・null・数など）は無いものとして次へ進む。見つからなければ undefined。
+ * 「無い」値（undefined・null・数・空の文字列・type の無い物）は次の段へ進む。知らない type は値（その POI は動かさない）。見つからなければ undefined。
  * 実装（Core の createIconSet・模擬・有償版）は、必ずこの関数で決める。
  */
 export declare function resolveIconAnimation(own: unknown, fromTemplate: unknown, fromLayer: unknown): IconAnimationValue | undefined;

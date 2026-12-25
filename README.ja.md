@@ -147,7 +147,7 @@ OpenLayers を読み込む必要があります。
 - `hide: true`（真偽値 true のみ）が `cluster.hide = true` を設定。`hide:false` / 非真偽値は無視（データ側の値が残る）。
 - `title`（非空文字列、または空でない多言語オブジェクト）は `cluster.name` へ。
 - `icon` / `selectedIcon`（非空文字列のみ）は `cluster.icon` / `cluster.selectedIcon` へ。
-- `iconAnimation`（`"pulse"`・`"ripple"`・`"bounce"`・`{ type, when?, color? }`・`false`。機能名 `icon-animation`）は `cluster.iconAnimation` へ。形の合わない値は無視（データ側の値が残る）。[動くピン](docs/api/maplat-app.ja.md#動くピン機能名-icon-animation)を参照。
+- `iconAnimation`（`"pulse"`・`"ripple"`・`"bounce"`・`{ type, when?, color? }`・`false`。機能名 `icon-animation`）は `cluster.iconAnimation` へ。形の合わない値（空の文字列を含む）は「無い」として無視（データ側の値が残る）。[動くピン](docs/api/maplat-app.ja.md#動くピン機能名-icon-animation)を参照。
 - 上書きは同名の `FeatureCollection.properties` より **優先** される。
 - cluster 内部キー（`pois` / `id` / `namespaceID` / `__nextId`）はラッパーから上書き不能（上書きキーに含まれない）。
 - 入力オブジェクトは **破壊しない**。

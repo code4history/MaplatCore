@@ -21,11 +21,15 @@ export interface IconAnimationApp {
     mapObject?: any;
     backMap?: any;
 }
+/**
+ * 動くピンの描画と時計の持ち主。state: 描く側が読む時計の面。markersReplaced: marker の層を入れ替えた後に動くピンの座標を控える。
+ * markerAdded: 1 件足したとき。refresh: 移動の終わり・大きさの変化・要素の付け外しで条件を見直す。
+ * 動くピンの無い間は何も監視せず、描き直しもしない。動くピンの在る側の地図だけを描き直す。
+ */
 export declare class IconAnimationDisplay {
     #private;
     constructor(app: IconAnimationApp);
     get state(): IconAnimationState;
-    get running(): boolean;
     markersReplaced(points: AnimatedPoints): void;
     markerAdded(side: "front" | "back", xy: number[]): void;
     refresh(): void;

@@ -45,7 +45,10 @@ const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const app = () => el.app as any;
 const front = () => app().mapObject;
 const back = () => app().backMap;
-const display = () => (el.app as any)?.__iconAnimation;
+const display = () => {
+  const d = (el.app as any)?.__iconAnimation;
+  return d && { state: d.state, get running(): boolean { return d.state.running; } };
+};
 
 /** 床の無い見た目の確認用に、幅 20×高さ 40 の赤い四角の PNG（data URL）。錨は下端の中央なので、箱はそのまま測れる。 */
 function boxIcon(w = 20, h = 40, color = "#e00000"): string {
@@ -198,6 +201,20 @@ async function strip(steps: number[], period: number, cx: number, cy: number, sc
   return out.toDataURL("image/png");
 }
 
+/** 段が target（周期の中の位置）の姿で同期に描き直して、点 (x, y) の画素 [r, g, b, a] を返す。 */
+async function pixelAtStep(target: number, period: number, x: number, y: number, limitMs = 10000) {
+  const started = performance.now();
+  while (display().state.step % period !== target) {
+    if (performance.now() - started > limitMs) throw new Error(`step ${target} did not come`);
+    await frame();
+  }
+  front().getLayer("marker").changed();
+  front().renderSync();
+  const g = grab();
+  const i = (Math.round(y) * g.width + Math.round(x)) * 4;
+  return [g.data[i]!, g.data[i + 1]!, g.data[i + 2]!, g.data[i + 3]!];
+}
+
 /** 点 (x, y) より下（ピンの下）で、不透明な画素のいちばん下の y。広がる輪の下端を測る。無ければ null。 */
 function lowestBelow(x: number, y: number): number | null {
   const g = grab();
@@ -281,6 +298,7 @@ const rafLeft = (() => {
   hideBase,
   boxAtStep,
   lowestBelow,
+  pixelAtStep,
   strip,
   events,
   countRenders,

@@ -156,7 +156,7 @@ Override semantics:
 - `icon` / `selectedIcon` (non-empty string only) map to `cluster.icon` /
   `cluster.selectedIcon`.
 - `iconAnimation` (`"pulse"` / `"ripple"` / `"bounce"`, `{ type, when?, color? }` or `false`; feature `icon-animation`)
-  maps to `cluster.iconAnimation`. A malformed value is ignored (the data-side value is kept). See
+  maps to `cluster.iconAnimation`. A malformed value (an empty string included) is ignored (the data-side value is kept). See
   [Animated pins](docs/api/maplat-app.md#animated-pins-feature-icon-animation).
 - Override **wins over** `FeatureCollection.properties` of the same name.
 - Internal cluster keys (`pois` / `id` / `namespaceID` / `__nextId`) cannot be

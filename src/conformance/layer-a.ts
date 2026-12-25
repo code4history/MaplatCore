@@ -1155,15 +1155,19 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     const vp = await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
     const at: [number, number] = [vp.longitude, vp.latitude];
     const throwing = { get type(): string { throw new Error("conformance getter"); } };
-    const bad: unknown[] = [5, "", "sprite", { type: 5 }, { type: "nope" }, [], null, throwing];
-    for (const value of bad) {
-      assert(normalizeIconAnimation(value) === undefined, `normalizeIconAnimation(${typeof value}) is not undefined`);
+    // 「無い」値（次の段を見る）と、知らない値（値として扱い、その POI は動かさない）
+    const absent: unknown[] = [5, null, "", { type: 5 }, { when: "selected" }, [], throwing];
+    const unknown: unknown[] = ["sprite", "Pulse", { type: "nope" }, { type: "pulse", when: "sometimes" }];
+    for (const value of [...absent, ...unknown]) {
+      assert(normalizeIconAnimation(value) === undefined, `normalizeIconAnimation(${JSON.stringify(typeof value)}) is not undefined`);
     }
-    el.addPoiLayer("anim-d", { name: "anim-d", iconAnimation: 5, pois: [] });
-    bad.forEach((value, i) => el.addMarker({ lnglat: at, name: `bad${i}`, iconAnimation: value }, "anim-d"));
-    for (let i = 0; i < bad.length; i++) {
+    el.addPoiLayer("anim-d", { name: "anim-d", iconAnimation: "pulse", pois: [] });
+    [...absent, ...unknown].forEach((value, i) => el.addMarker({ lnglat: at, name: `bad${i}`, iconAnimation: value }, "anim-d"));
+    for (let i = 0; i < absent.length + unknown.length; i++) {
       const marker = el.getMarker(poiOf(el, "anim-d", `bad${i}`).namespaceID);
       assert(marker && isMaplatPoi(marker), `getMarker() for the bad value #${i}: ${JSON.stringify(marker)}`);
+      if (i < absent.length) same(marker.iconAnimation, "pulse", `an absent value #${i} falls through to the layer's value`);
+      else same(marker.iconAnimation, JSON.parse(JSON.stringify(unknown[i - absent.length])), `an unknown value #${i} is kept as written (the POI does not move)`);
     }
     assert(normalizeIconAnimation("pulse")?.type === "pulse", "normalizeIconAnimation(pulse)");
   });

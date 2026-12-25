@@ -80,7 +80,7 @@ describe("normalizeIconAnimation", () => {
     });
     expect(normalizeIconAnimation({ type: "ripple", color: "red" })?.color).toBe(ICON_ANIMATION.ripple.defaultColor);
     expect(normalizeIconAnimation({ type: "ripple", color: "url(javascript:1)" })?.color).toBe(ICON_ANIMATION.ripple.defaultColor);
-    expect(normalizeIconAnimation({ type: "pulse", when: "bogus" })?.when).toBe("always");
+    expect(normalizeIconAnimation({ type: "pulse", when: "bogus" })).toBeUndefined();
   });
   it("動かさない値（false・数・配列・null・空・知らない type・投げる getter）は undefined。例外にしない", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -119,6 +119,38 @@ describe("resolveIconAnimation（近い順に 1 つ）", () => {
   it("形の合わない値は無いものとして次へ進む", () => {
     expect(resolveIconAnimation(5, null, "pulse")).toBe("pulse");
     expect(resolveIconAnimation({ type: 1 }, [], undefined)).toBeUndefined();
+  });
+  it("「無い」値は次の段を見る。知らない type・知らない when は値で、その POI は動かさない（POI 自身 5・null・{type:5}・{when}・\"\"・\"sprite\"・\"Pulse\"・{type:\"nope\"} / レイヤー pulse）", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const layer = "pulse";
+    const cases: Array<[unknown, unknown, boolean]> = [
+      [5, "pulse", true],
+      [null, "pulse", true],
+      [{ type: 5 }, "pulse", true],
+      [{ when: "selected" }, "pulse", true],
+      ["", "pulse", true],
+      ["sprite", "sprite", false],
+      ["Pulse", "Pulse", false],
+      [{ type: "nope" }, { type: "nope" }, false],
+      [{ type: "pulse", when: "sometimes" }, { type: "pulse", when: "sometimes" }, false]
+    ];
+    for (const [own, resolved, moves] of cases) {
+      const v = resolveIconAnimation(own, undefined, layer);
+      expect(v, JSON.stringify(own)).toEqual(resolved);
+      expect(!!normalizeIconAnimation(v), JSON.stringify(own)).toBe(moves);
+    }
+    vi.restoreAllMocks();
+  });
+  it("知らない when は動かさない。when を省けば always", () => {
+    expect(normalizeIconAnimation({ type: "pulse", when: "sometimes" })).toBeUndefined();
+    expect(normalizeIconAnimation({ type: "pulse", when: 3 })).toBeUndefined();
+    expect(normalizeIconAnimation({ type: "pulse" })?.when).toBe("always");
+    expect(normalizeIconAnimation({ type: "pulse", when: "always" })?.when).toBe("always");
+  });
+  it("輪の縁取りの定数（白・4 px）を契約が持つ", () => {
+    expect(ICON_ANIMATION.ripple.casingColor).toBe("#ffffff");
+    expect(ICON_ANIMATION.ripple.casingWidth).toBe(4);
+    expect(ICON_ANIMATION.ripple.casingWidth).toBeGreaterThan(ICON_ANIMATION.ripple.strokeWidth);
   });
 });
 
@@ -169,13 +201,14 @@ describe("createIconSet の iconAnimation", () => {
 describe("形の検査・機能の表", () => {
   it("isIconAnimationValue は文字列・{ type: 文字列 }・false を通す", () => {
     expect([ "pulse", "sprite", { type: "ripple" }, false ].every(isIconAnimationValue)).toBe(true);
-    expect([5, null, [], {}, { type: 1 }, true, undefined].some(isIconAnimationValue)).toBe(false);
+    expect([5, null, [], {}, { type: 1 }, { type: "" }, "", true, undefined].some(isIconAnimationValue)).toBe(false);
   });
   it("isMaplatPoi・isPoiLayer は iconAnimation の形を見る", () => {
     const poi = { id: 1, namespaceID: "1" };
     expect(isMaplatPoi({ ...poi, iconAnimation: "pulse" })).toBe(true);
     expect(isMaplatPoi({ ...poi, iconAnimation: false })).toBe(true);
     expect(isMaplatPoi({ ...poi, iconAnimation: 5 })).toBe(false);
+    expect(isMaplatPoi({ ...poi, iconAnimation: "" })).toBe(false);
     const layer = { id: "l", namespaceID: "l", pois: [] };
     expect(isPoiLayer({ ...layer, iconAnimation: { type: "bounce" } })).toBe(true);
     expect(isPoiLayer({ ...layer, iconAnimation: 5 })).toBe(false);
