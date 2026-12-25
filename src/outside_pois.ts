@@ -356,17 +356,106 @@ const latlngOfMerc = (merc: number[]) => {
 };
 
 /**
+ * 古地図（前面）の中心を、背面の地図の中心がちょうど `merc` になる位置へ決める。
+ *
+ * 紙の外では、メルカトル → 前面の座標の写像と、前面の座標 → メルカトルの写像（背面の地図の
+ * 中心はこちらで決まる）が厳密な逆にならない。POI の地点をそのまま前面の座標へ写して中心に
+ * すると、背面の中心が POI から離れることがある（紙の縁の外で数百 m）。しかも、その食い違いは
+ * 場所によって傾きが違い、差を目標へ足し戻すだけでは行ったり来たりして収まらない。
+ * そこで、写して戻した地点と `merc` の差が 0.1 px 以内になるまで、差の勾配（数値微分）を使って
+ * 目標を求め直す。収まらなかったときは、いちばん差の小さかった中心を返す。
+ * 前面の座標系が変換に使えない（変換が無い・背面が無い）ときは undefined。
+ */
+export async function frontCenterForMerc(
+  app: OutsidePoisApp,
+  merc: number[]
+): Promise<number[] | undefined> {
+  const src = app.from;
+  const view = app.mapObject?.getView?.();
+  const backView = app.backMap?.getView?.();
+  if (
+    !src?.viewpoint2MercsAsync ||
+    !src.mercs2ViewpointAsync ||
+    !src.mercs2MercViewpoint ||
+    !src.mercViewpoint2Mercs ||
+    !view ||
+    !backView
+  ) {
+    return undefined;
+  }
+  const zoom = view.getZoom();
+  const rotation = view.getRotation();
+  const current = src.mercs2MercViewpoint(await src.viewpoint2MercsAsync());
+  const resolution = backView.getResolution?.() || 1;
+  const tolerance = 0.1 * resolution;
+  // 目標のメルカトルから前面の中心を決め、背面の地図が追従して置く中心との差（置く − 欲しい）を返す
+  const evaluate = async (target: number[]) => {
+    const mercs = src.mercViewpoint2Mercs([target, current[1], current[2]]);
+    const center = (await src.mercs2ViewpointAsync(mercs))[0] as number[];
+    const back = (await src.viewpoint2MercsAsync([center, zoom, rotation]))[0][0] as number[];
+    const error = [back[0] - merc[0], back[1] - merc[1]];
+    return { target, center, error, size: Math.hypot(error[0], error[1]) };
+  };
+  let best = await evaluate(merc);
+  const step = 3 * resolution;
+  for (let i = 0; i < 12 && best.size > tolerance; i++) {
+    const [ex, ey] = await Promise.all([
+      evaluate([best.target[0] + step, best.target[1]]),
+      evaluate([best.target[0], best.target[1] + step])
+    ]);
+    // 差の勾配 J（差の変化 / 目標の変化）から、J d = -差 を解く
+    const j00 = (ex.error[0] - best.error[0]) / step;
+    const j10 = (ex.error[1] - best.error[1]) / step;
+    const j01 = (ey.error[0] - best.error[0]) / step;
+    const j11 = (ey.error[1] - best.error[1]) / step;
+    const det = j00 * j11 - j01 * j10;
+    if (!Number.isFinite(det) || Math.abs(det) < 1e-9) break;
+    const dx = (-best.error[0] * j11 + best.error[1] * j01) / det;
+    const dy = (-best.error[1] * j00 + best.error[0] * j10) / det;
+    let improved = false;
+    for (const scale of [1, 0.5, 0.25]) {
+      const next = await evaluate([best.target[0] + scale * dx, best.target[1] + scale * dy]);
+      if (next.size < best.size) {
+        best = next;
+        improved = true;
+        break;
+      }
+    }
+    if (!improved) break;
+  }
+  return best.center;
+}
+
+/**
  * 範囲外の POI を中心に据える。
- * 前面が古地図なら経緯度で視点を決め（今の selectMarker と同じ道）、
+ * 前面が古地図なら、背面の地図の中心が POI の地点にぴったり来るよう前面の中心を決め
+ * （frontCenterForMerc。決められない地図は経緯度で視点を決める従来の道）、
  * 前面がメルカトルの地図（TMS・基本地図）なら前面のメルカトルをそのまま中心にする。
  */
 export function centerOnOutsidePoi(app: OutsidePoisApp, merc: number[]): void {
   if (!app.from || !app.mapObject) return;
   if (isMercatorFront(app.from)) {
     app.mapObject.getView().setCenter(merc);
-  } else if (app.setViewpoint) {
-    app.setViewpoint(latlngOfMerc(merc));
+    return;
   }
+  const fallback = () => {
+    if (app.setViewpoint) app.setViewpoint(latlngOfMerc(merc));
+  };
+  if (!app.backMap) {
+    fallback();
+    return;
+  }
+  const src = app.from;
+  const selectedID = app.__outsideSelection?.id;
+  frontCenterForMerc(app, merc).then(
+    center => {
+      if (!center) return fallback();
+      // 待っている間に、選び直し・解除・地図の切り替えがあったときは触らない
+      if (app.from !== src || app.__outsideSelection?.id !== selectedID) return;
+      app.mapObject?.getView?.().setCenter(center);
+    },
+    () => fallback()
+  );
 }
 
 /**

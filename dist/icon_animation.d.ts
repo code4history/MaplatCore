@@ -17,11 +17,18 @@ export type MarkerAnimation = NormalizedIconAnimation & {
  * state の段・「動きを減らす」設定を、描くたびに読む。paused なら、いつも止まった姿。
  */
 export declare function animatedMarkerStyle(src: string, animation: MarkerAnimation, clock: IconAnimationState): StyleFunction;
+/** 動くピンの置き場 1 件。xy: 地物の座標。sheet: コマ送りの画像の鍵（大きさの合わない画像と分かったら数えない）。 */
+export interface AnimatedPoint {
+    xy: number[];
+    sheet?: string;
+}
 /** 動くピンの置き場。前面・背面の marker 層の地物の座標（それぞれの地図の座標）。 */
 export interface AnimatedPoints {
-    front: number[][];
-    back: number[][];
+    front: AnimatedPoint[];
+    back: AnimatedPoint[];
 }
+/** 時計に数える 1 件（動かさないピン・画像の URL でないピンは undefined）。 */
+export declare function animatedPointOf(xy: number[], icon: unknown, animation: MarkerAnimation | undefined): AnimatedPoint | undefined;
 /** このクラスが読む MaplatApp の面。 */
 export interface IconAnimationApp {
     mapObject?: any;
@@ -37,7 +44,7 @@ export declare class IconAnimationDisplay {
     constructor(app: IconAnimationApp);
     get state(): IconAnimationState;
     markersReplaced(points: AnimatedPoints): void;
-    markerAdded(side: "front" | "back", xy: number[]): void;
+    markerAdded(side: "front" | "back", point: AnimatedPoint): void;
     refresh(): void;
     dispose(): void;
 }
