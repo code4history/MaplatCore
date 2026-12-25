@@ -5,6 +5,7 @@
 //   - 動きを減らす: 1 秒あけた 2 枚が同じ。ripple は止まった輪が在る。設定の切り替えにその場で従う
 //   - when: "selected": 選ぶ前は止まり、選ぶと動き、選択を外すと 0 回に戻る
 //   - 当たり: 動くピンの中を押すと clickMarker・広がる輪だけの点は clickMap
+//   - コマ送りの画像（sprite）: 1 コマだけが描かれて順に送られる。動かさない間は 1 コマ目。押せるのも 1 コマの分
 //   - 範囲外: 紙の外の動くピンが背面の地図で動く。hide-outside-pois で出ない
 //   - 地図を切り替えても動き続ける。要素を外すと止まり、付け直すと動く
 //   - 外への通信が 0 件
@@ -305,6 +306,81 @@ test('当たり: 動くピンの中を押すと clickMarker。広がる輪だけ
   console.log(`[当たり] ピンの胴: clickMarker +${afterPin.marker - before.marker}・clickMap +${afterPin.map - before.map}。輪の点を 4 回: clickMarker +${afterRing.marker - afterPin.marker}・clickMap +${afterRing.map - afterPin.map}`);
   expect(afterRing.marker - afterPin.marker).toBe(0);
   expect(afterRing.map - afterPin.map).toBeGreaterThanOrEqual(1);
+});
+
+test('sprite: 1 コマずつ（20×40）だけが描かれて順に送られ、選ぶ前・動きを減らす設定・打ち消しでは 1 コマ目で止まる。隣のコマの所は押せない', async ({ page }) => {
+  test.setTimeout(180_000);
+  const external: string[] = [];
+  await open(page, external);
+  await t(page).eval(__t => __t.hideBase());
+  const sprite = { type: 'sprite', width: 20, height: 40, frames: 4, columns: 2, fps: 5 };
+  const sheet = await t(page).eval(__t => __t.sheetIcon(20, 40, 4, 2));
+  await addCenterPin(page, sprite, { icon: sheet });
+  // 5 fps = 4 段に 1 コマ・4 コマで 16 段
+  const colors = [[224, 0, 0], [0, 160, 0], [0, 0, 224], [224, 160, 0]];
+  for (const [frame, color] of colors.entries()) {
+    const box = await t(page).eval((__t, arg) => __t.boxAtStep(arg, 16, 640, 400), frame * 4 + 1);
+    const pixel = await t(page).eval((__t, arg) => __t.pixelAtStep(arg, 16, 640, 380), frame * 4 + 1);
+    console.log(`[sprite] コマ ${frame}: ${JSON.stringify(box)}・${JSON.stringify(pixel)}`);
+    expect(Math.abs(box.w - 20)).toBeLessThanOrEqual(2);
+    expect(Math.abs(box.h - 40)).toBeLessThanOrEqual(2);
+    expect(Math.abs(box.maxY - 399)).toBeLessThanOrEqual(2);
+    color.forEach((c, i) => expect(Math.abs(pixel[i] - c)).toBeLessThanOrEqual(8));
+  }
+  // 押せるのは 1 コマの分だけ（画像の全体は幅 40・高さ 80）
+  const events = () => t(page).eval(__t => ({ ...__t.events }));
+  const rect = await page.locator('maplat-app').boundingBox();
+  const before = await events();
+  await page.mouse.click(rect!.x + 640, rect!.y + 380);
+  await page.waitForTimeout(500);
+  const onPin = await events();
+  expect(onPin.marker - before.marker).toBe(1);
+  await page.mouse.click(rect!.x + 640, rect!.y + 335);
+  await page.waitForTimeout(500);
+  const above = await events();
+  expect(above.marker - onPin.marker).toBe(0);
+  expect(above.map - onPin.map).toBe(1);
+
+  // 選ぶ前・打ち消し（レイヤーが sprite・POI が false）・大きさの合わない画像: 描画 0 回で、1 コマ目（合わない画像は全体）
+  const still = async (extra: Record<string, unknown>, layerAnimation?: unknown) => {
+    await t(page).eval(
+      async (__t, arg) => {
+        const { el } = __t;
+        el.clearMarker();
+        el.removePoiLayer('anim');
+        const r = el.getBoundingClientRect();
+        const c = await el.clientPointToLngLat(r.left + 640, r.top + 400);
+        el.addPoiLayer('anim', { name: 'anim', icon: arg.sheet, ...(arg.layerAnimation ? { iconAnimation: arg.layerAnimation } : {}), pois: [] });
+        el.addMarker({ lnglat: [c.longitude, c.latitude], name: 'still', ...arg.extra }, 'anim');
+        await __t.sleep(600);
+      },
+      { sheet, extra, layerAnimation }
+    );
+    expect((await renders(page, 1000)).total).toBe(0);
+    return t(page).eval(__t => {
+      __t.front().renderSync();
+      const g = __t.grab();
+      let minX = 1e9, maxX = -1, minY = 1e9, maxY = -1;
+      for (let y = 260; y <= 440; y++) for (let x = 540; x <= 740; x++) if (g.data[(y * g.width + x) * 4 + 3] >= 60) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+      const i = (380 * g.width + 640) * 4;
+      return { w: maxX - minX + 1, h: maxY - minY + 1, color: [...g.data.slice(i, i + 3)] };
+    });
+  };
+  const firstFrame = (r: { w: number; h: number; color: number[] }) => {
+    expect(Math.abs(r.w - 20)).toBeLessThanOrEqual(2);
+    expect(Math.abs(r.h - 40)).toBeLessThanOrEqual(2);
+    expect(Math.abs(r.color[0]! - 224)).toBeLessThanOrEqual(8);
+    expect(r.color[1]!).toBeLessThanOrEqual(8);
+  };
+  firstFrame(await still({ iconAnimation: { ...sprite, when: 'selected' } }));
+  firstFrame(await still({ iconAnimation: false }, sprite));
+  const wrong = await still({ iconAnimation: { ...sprite, columns: 4 } });
+  console.log(`[sprite] 大きさの合わない画像: ${JSON.stringify(wrong)}`);
+  expect(Math.abs(wrong.w - 40)).toBeLessThanOrEqual(2);
+  expect(Math.abs(wrong.h - 80)).toBeLessThanOrEqual(2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  firstFrame(await still({ iconAnimation: sprite }));
+  expect(external).toEqual([]);
 });
 
 test('範囲外: 古地図の紙の外の動くピンが背面の地図で動く。hide-outside-pois で出ない', async ({ page }) => {

@@ -61,6 +61,20 @@ function boxIcon(w = 20, h = 40, color = "#e00000"): string {
   return c.toDataURL("image/png");
 }
 
+/** コマを横に columns ずつ並べた画像（コマごとに 1 色の四角）。 */
+const FRAME_COLORS = ["#e00000", "#00a000", "#0000e0", "#e0a000"];
+function sheetIcon(w = 20, h = 40, frames = 4, columns = frames): string {
+  const c = document.createElement("canvas");
+  c.width = w * columns;
+  c.height = h * Math.ceil(frames / columns);
+  const ctx = c.getContext("2d")!;
+  for (let i = 0; i < frames; i++) {
+    ctx.fillStyle = FRAME_COLORS[i % FRAME_COLORS.length]!;
+    ctx.fillRect((i % columns) * w, Math.floor(i / columns) * h, w, h);
+  }
+  return c.toDataURL("image/png");
+}
+
 /** 次の rendercomplete まで待つ（上限つき）。 */
 function renderComplete(limitMs = 20000): Promise<boolean> {
   return new Promise(resolve => {
@@ -288,6 +302,7 @@ const rafLeft = (() => {
 (window as any).__t = {
   el,
   boxIcon,
+  sheetIcon,
   front,
   back,
   display,

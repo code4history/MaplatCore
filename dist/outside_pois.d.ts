@@ -1,5 +1,4 @@
-import { IconAnimationSpec } from './element_contract';
-import { IconAnimationDisplay } from './icon_animation';
+import { IconAnimationDisplay, MarkerAnimation } from './icon_animation';
 /**
  * 背面のピンを紙の上でも押せるようにする透過度の下限（0〜100）。
  * `null`（既定）は「紙が覆っている所では押せない」。数を入れると、背面の地図の透過度が
@@ -47,8 +46,8 @@ export type MarkerClass = {
 export interface MarkerItem {
     data: any;
     icon?: any;
-    /** ピンの動き（機能 icon-animation。いま動かすものだけ。無ければ止まったピン） */
-    animation?: Required<IconAnimationSpec>;
+    /** ピンの動き（機能 icon-animation。無ければ止まったピン。paused はいま動かさないコマ送りの画像） */
+    animation?: MarkerAnimation;
     /** 前面の座標（範囲内の POI） */
     xy?: number[];
     /** メルカトル（範囲外の POI） */
@@ -116,7 +115,7 @@ export declare function replaceMarkers(app: OutsidePoisApp, layers: MarkerLayers
  * 1 件を前面か背面へ足す（公開の setMarker の経路。層は消さない）。
  * 置く層は classifyMarker の結果と outsideMarkerLayer で決める。
  */
-export declare function addMarkerItem(app: OutsidePoisApp, data: any, icon: any, classified: MarkerClass, animation?: Required<IconAnimationSpec>): void;
+export declare function addMarkerItem(app: OutsidePoisApp, data: any, icon: any, classified: MarkerClass, animation?: MarkerAnimation): void;
 /**
  * その画面の点で背面のピンが押せるか。
  * 古地図の紙が覆っている所では押せない（`BACK_PIN_HIT_MIN_TRANSPARENCY` が null のとき）。

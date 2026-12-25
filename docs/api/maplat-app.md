@@ -508,6 +508,7 @@ draws the pin still, as before.
 | `"ripple"` | a ring spreads from the foot of the pin (the pin itself does not move) |
 | `"bounce"` | the pin jumps up 12 px and rests |
 | `{ type, when?, color? }` | `when`: `"always"` (default) or `"selected"` (only while the POI is selected); `color`: ripple ring colour, `#rgb` / `#rrggbb` only (default: the colour of the default pin) |
+| `{ type: "sprite", width, height, frames, columns?, fps?, when? }` | plays the frames laid out in the pin's picture (see [below](#frame-by-frame-pictures-sprite)) |
 | `false` | does not move (cancels the layer's value) |
 
 - **Where it can be written**: a POI, a POI layer (setting file, POI file, `addPoiLayer`,
@@ -521,7 +522,7 @@ draws the pin still, as before.
   is not evaluated otherwise); the POI layer's value still reaches such a POI.
 - **Bad values never throw.** A value that is *absent* is skipped and the next level is read: a
   number, `null`, an empty string, an array, an object without a non-empty string `type`, or a
-  throwing getter. An unknown `type` (`"sprite"`, `"Pulse"`, `{ "type": "nope" }`) is a *value*:
+  throwing getter. An unknown `type` (`"spin"`, `"Pulse"`, `{ "type": "nope" }`) is a *value*:
   it wins over the lower levels and the POI does not move (warned about once per kind). An
   unknown `when` does not move the pin either. An empty string in a layer-reference override is
   absent as well (the data-side value is kept).
@@ -533,7 +534,7 @@ draws the pin still, as before.
   (`prefers-reduced-motion: reduce`); the element is attached and has a size. When any is false
   no `requestAnimationFrame` is requested and the map is not redrawn (0 redraws). While it runs, a
   redraw is asked for only when the step changes (20 steps per second at most).
-- **Reduced motion**: `pulse` and `bounce` are drawn still, `ripple` is drawn as one still ring
+- **Reduced motion**: `pulse` and `bounce` are drawn still, `sprite` on its first frame, `ripple` is drawn as one still ring
   (radius 14 px, opacity 0.6), so the mark stays. A change of the setting is followed at once.
 - **Hit testing, order and selection are unchanged**: the pin is in the same `marker` layer,
   the click hits the image drawn at that moment (the ring is never hit), and a selected pin is
@@ -554,8 +555,42 @@ if (el.supports("icon-animation")) {
 }
 ```
 
-Sprites and animated images (GIF / APNG / WebP) are not part of this version. An animated GIF
-written in `icon` is still drawn as its first frame, as before.
+#### Frame-by-frame pictures (`"sprite"`)
+
+`iconAnimation` can also play a picture that holds the frames side by side. The frames all have the
+same size and run left to right, then top to bottom.
+
+```jsonc
+// flag.png is 256 × 48 px: 8 frames of 32 × 48 px in one row
+{ "name": "Festival", "lnglat": [139.53, 36.24], "icon": "img/flag.png",
+  "iconAnimation": { "type": "sprite", "width": 32, "height": 48, "frames": 8, "fps": 10 } }
+```
+
+| Key | Meaning |
+|---|---|
+| `width`, `height` | size of one frame in image pixels (1–1024). The pin is drawn at this size and the click hits one frame |
+| `frames` | number of frames (1–1000) |
+| `columns` | number of frames in one row (1–1000; default: `frames`, a single row). 12 frames in 3 rows of 4 is `"frames": 12, "columns": 4` |
+| `fps` | frames per second, 0–20 (default 10; a larger number counts as 20, a negative number or anything that is not a number as 10). `0` stays on the first frame |
+| `when` | `"always"` (default) or `"selected"` (the first frame until the POI is selected) |
+
+- The picture must be exactly `columns × width` by (number of rows) `× height` pixels. A picture of any
+  other size is not cut: it is drawn as one ordinary picture, with one warning in the console. So a POI with
+  an ordinary `icon` of its own can sit in a layer that plays a sprite.
+- `selectedIcon` is read with the same frame layout as `icon` (an ordinary picture is drawn as it is). A POI
+  without an `icon` keeps the default pin, which is never cut.
+- The first frame is drawn whenever the pin does not move: under reduced motion, before it is selected with
+  `"when": "selected"`, and with `"fps": 0`. When `false` cancels a sprite of a lower level, `getMarker()`
+  reports that sprite with `fps: 0`, so the pin shows the first frame and not the whole picture.
+- `width`, `height` or `frames` that is missing or not a whole number in the range makes the value unreadable:
+  the pin does not move and the picture is drawn whole (one warning).
+- Only the picture itself is requested. No library is used.
+- MaplatCore-Pro draws with WebGL, so a picture from another origin needs CORS headers there (without them the
+  pin is not drawn; the same is true of ordinary icons). It also lays the frames out again in one texture of up
+  to 4096 × 4096 px: when they do not fit (for example more than 9 frames of 1024 × 1024 px), it warns once and
+  stays on the first frame. MaplatCore has neither limit.
+- Animated images (GIF / APNG / WebP) written in `icon` are drawn still, as before. To move them, lay the
+  frames out in one picture and use `"sprite"`.
 
 ### Provider-declared attributions (MaplatCore only)
 

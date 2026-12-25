@@ -156,7 +156,7 @@ Override semantics:
 - `icon` / `selectedIcon` (non-empty string only) map to `cluster.icon` /
   `cluster.selectedIcon`.
 - `iconAnimation` (`"pulse"` / `"ripple"` / `"bounce"`, `{ type, when?, color? }` or `false`; feature `icon-animation`)
-  maps to `cluster.iconAnimation`. A malformed value (an empty string included) is ignored (the data-side value is kept). See
+  or `{ type: "sprite", width, height, frames, … }` maps to `cluster.iconAnimation`. A malformed value (an empty string included) is ignored (the data-side value is kept). See
   [Animated pins](docs/api/maplat-app.md#animated-pins-feature-icon-animation).
 - Override **wins over** `FeatureCollection.properties` of the same name.
 - Internal cluster keys (`pois` / `id` / `namespaceID` / `__nextId`) cannot be
@@ -493,7 +493,8 @@ See [`docs/api/maplat-app.md`](docs/api/maplat-app.md#text-layers-feature-text-l
 ### Animated pins (`iconAnimation`)
 
 A POI or a POI layer can move its pin without any new image: `"pulse"` (size pulses), `"ripple"`
-(a ring spreads from the foot) or `"bounce"`. Check `supports("icon-animation")` first.
+(a ring spreads from the foot) or `"bounce"`. A picture that holds frames side by side can be played with
+`{ "type": "sprite", "width": 32, "height": 48, "frames": 8 }`. Check `supports("icon-animation")` first.
 
 ```jsonc
 "pois": {

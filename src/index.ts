@@ -60,7 +60,7 @@ import { ViewportOffsetCache, measureViewportOffset } from "./viewport_offset";
 import { AttributionDisplay, displayedAttributionSources, resolveAttributionLang } from "./attribution";
 import { TextLayerDisplay } from "./text_layer";
 import { notTextLayer } from "./text_layer_style";
-import { IconAnimationDisplay } from "./icon_animation";
+import { IconAnimationDisplay, type MarkerAnimation } from "./icon_animation";
 
 import { Coordinate } from "ol/coordinate";
 import BaseEvent from "ol/events/Event";
@@ -114,12 +114,15 @@ function markerIconFor(core: { __selectedMarker?: any }, data: any): any {
 /**
  * POI のピンの動き（機能 icon-animation）。`when: "selected"` は、選んでいる POI だけ動かす。
  * 動かさないときは undefined（止まったピン）。値の決まり方は createIconSet が済ませている。
+ * コマ送りの画像（sprite）は、動かさない間も 1 コマ目を切り出すので、paused を付けて返す。既定のピンはコマに切らない。
  */
-function markerAnimationFor(core: { __selectedMarker?: any }, data: any): Required<IconAnimationSpec> | undefined {
+function markerAnimationFor(core: { __selectedMarker?: any }, data: any): MarkerAnimation | undefined {
   const animation = normalizeIconAnimation(data.iconAnimation);
   if (!animation) return undefined;
-  if (animation.when === "selected" && core.__selectedMarker != data.namespaceID) return undefined;
-  return animation;
+  const waiting = animation.when === "selected" && core.__selectedMarker != data.namespaceID;
+  if (animation.type !== "sprite") return waiting ? undefined : animation;
+  if (!data.icon) return undefined;
+  return { ...animation, paused: waiting || animation.fps === 0 || animation.frames === 1 };
 }
 
 /**
@@ -210,7 +213,7 @@ interface PendingView {
 
 // ライフサイクルの段階の正本は element_contract.ts の LIFECYCLE_PHASES
 // （element_contract.ts は何も import しないので依存は増えない。動くピンの値の読み方 normalizeIconAnimation もここから読む）
-import { normalizeIconAnimation, type IconAnimationSpec, type LifecyclePhaseId, type MapMeta } from "./element_contract";
+import { normalizeIconAnimation, type LifecyclePhaseId, type MapMeta } from "./element_contract";
 
 interface LifecycleContext {
   phaseId: LifecyclePhaseId;
