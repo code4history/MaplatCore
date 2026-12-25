@@ -65,7 +65,14 @@ const register = impl === "core" ? () => import("../src/element") : () => define
 
 window.__conformance = { done: false, implementation: impl, results: [] };
 runLayerAConformanceInPage(
-  { implementation: "core", register, fixture, capabilities: { layout: true }, timeout: 30000 },
+  {
+    implementation: "core",
+    register,
+    fixture,
+    // 実物の Core は文字のレイヤーの描画までで、clickText はまだ出さない（クリックを入れるときに textClick を外す）
+    capabilities: { layout: true, textClick: impl !== "core" },
+    timeout: 30000
+  },
   r => {
     window.__conformance!.results.push(r);
     const li = document.createElement("li");

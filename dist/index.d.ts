@@ -55,6 +55,7 @@ interface Restore {
     transparency?: number;
     hideMarker?: number;
     hideLayer?: string;
+    hideTextLayer?: string;
 }
 export declare class GPSErrorEvent extends BaseEvent {
     detail: string;
@@ -182,6 +183,7 @@ export declare class MaplatApp extends EventTarget implements ElementImplementat
     private __vectorDrawSeq?;
     private __attribution?;
     private __attributionLangOption?;
+    private __textLayer?;
     lastClickEvent: any;
     /** @internal */
     protected __startupLocked: boolean;

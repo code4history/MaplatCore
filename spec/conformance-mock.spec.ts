@@ -76,6 +76,51 @@ runLayerAConformance(
   { describe, it }
 );
 
+// text-layer（文字のレイヤー）を真にした模擬。jsdom で流せる検査を実際に通す。
+// 機能表の Core の列が text-layer を偽にしている間も、口と適合テストは模擬で確かめる。clickText の検査は
+// 実ブラウザの寸法が要るので e2e/wc-conformance.spec.ts の模擬で流す
+runLayerAConformance(
+  {
+    implementation: "core",
+    tagName: "maplat-app-text-mock",
+    register: () => defineMockMaplatApp("maplat-app-text-mock", { features: { "text-layer": true } }),
+    fixture,
+    expectedFeatures: { ...featuresOf("core"), "text-layer": true },
+    timeout: 5000
+  },
+  { describe, it }
+);
+
+describe("模擬の層 A: 文字のレイヤーの隠した状態の保存", () => {
+  it("restoreSession で隠した分を、外している間に見せても、付け直すと保存の値が追いつく", async () => {
+    const keys = ["epoch", "hideTextLayer"];
+    const saved = keys.map(k => [k, localStorage.getItem(k)] as const);
+    try {
+      localStorage.setItem("epoch", `${Math.floor(Date.now() / 1000)}`);
+      localStorage.setItem("hideTextLayer", "x");
+      defineMockMaplatApp("maplat-app-text-session", { features: { "text-layer": true } });
+      const el = document.createElement("maplat-app-text-session") as any;
+      el.setting = SETTING;
+      el.setAttribute("restore-session", "");
+      document.body.appendChild(el);
+      await el.ready;
+      expect(el.state.hideTextLayer).toBe("x");
+      el.remove();
+      el.showTextLayer("x");
+      document.body.appendChild(el);
+      await el.ready;
+      expect(el.state.hideTextLayer).toBe("");
+      expect(localStorage.getItem("hideTextLayer")).toBe("");
+      el.remove();
+    } finally {
+      for (const [k, v] of saved) {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+    }
+  });
+});
+
 describe("模擬の層 A: 公開面以外を持たない", () => {
   it("内部への逃げ道（app・mapObject・from・cacheHash・stateBuffer）を持たず、子の DOM も見えない", async () => {
     defineMockMaplatApp("maplat-app");
@@ -128,6 +173,79 @@ describe("模擬の層 A: 公開面以外を持たない", () => {
     el.setExtraAttributions("page", []);
     el.setExtraAttributions("ui", "not an array");
     expect(getMockExtraAttributions(el)).toEqual({});
+  });
+
+  it("文字のレイヤーの 5 つのメソッドは、text-layer が真の模擬にだけ在る（旧クラスの一覧には出ない）", () => {
+    defineMockMaplatApp("maplat-app-text-on", { features: { "text-layer": true } });
+    const on = document.createElement("maplat-app-text-on") as any;
+    expect(on.supports("text-layer")).toBe(true);
+    for (const name of ["setTextLayer", "removeTextLayer", "showTextLayer", "hideTextLayer", "listTextLayers"]) {
+      expect(typeof on[name], name).toBe("function");
+    }
+    defineMockMaplatApp("maplat-app-text-off", { features: { "text-layer": false } });
+    const off = document.createElement("maplat-app-text-off") as any;
+    expect(off.supports("text-layer")).toBe(false);
+    for (const name of ["setTextLayer", "removeTextLayer", "showTextLayer", "hideTextLayer", "listTextLayers"]) {
+      expect(name in off, name).toBe(false);
+    }
+    // 旧クラスと同じ 46 のメソッドの表には入れない
+    expect(MAPLAT_APP_METHODS).not.toContain("setTextLayer");
+    expect(LAYER_A_FEATURE_METHODS.filter(m => m.feature === "text-layer").map(m => m.method)).toEqual([
+      "setTextLayer",
+      "removeTextLayer",
+      "showTextLayer",
+      "hideTextLayer",
+      "listTextLayers"
+    ]);
+  });
+
+  it("模擬の文字のクリック: 押せる文字は clickText だけ・ピンが先・押せない文字と隠した文字は clickMap", async () => {
+    defineMockMaplatApp("maplat-app-text-click", { features: { "text-layer": true } });
+    const el = document.createElement("maplat-app-text-click") as any;
+    el.setting = SETTING;
+    // jsdom は寸法を持たないので、要素の箱を 480×360 に見せる
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, right: 480, bottom: 360, width: 480, height: 360, x: 0, y: 0, toJSON: () => ({}) });
+    document.body.appendChild(el);
+    await el.ready;
+    const ctl = getMockLayerAController(el)!;
+    const center = ctl.pixelToLngLat(240, 180)!;
+    const log: string[] = [];
+    for (const type of ["clickText", "clickMap", "clickMarker"]) {
+      el.addEventListener(type, (e: CustomEvent) => log.push(type + (type === "clickText" ? `:${e.detail.layer}/${e.detail.id}` : "")));
+    }
+    const place = (clickable: boolean) =>
+      el.setTextLayer("t", { items: [{ id: "x", text: "押す", lnglat: [center.longitude, center.latitude], clickable }] });
+    place(true);
+    ctl.tapAt(240, 180 - 22);
+    expect(log).toEqual(["clickText:t/x"]);
+    // 箱の外（地点の真下・箱の上）は clickMap
+    log.length = 0;
+    ctl.tapAt(240, 180 + 5);
+    ctl.tapAt(240, 180 - 80);
+    expect(log).toEqual(["clickMap", "clickMap"]);
+    // 押せない文字・隠した文字は無いものとして clickMap
+    log.length = 0;
+    place(false);
+    ctl.tapAt(240, 180 - 22);
+    place(true);
+    el.hideTextLayer("t");
+    ctl.tapAt(240, 180 - 22);
+    expect(log).toEqual(["clickMap", "clickMap"]);
+    // 見せると clickText。拡大の範囲の外・ほかの地図に結んだレイヤーは当たらない
+    log.length = 0;
+    el.showTextLayer("t");
+    ctl.tapAt(240, 180 - 22);
+    el.setTextLayer("t", { items: [{ id: "x", text: "押す", lnglat: [center.longitude, center.latitude], clickable: true, minZoom: 30 }] });
+    ctl.tapAt(240, 180 - 22);
+    el.setTextLayer("t", { mapID: "gsi", items: [{ id: "x", text: "押す", lnglat: [center.longitude, center.latitude], clickable: true }] });
+    ctl.tapAt(240, 180 - 22);
+    expect(log).toEqual(["clickText:t/x", "clickMap", "clickMap"]);
+    // ピンに当たれば clickMarker だけ（文字より先）
+    log.length = 0;
+    place(true);
+    el.addMarker({ name: "pin", lnglat: [center.longitude, center.latitude] }, "main");
+    ctl.tapAt(240, 180 - 12);
+    expect(log).toEqual(["clickMarker"]);
   });
 
   it("supports() の答えを切り替えられ、display-mode を真にすると Pro 固有メソッドと modechange が付く", async () => {
@@ -353,7 +471,7 @@ describe("適合テスト群の形", () => {
       fixture
     });
     expect(new Set(cases.map(c => c.group))).toEqual(
-      new Set(["A-形", "A-同期", "A-優先", "A-起動後", "A-メソッド", "A-互換", "A-ベクター", "A-イベント", "A-機能", "A-破棄"])
+      new Set(["A-形", "A-同期", "A-優先", "A-起動後", "A-メソッド", "A-互換", "A-ベクター", "A-イベント", "A-機能", "A-破棄", "A-文字"])
     );
     expect(new Set(cases.map(c => c.name)).size).toBe(cases.length);
     // 件数の下限（#91 の A-ベクター 6 件と、模擬の修正 2 件を含む）。
@@ -366,15 +484,55 @@ describe("適合テスト群の形", () => {
       fixture,
       capabilities: { layout: true }
     });
-    // 既定の箱の寸法と、マーカーのクリック（clickMarker → clickMarkers）
-    expect(withLayout.length).toBe(cases.length + 2);
+    // 既定の箱の寸法と、マーカーのクリック（clickMarker → clickMarkers）と、文字のクリック（clickText）
+    expect(withLayout.length).toBe(cases.length + 3);
+    // clickText の検査は、まだ出さない実装のために省ける
+    const noTextClick = createLayerAConformanceCases({
+      implementation: "core",
+      register: () => undefined,
+      fixture,
+      capabilities: { layout: true, textClick: false }
+    });
+    expect(noTextClick.length).toBe(cases.length + 2);
+  });
+
+  it("light DOM の検査は、text-layer が偽でも真でも流れる（shadowRoot を持つ要素は不合格になる）", async () => {
+    for (const [tag, features] of [
+      ["maplat-app-open-shadow-off", { "text-layer": false }],
+      ["maplat-app-open-shadow-on", { "text-layer": true }]
+    ] as const) {
+      defineMockMaplatApp(tag, { features });
+      // shadowRoot を持つ（light DOM でない）要素にする
+      Object.defineProperty(customElements.get(tag)!.prototype, "shadowRoot", {
+        configurable: true,
+        get() {
+          return document.createElement("div");
+        }
+      });
+      const cases = createLayerAConformanceCases({
+        implementation: "core",
+        tagName: tag,
+        register: () => undefined,
+        fixture,
+        expectedFeatures: { ...featuresOf("core"), ...features },
+        timeout: 5000
+      });
+      const shape = cases.find(c => c.group === "A-形" && c.name.startsWith("light DOM"));
+      expect(shape, tag).toBeDefined();
+      await expect(shape!.run(), tag).rejects.toThrow(/shadowRoot/);
+    }
   });
 
   it("機能つきのメソッドの表（機能が偽の実装は定義しない）。新設メソッドの表には入れない", () => {
     expect([...LAYER_A_FEATURE_METHODS]).toEqual([
       { method: "setDisplayMode", feature: "display-mode" },
       { method: "getDisplayMode", feature: "display-mode" },
-      { method: "setExtraAttributions", feature: "attribution-extras" }
+      { method: "setExtraAttributions", feature: "attribution-extras" },
+      { method: "setTextLayer", feature: "text-layer" },
+      { method: "removeTextLayer", feature: "text-layer" },
+      { method: "showTextLayer", feature: "text-layer" },
+      { method: "hideTextLayer", feature: "text-layer" },
+      { method: "listTextLayers", feature: "text-layer" }
     ]);
     // Pro 固有の分だけの表は変えない（この表を自分のメソッドの一覧と比べる実装を壊さない）
     expect([...LAYER_A_PRO_METHODS]).toEqual([

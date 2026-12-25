@@ -1,7 +1,7 @@
 import { MaplatApp } from './index';
 import { ProviderAttribution } from './attribution';
 import { MaplatAppElementBase, ElementStartupConfig, LayerAImplementation, RuntimeValueResolver } from './element_base';
-import { EnvelopeSpec, LngLat, MapListItem, MaplatAppAttributionExtrasMethods, MaplatAppElement as MaplatAppElementContract, Viewpoint } from './element_contract';
+import { EnvelopeSpec, LngLat, MapListItem, MaplatAppAttributionExtrasMethods, MaplatAppElement as MaplatAppElementContract, MaplatAppTextLayerMethods, TextLayerInfo, TextLayerSpec, Viewpoint } from './element_contract';
 export { MAPLAT_APP_EVENTS, ELEMENT_OWN_EVENTS, MAPLAT_APP_METHODS, ELEMENT_OWN_METHODS, MAPLAT_APP_TAG, ELEMENT_ATTRIBUTES, ELEMENT_PROPERTIES, ELEMENT_STARTUP_KEYS, LAYER_A_PRO_ATTRIBUTES } from './element_contract';
 export type { MaplatAppEventName, MaplatAppMethodName } from './element_contract';
 export type { ProviderAttribution } from './attribution';
@@ -10,7 +10,7 @@ type CoreApp = MaplatApp;
 export type MaplatViewpoint = Viewpoint;
 /** @deprecated 共通の型 MapListItem（@maplat/core/common）を使う。 */
 export type MaplatMapListItem = MapListItem;
-export declare class MaplatAppElement extends MaplatAppElementBase implements MaplatAppElementContract, MaplatAppAttributionExtrasMethods {
+export declare class MaplatAppElement extends MaplatAppElementBase implements MaplatAppElementContract, MaplatAppAttributionExtrasMethods, MaplatAppTextLayerMethods {
     #private;
     /** 実装の種別。有償版は "core-pro"。 */
     readonly implementation: "core";
@@ -47,6 +47,18 @@ export declare class MaplatAppElement extends MaplatAppElementBase implements Ma
      * 地図を作る前に呼んだ分は、作った後に出る。`providerAttributions`・`attributionChanged` は変わらない。
      */
     setExtraAttributions(owner: string, attributions: readonly string[]): void;
+    /**
+     * 文字のレイヤーを足す（機能名 text-layer）。同じ id が在れば中身を丸ごと置き換える（足した順と隠した状態は保つ）。
+     * 地図を作る前に呼んでもよい。入力は信頼できない値として写す（形の合わない文字・上限を超えた分は捨て、
+     * 呼び出し 1 回につき 1 回だけ件数を警告する。呼び手の値は変えない）。
+     */
+    setTextLayer(id: string, layer: TextLayerSpec): void;
+    /** 文字のレイヤーを外す。在れば true。隠した状態の覚えも消す。 */
+    removeTextLayer(id: string): boolean;
+    showTextLayer(id: string): void;
+    hideTextLayer(id: string): void;
+    /** 文字のレイヤーの一覧（足した順）。地図を作る前でも答える。 */
+    listTextLayers(): TextLayerInfo[];
     /** 地図の範囲（枠線・塗り）を描く。空配列で消す。地図を切り替えると今の地図の座標で描き直す。 */
     setEnvelopes(items: EnvelopeSpec[]): void;
     /** 既定のピンの画像（POI にも祖先にも icon が無いマーカーに地図が描く画像。Core の parts/defaultpin*.png）。 */

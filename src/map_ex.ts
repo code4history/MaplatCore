@@ -12,6 +12,7 @@ import { NowMap } from "./source/nowmap";
 import { MapboxLayer } from "./layer_mapbox";
 import { MapLibreLayer } from "./layer_maplibre";
 import { normalizeArg } from "./functions";
+import { TEXT_LAYER_NAME, textFeatureStyle, textRenderOrder } from "./text_layer_style";
 
 // @ts-ignore
 import bluedot from "../parts/bluedot.png";                         // @ts-ignore
@@ -115,6 +116,16 @@ export class MaplatMap extends Map {
       })
     });
     featureLayer.set("name", "feature");
+    // 文字のレイヤー（機能 text-layer）の層。線・面の上、現在地とピンの下。重なる文字は先に並んだものを残して間引く
+    const textLayer = new layerVector({
+      source: new sourceVector({
+        wrapX: false
+      }),
+      declutter: true,
+      renderOrder: textRenderOrder,
+      style: textFeatureStyle
+    });
+    textLayer.set("name", TEXT_LAYER_NAME);
     const envelopeLayer = new layerVector({
       source: new sourceVector({
         wrapX: false
@@ -136,6 +147,7 @@ export class MaplatMap extends Map {
         overlayLayer,
         envelopeLayer,
         featureLayer,
+        textLayer,
         vectorLayer,
         markerLayer
       ],

@@ -16,6 +16,8 @@
 import { MaplatApp, defaultPinIcon, mercToLngLat, type ElementImplementationInternals } from "./index";
 import { ownEntry } from "./own-lookup";
 import type { AttributionDisplay, ProviderAttribution } from "./attribution";
+import type { TextLayerDisplay } from "./text_layer";
+import { TextLayerRegistry, type TextLayerChange } from "./text_layer_registry";
 import {
   MaplatAppElementBase,
   defineMaplatAppElementOnce,
@@ -33,6 +35,9 @@ import {
   type MapListItem,
   type MaplatAppAttributionExtrasMethods,
   type MaplatAppElement as MaplatAppElementContract,
+  type MaplatAppTextLayerMethods,
+  type TextLayerInfo,
+  type TextLayerSpec,
   type Viewpoint
 } from "./element_contract";
 
@@ -78,7 +83,7 @@ function prefersReducedMotion(): boolean {
 
 export class MaplatAppElement
   extends MaplatAppElementBase
-  implements MaplatAppElementContract, MaplatAppAttributionExtrasMethods
+  implements MaplatAppElementContract, MaplatAppAttributionExtrasMethods, MaplatAppTextLayerMethods
 {
   /** 実装の種別。有償版は "core-pro"。 */
   readonly implementation = "core" as const;
@@ -96,6 +101,12 @@ export class MaplatAppElement
   #extraAttributions = new Map<string, string[]>();
   // 互換モード（旧クラス MaplatApp の読み方・警告に合わせる）。appOption.__maplatCompat = true のときだけ
   #compat = false;
+  // 文字のレイヤー（setTextLayer ほか）の登録簿。地図を作る前に足した分も、作り直した後も残る。
+  // 描くのは中身（MaplatApp の __textLayer）で、変わるたびに全体の写しを渡し直す
+  #textLayers = new TextLayerRegistry({
+    label: `<${MAPLAT_APP_TAG}>`,
+    onChange: change => this.#onTextLayersChange(change)
+  });
 
   /**
    * 内部の MaplatApp。
@@ -183,6 +194,58 @@ export class MaplatAppElement
     if (texts.length > 0) this.#extraAttributions.set(key, texts);
     else this.#extraAttributions.delete(key);
     this.#attributionDisplay()?.setExtras(key, texts);
+  }
+
+  /**
+   * 文字のレイヤーを足す（機能名 text-layer）。同じ id が在れば中身を丸ごと置き換える（足した順と隠した状態は保つ）。
+   * 地図を作る前に呼んでもよい。入力は信頼できない値として写す（形の合わない文字・上限を超えた分は捨て、
+   * 呼び出し 1 回につき 1 回だけ件数を警告する。呼び手の値は変えない）。
+   */
+  setTextLayer(id: string, layer: TextLayerSpec): void {
+    this.#textLayers.set(id, layer);
+  }
+
+  /** 文字のレイヤーを外す。在れば true。隠した状態の覚えも消す。 */
+  removeTextLayer(id: string): boolean {
+    return this.#textLayers.remove(id);
+  }
+
+  showTextLayer(id: string): void {
+    this.#textLayers.show(id);
+  }
+
+  hideTextLayer(id: string): void {
+    this.#textLayers.hide(id);
+  }
+
+  /** 文字のレイヤーの一覧（足した順）。地図を作る前でも答える。 */
+  listTextLayers(): TextLayerInfo[] {
+    return this.#textLayers.list();
+  }
+
+  /** 登録簿の変化を、描く側と状態へ渡す。 */
+  #onTextLayersChange(change: TextLayerChange): void {
+    this.#pushTextLayers();
+    if (change.hidden) this.#pushTextState();
+  }
+
+  /** 今の中身の文字の描画（地図の準備の前・破棄の後は undefined）。 */
+  #textDisplay(): TextLayerDisplay | undefined {
+    // MaplatApp の prototype は公開面として固定しているので、メソッドを足さず内部の描画を直接読む
+    // （内部の名前が変わったら spec/element-real-core.spec.ts の試験が落ちる）
+    const impl = this.currentImplementation() as { __textLayer?: TextLayerDisplay } | null;
+    return impl?.__textLayer;
+  }
+
+  #pushTextLayers(): void {
+    this.#textDisplay()?.setLayers(this.#textLayers.layers, this.#textLayers.hiddenIds());
+  }
+
+  /** 隠している id の集まりを状態（state.hideTextLayer・restoreSession の localStorage）へ出す。 */
+  #pushTextState(): void {
+    const impl = this.currentImplementation();
+    if (!impl || !this.isImplementationReady()) return;
+    impl.requestUpdateState({ hideTextLayer: this.#textLayers.hiddenValue() });
   }
 
   /** 地図の範囲（枠線・塗り）を描く。空配列で消す。地図を切り替えると今の地図の座標で描き直す。 */
@@ -285,6 +348,11 @@ export class MaplatAppElement
     // 地図を作る前・作り直す前に足された帰属表記を、新しい表示へ渡す
     const display = this.#attributionDisplay();
     if (display) this.#extraAttributions.forEach((texts, owner) => display.setExtras(owner, texts));
+    // 文字のレイヤー: 起動時の復元の値を、隠す集まりの初めの値にする（最初の 1 回だけ。作り直した後は、集まりが
+    // 今の状態を持っている）。レイヤーと隠した状態を、新しい中身へ渡し直す
+    this.#textLayers.seed((impl as unknown as CoreApp).initialRestore?.hideTextLayer);
+    this.#pushTextLayers();
+    if (this.#textLayers.hasHiddenState) this.#pushTextState();
   }
 
   protected onImplementationDetached(_impl: LayerAImplementation): void {

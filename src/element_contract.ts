@@ -60,6 +60,17 @@ export const LAYER_A_PRO_EVENTS = [
   { event: "viewchange", feature: "display-mode" }
 ] as const;
 
+/**
+ * 機能つきのイベントの全部（Pro 固有のものを含む）。対応する機能が supports() で偽の実装は出さない。
+ * LAYER_A_PRO_EVENTS は Pro 固有の分だけの表のまま（中身を変えない。この表を自分のイベントの一覧と
+ * 比べている実装を壊さないため）。
+ */
+export const LAYER_A_FEATURE_EVENTS = [
+  ...LAYER_A_PRO_EVENTS,
+  // 文字のレイヤーの文字（clickable なもの）を押した
+  { event: "clickText", feature: "text-layer" }
+] as const;
+
 /** ライフサイクルの段階（旧と同順）。 */
 export const LIFECYCLE_PHASES = [
   "setting-loaded",
@@ -155,7 +166,13 @@ export const LAYER_A_PRO_METHODS = [
  */
 export const LAYER_A_FEATURE_METHODS = [
   ...LAYER_A_PRO_METHODS,
-  { method: "setExtraAttributions", feature: "attribution-extras" }
+  { method: "setExtraAttributions", feature: "attribution-extras" },
+  // 地図の上に文字だけを置く口（文字のレイヤー）
+  { method: "setTextLayer", feature: "text-layer" },
+  { method: "removeTextLayer", feature: "text-layer" },
+  { method: "showTextLayer", feature: "text-layer" },
+  { method: "hideTextLayer", feature: "text-layer" },
+  { method: "listTextLayers", feature: "text-layer" }
 ] as const;
 export type LayerAFeatureMethodName = (typeof LAYER_A_FEATURE_METHODS)[number]["method"];
 
@@ -187,7 +204,9 @@ export const LAYER_A_FEATURES: Readonly<Record<string, Readonly<Record<LayerAImp
   "pointer-move": { core: true, "core-pro": true },
   envelopes: { core: true, "core-pro": true },
   // 地図の帰属表記の欄へ、地図のもの以外の表記を足せる（setExtraAttributions）
-  "attribution-extras": { core: true, "core-pro": true }
+  "attribution-extras": { core: true, "core-pro": true },
+  // 地図の上に文字だけを置く口（setTextLayer ほか 5 つのメソッド・clickText・state.hideTextLayer）
+  "text-layer": { core: true, "core-pro": false }
 };
 export const LAYER_A_FEATURE_NAMES = Object.keys(LAYER_A_FEATURES);
 
@@ -554,6 +573,8 @@ export interface Restore {
   transparency?: number;
   hideMarker?: number;
   hideLayer?: string;
+  /** 隠している文字のレイヤーの id を「,」でつないだもの（機能 text-layer。空の文字列は「何も隠していない」） */
+  hideTextLayer?: string;
   [extension: string]: unknown;
 }
 /** updateState の detail と state プロパティ。 */
@@ -719,6 +740,7 @@ export interface MaplatAppEventDetailMap {
   moveEnd: Viewpoint | null;
   modechange: { mode: DisplayMode };
   viewchange: { viewState: unknown };
+  clickText: TextClickDetail;
 }
 export type MaplatAppEvent<K extends keyof MaplatAppEventDetailMap> = CustomEvent<MaplatAppEventDetailMap[K]>;
 
@@ -883,6 +905,465 @@ export interface MaplatAppElement
     MaplatAppElementState,
     MaplatAppDelegatedMethods,
     MaplatAppOwnMethods {}
+
+// ---------------------------------------------------------------------------
+// 文字のレイヤー（機能名 text-layer。地図の上に文字だけを置く口）
+// ---------------------------------------------------------------------------
+
+/** 文字のレイヤーの文字 1 件。 */
+export interface TextLayerItem {
+  /**
+   * レイヤーの中で一意の文字列（1〜200 字）。clickText の detail に載る。有限の数は文字列にして受ける。
+   * 省くと並びの番号の文字列（"0"・"1"…）。形の合わない id・レイヤーの中で先のものと重なる id の文字は捨てる（警告する）。
+   */
+  id?: string;
+  /** 描く文字（1 つの文字列。"\n" で改行。HTML ではなく文字として描く） */
+  text: string;
+  /** 経緯度（[経度, 緯度]） */
+  lnglat?: [number, number];
+  /** 古地図の画像の座標（両方があれば lnglat より強い。レイヤーに mapID が要る） */
+  x?: number;
+  y?: number;
+  /** 見える拡大（mercZoom。両端を含む）。レイヤーの範囲をさらに絞る */
+  minZoom?: number;
+  maxZoom?: number;
+  /** 押せるか（既定 false。false の文字は地図のクリックを遮らない） */
+  clickable?: boolean;
+}
+
+/** 文字のレイヤー 1 つ（setTextLayer に渡す）。 */
+export interface TextLayerSpec {
+  items: readonly TextLayerItem[];
+  /** 指すと、その地図を表示しているときだけ描く（x・y の文字には必須） */
+  mapID?: string;
+  /** 最初に足すときに隠すか（置き換えのときは読まない） */
+  hide?: boolean;
+  minZoom?: number;
+  maxZoom?: number;
+  /** 文字の色（#rgb・#rrggbb。既定 #2a2a2a） */
+  color?: string;
+  /** 文字の大きさ（CSS の px。10〜32。既定 14） */
+  size?: number;
+  /**
+   * 文字の言語（BCP 47）。書体の並びを選ぶのに使う（日・中・韓で字形が変わるため）。
+   * 省くと日本語の並び。形の合わない値は、読める先頭の部分（"zh-Hans"・"en" など）だけで選び、
+   * 読めなければ「その他」の並びにする（日本語の並びへは落とさない）。
+   */
+  lang?: string;
+}
+
+/** listTextLayers の要素。 */
+export interface TextLayerInfo {
+  id: string;
+  hide: boolean;
+  mapID?: string;
+  /** 受け取った文字の件数（形の合わないものを捨てた後） */
+  count: number;
+}
+
+/** clickText の detail。 */
+export interface TextClickDetail {
+  /** 文字のレイヤーの id */
+  layer: string;
+  /** 文字の id */
+  id: string;
+}
+
+/**
+ * 文字のレイヤーのメソッド。supports("text-layer") が真の実装だけが持つ
+ * （偽の実装は要素に定義しない。呼ぶ前に supports() を見る）。
+ * 旧クラス MaplatApp にはメソッドもイベントも足さない（層 A の要素だけの口）。
+ */
+export interface MaplatAppTextLayerMethods {
+  /** 足す。同じ id が在れば丸ごと置き換える（隠した状態は保つ）。地図を作る前に呼んでもよい */
+  setTextLayer(id: string, layer: TextLayerSpec): void;
+  /** 外す。在れば true。隠した状態の覚えも消す */
+  removeTextLayer(id: string): boolean;
+  showTextLayer(id: string): void;
+  hideTextLayer(id: string): void;
+  /** 足した順。地図を作る前でも答える */
+  listTextLayers(): TextLayerInfo[];
+}
+
+/** 文字のレイヤーの id（POI のレイヤーの id とは別の名前空間）。 */
+export const TEXT_LAYER_ID_PATTERN = /^[A-Za-z0-9_:.-]{1,64}$/;
+
+/** 文字のレイヤーの上限。超えた分は捨てて警告する。 */
+export const TEXT_LAYER_LIMITS = Object.freeze({
+  /** レイヤーの数 */
+  layers: 64,
+  /** 1 レイヤーの文字の件数 */
+  itemsPerLayer: 5000,
+  /** 全レイヤーの文字の件数 */
+  items: 10000,
+  /** 1 件の文字数（コードポイント） */
+  textLength: 200,
+  /** 1 件の行数（"\n" で区切る） */
+  textLines: 8,
+  /** 隠している id の集まりの件数（state.hideTextLayer・restore.hideTextLayer・hideTextLayer()）。超えた分は捨てて 1 回だけ警告する。先に隠したものを残す */
+  hiddenIds: 256
+});
+
+/**
+ * 拡大の範囲（minZoom・maxZoom）を両端を含めて比べるための許し（mercZoom は計算の丸めでずれるため）。
+ * Core も模擬も、範囲の比べは textLayerZoomInRange を使う。
+ */
+export const TEXT_LAYER_ZOOM_EPSILON = 1e-6;
+
+/** 拡大 zoom が範囲に入るか（両端を含む。範囲を持たない側は常に真）。 */
+export function textLayerZoomInRange(
+  range: { minZoom?: number; maxZoom?: number },
+  zoom: number
+): boolean {
+  return (
+    (range.minZoom === undefined || zoom >= range.minZoom - TEXT_LAYER_ZOOM_EPSILON) &&
+    (range.maxZoom === undefined || zoom <= range.maxZoom + TEXT_LAYER_ZOOM_EPSILON)
+  );
+}
+
+/** 文字の色・大きさの既定と範囲。 */
+export const TEXT_LAYER_DEFAULTS = Object.freeze({
+  color: "#2a2a2a",
+  size: 14,
+  sizeMin: 10,
+  sizeMax: 32
+});
+
+/**
+ * 文字の見た目の取り決め。実装（OpenLayers 版の Core・有償版）が同じ見た目に揃えるための定数で、
+ * 値は版で変わりうる（実装は版ごとにこの表を読む。画素までの一致は求めない）。
+ *
+ * 下地は文字の外接の箱に左右 paddingX・上下 paddingY を足した矩形。箱の下端の中央が、地点の anchorGap
+ * 上に来る。地点の dotCenterOffset 上に半径 dotRadius の点（文字の色・縁 dotStrokeColor・縁の幅 dotStrokeWidth）。
+ * 複数行は "\n" で分け、中央ぞろえ。文字は画面に水平のまま（地図を回しても回らない）。
+ */
+export const TEXT_LAYER_STYLE = Object.freeze({
+  fontWeight: 600,
+  strokeColor: "#ffffff",
+  strokeWidth: 3.5,
+  strokeLineJoin: "round" as const,
+  plateColor: "#ffffff",
+  plateOpacity: 0.8,
+  paddingX: 5,
+  paddingY: 7,
+  anchorGap: 10,
+  dotRadius: 3,
+  dotStrokeColor: "#ffffff",
+  dotStrokeWidth: 1.5,
+  dotCenterOffset: 4,
+  textAlign: "center" as const
+});
+
+/** 日本語の書体の並び（言語が分からないときの並びでもある）。端末にある書体だけを使い、取りに行かない。 */
+const TEXT_FONT_JA =
+  "'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif";
+
+/** 言語ごとの書体の並び（日・簡体・繁体・韓・その他）。 */
+export const TEXT_LAYER_FONT_STACKS = Object.freeze({
+  ja: TEXT_FONT_JA,
+  // 簡体字・繁体字・ハングルは、日本の字形にならないよう、その言語の書体を先に置く
+  "zh-hans":
+    "'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','SimHei',sans-serif",
+  "zh-hant": "'PingFang TC','Noto Sans CJK TC','Source Han Sans TC','Microsoft JhengHei',sans-serif",
+  ko: "'Apple SD Gothic Neo','Noto Sans CJK KR','Source Han Sans K','Malgun Gothic',sans-serif",
+  // 欧文・その他は、システムの書体を先にし、漢字が混ざったときだけ日本語の書体へ落とす
+  other:
+    "system-ui,'Helvetica Neue','Segoe UI','Noto Sans',Arial,'Hiragino Sans','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif"
+});
+
+const TEXT_LANG_PREFIX = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}(?![A-Za-z0-9])/;
+const TEXT_LANG_READ_MAX = 64;
+
+/**
+ * 言語（BCP 47）の読める先頭の部分（"zh-Hans"・"en" など）。読めなければ "und"（その他の並びになる）。
+ * lang を省いた（undefined）ときだけ undefined を返す（日本語の並びになる）。
+ */
+export function normalizeTextLayerLang(raw: unknown): string | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== "string") return "und";
+  const m = TEXT_LANG_PREFIX.exec(raw.slice(0, TEXT_LANG_READ_MAX).trim());
+  return m ? m[0] : "und";
+}
+
+/**
+ * 言語（BCP 47）から書体の並びを選ぶ。lang を省いたときだけ日本語の並び。
+ * 形の合わない lang は、読める先頭の部分だけで選び、読めなければ「その他」の並び。
+ */
+export function textLayerFontStack(lang?: string): string {
+  const read = normalizeTextLayerLang(lang);
+  const tag = (read ?? "").toLowerCase();
+  if (tag === "" || tag === "ja" || tag.startsWith("ja-")) return TEXT_LAYER_FONT_STACKS.ja;
+  if (tag === "ko" || tag.startsWith("ko-")) return TEXT_LAYER_FONT_STACKS.ko;
+  if (tag === "zh" || tag.startsWith("zh-")) {
+    return /^zh-(?:hant|tw|hk|mo)\b/.test(tag) ? TEXT_LAYER_FONT_STACKS["zh-hant"] : TEXT_LAYER_FONT_STACKS["zh-hans"];
+  }
+  return TEXT_LAYER_FONT_STACKS.other;
+}
+
+/** CSS の font の値（太さ・大きさ・言語ごとの書体の並び）。 */
+export function textLayerFont(size: number, lang?: string): string {
+  return `${TEXT_LAYER_STYLE.fontWeight} ${size}px ${textLayerFontStack(lang)}`;
+}
+
+/** 形を確かめて写した文字 1 件（呼び手の値とは別のもの。凍結している）。 */
+export interface NormalizedTextItem {
+  readonly id: string;
+  /** 描く文字（"\n" 改行。上限で切った後） */
+  readonly text: string;
+  readonly lnglat?: readonly [number, number];
+  readonly x?: number;
+  readonly y?: number;
+  readonly minZoom?: number;
+  readonly maxZoom?: number;
+  readonly clickable: boolean;
+}
+
+/** 形を確かめて写した文字のレイヤー（呼び手の値とは別のもの。凍結している）。 */
+export interface NormalizedTextLayer {
+  readonly id: string;
+  readonly mapID?: string;
+  readonly minZoom?: number;
+  readonly maxZoom?: number;
+  readonly color: string;
+  readonly size: number;
+  readonly lang?: string;
+  readonly items: readonly NormalizedTextItem[];
+}
+
+/** normalizeTextLayerSpec が捨てた・切ったものの数。 */
+export interface TextLayerNormalizeReport {
+  /** 形の合わない文字（文字が空・座標が有限の数でない・x・y なのに mapID が無い・id の形が合わない 等） */
+  malformed: number;
+  /** レイヤーの中で、先の文字と id が重なって捨てた文字 */
+  duplicated: number;
+  /** 上限（1 レイヤー・全体）を超えて捨てた文字 */
+  overLimit: number;
+  /** 文字数・行数の上限で切った文字 */
+  truncated: number;
+}
+
+const TEXT_COLOR_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const TEXT_ITEM_ID_MAX = 200;
+/** 切る前に読む文字の長さ（上限の数倍。それより後ろは切るので読まない）。 */
+const TEXT_READ_MAX = TEXT_LAYER_LIMITS.textLength * 4;
+const TEXT_MAP_ID_MAX = 256;
+
+/** 文字のレイヤーの id として使えるか（POI のレイヤーの id とは別の名前空間）。 */
+export function isTextLayerId(value: unknown): value is string {
+  return typeof value === "string" && TEXT_LAYER_ID_PATTERN.test(value);
+}
+
+/** 信頼できない値の読み取り（getter が投げても例外にしない）。 */
+function textGet(source: unknown, key: string): unknown {
+  try {
+    return (source as Record<string, unknown>)[key];
+  } catch (_e) {
+    return undefined;
+  }
+}
+
+const textFinite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** 文字（"\r\n"・"\r" は "\n" に）を上限で切る。切ったら truncated を true にする。 */
+function clipText(raw: string): { text: string; truncated: boolean } {
+  let truncated = false;
+  // 極端に長い文字は、行・コードポイントに分ける前に上限の数倍で切る（切った分は後で切る分より先に落ちる）
+  let text = raw;
+  if (text.length > TEXT_READ_MAX) {
+    text = text.slice(0, TEXT_READ_MAX);
+    truncated = true;
+  }
+  if (text.indexOf("\r") >= 0) text = text.replace(/\r\n?/g, "\n");
+  if (text.indexOf("\n") >= 0) {
+    const lines = text.split("\n");
+    if (lines.length > TEXT_LAYER_LIMITS.textLines) {
+      text = lines.slice(0, TEXT_LAYER_LIMITS.textLines).join("\n");
+      truncated = true;
+    }
+  }
+  if (text.length > TEXT_LAYER_LIMITS.textLength) {
+    const chars = Array.from(text);
+    if (chars.length > TEXT_LAYER_LIMITS.textLength) {
+      text = chars.slice(0, TEXT_LAYER_LIMITS.textLength).join("");
+      truncated = true;
+    }
+  }
+  return { text, truncated };
+}
+
+/**
+ * setTextLayer の引数を、信頼できない入力として写す（呼び手の値は変えず、凍結した値でも例外にしない）。
+ * 形の合わない文字（文字が空・座標が有限の数でない・x・y なのに mapID が無い）は捨て、上限を超えた分と、
+ * 文字数・行数の上限で切った分は数に入れて report に返す（警告は呼び手が 1 回にまとめる）。
+ * `itemsLeft` は、ほかのレイヤーの分を引いた、このレイヤーに残せる全体の件数。
+ * `raw` が（配列でない）オブジェクトでなければ null。
+ */
+export function normalizeTextLayerSpec(
+  id: string,
+  raw: unknown,
+  itemsLeft: number = TEXT_LAYER_LIMITS.items
+): { layer: NormalizedTextLayer; hide: boolean; report: TextLayerNormalizeReport } | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const report: TextLayerNormalizeReport = { malformed: 0, duplicated: 0, overLimit: 0, truncated: 0 };
+  const usedIds = new Set<string>();
+  const mapIDRaw = textGet(raw, "mapID");
+  const mapID =
+    typeof mapIDRaw === "string" && mapIDRaw !== "" && mapIDRaw.length <= TEXT_MAP_ID_MAX ? mapIDRaw : undefined;
+  const colorRaw = textGet(raw, "color");
+  const color = typeof colorRaw === "string" && TEXT_COLOR_PATTERN.test(colorRaw) ? colorRaw : TEXT_LAYER_DEFAULTS.color;
+  const sizeRaw = textGet(raw, "size");
+  const size = textFinite(sizeRaw)
+    ? Math.min(TEXT_LAYER_DEFAULTS.sizeMax, Math.max(TEXT_LAYER_DEFAULTS.sizeMin, sizeRaw))
+    : TEXT_LAYER_DEFAULTS.size;
+  const langRaw = textGet(raw, "lang");
+  const lang = normalizeTextLayerLang(langRaw);
+  const minZoom = textGet(raw, "minZoom");
+  const maxZoom = textGet(raw, "maxZoom");
+
+  const limit = Math.max(0, Math.min(TEXT_LAYER_LIMITS.itemsPerLayer, Math.floor(itemsLeft)));
+  const rawItems = textGet(raw, "items");
+  const items: NormalizedTextItem[] = [];
+  if (Array.isArray(rawItems)) {
+    const total = rawItems.length;
+    for (let index = 0; index < total; index++) {
+      if (items.length >= limit) {
+        report.overLimit += total - index;
+        break;
+      }
+      const item = normalizeTextItem(rawItems[index], index, mapID !== undefined, report);
+      if (!item) continue;
+      if (usedIds.has(item.id)) {
+        report.duplicated++;
+        continue;
+      }
+      usedIds.add(item.id);
+      items.push(item);
+    }
+  }
+  const layer: NormalizedTextLayer = Object.freeze({
+    id,
+    ...(mapID !== undefined ? { mapID } : {}),
+    ...(textFinite(minZoom) ? { minZoom } : {}),
+    ...(textFinite(maxZoom) ? { maxZoom } : {}),
+    color,
+    size,
+    ...(lang !== undefined ? { lang } : {}),
+    items: Object.freeze(items)
+  });
+  return { layer, hide: textGet(raw, "hide") === true, report };
+}
+
+function normalizeTextItem(
+  raw: unknown,
+  index: number,
+  hasMapID: boolean,
+  report: TextLayerNormalizeReport
+): NormalizedTextItem | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    report.malformed++;
+    return null;
+  }
+  const textRaw = textGet(raw, "text");
+  if (typeof textRaw !== "string" || textRaw.trim() === "") {
+    report.malformed++;
+    return null;
+  }
+  // x・y は両方が有限の数のときだけ。両方があれば lnglat より強い（レイヤーに mapID が要る）
+  const x = textGet(raw, "x");
+  const y = textGet(raw, "y");
+  const hasXY = textFinite(x) && textFinite(y);
+  if (hasXY && !hasMapID) {
+    report.malformed++;
+    return null;
+  }
+  const ll = textGet(raw, "lnglat");
+  const lnglat =
+    Array.isArray(ll) && ll.length === 2 && textFinite(ll[0]) && textFinite(ll[1])
+      ? (Object.freeze([ll[0], ll[1]]) as readonly [number, number])
+      : undefined;
+  if (!hasXY && !lnglat) {
+    report.malformed++;
+    return null;
+  }
+  // id: 1〜200 字の文字列（有限の数は文字列にして受ける）。省いたら並びの番号。形が合わなければ捨てる
+  const idRaw = textGet(raw, "id");
+  let id: string;
+  if (idRaw === undefined) id = String(index);
+  else if (typeof idRaw === "string" && idRaw !== "" && idRaw.length <= TEXT_ITEM_ID_MAX) id = idRaw;
+  else if (textFinite(idRaw) && String(idRaw).length <= TEXT_ITEM_ID_MAX) id = String(idRaw);
+  else {
+    report.malformed++;
+    return null;
+  }
+  const { text, truncated } = clipText(textRaw);
+  if (truncated) report.truncated++;
+  const minZoom = textGet(raw, "minZoom");
+  const maxZoom = textGet(raw, "maxZoom");
+  return Object.freeze({
+    id,
+    text,
+    ...(lnglat ? { lnglat } : {}),
+    ...(hasXY ? { x, y } : {}),
+    ...(textFinite(minZoom) ? { minZoom } : {}),
+    ...(textFinite(maxZoom) ? { maxZoom } : {}),
+    clickable: textGet(raw, "clickable") === true
+  });
+}
+
+/** 隠した id の読み取りの結果。dropped: 上限（件数・長さ）で読まずに捨てた分が在る。 */
+export interface HiddenTextLayersParsed {
+  ids: string[];
+  dropped: boolean;
+}
+
+/**
+ * state.hideTextLayer・restore.hideTextLayer の値（「,」でつないだ id）を読む。合わない id・重複は除く。
+ * 件数は max（既定 TEXT_LAYER_LIMITS.hiddenIds）まで（先のものを残す）。長い文字列は、読む前に
+ * 上限の件数が入る長さで切る（件数に比例する時間で済ませるため）。
+ */
+export function readHiddenTextLayers(value: unknown, max: number = TEXT_LAYER_LIMITS.hiddenIds): HiddenTextLayersParsed {
+  const out: string[] = [];
+  if (typeof value !== "string" || value === "") return { ids: out, dropped: false };
+  // 1 つの id は最長 64 字・区切り 1 字。空白の余裕を見て倍まで読む
+  const readMax = max * 2 * 65;
+  let dropped = false;
+  let text = value;
+  if (text.length > readMax) {
+    // 途中で切れた最後の id は読まない
+    text = text.slice(0, readMax);
+    const cut = text.lastIndexOf(",");
+    text = cut >= 0 ? text.slice(0, cut) : "";
+    dropped = true;
+  }
+  const seen = new Set<string>();
+  for (const part of text.split(",")) {
+    const id = part.trim();
+    if (!isTextLayerId(id) || seen.has(id)) continue;
+    if (out.length >= max) {
+      dropped = true;
+      break;
+    }
+    seen.add(id);
+    out.push(id);
+  }
+  return { ids: out, dropped };
+}
+
+/** readHiddenTextLayers の id の並びだけ。 */
+export function parseHiddenTextLayers(value: unknown, max: number = TEXT_LAYER_LIMITS.hiddenIds): string[] {
+  return readHiddenTextLayers(value, max).ids;
+}
+
+/** 隠している id の集まりを state.hideTextLayer の値（「,」でつないだ文字列。空なら ""）にする。 */
+export function formatHiddenTextLayers(ids: Iterable<string>): string {
+  return [...ids].join(",");
+}
+
+/** clickText の detail の形。 */
+export function isTextClickDetail(v: unknown): v is TextClickDetail {
+  const o = v as TextClickDetail | null;
+  return !!o && typeof o === "object" && typeof o.layer === "string" && typeof o.id === "string";
+}
 
 // ---------------------------------------------------------------------------
 // 層 B の公開面
