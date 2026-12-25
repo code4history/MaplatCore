@@ -999,9 +999,8 @@ export type IconAnimationValue = IconAnimationType | IconAnimationSpec | false;
 /**
  * 動きの取り決め。実装（OpenLayers 版の Core・有償版）が同じ動きに揃えるための定数で、値は版で変わりうる
  * （実装は版ごとにこの表を読む。画素までの一致は求めない）。時刻は stepMs ごとに丸めた「段」で扱う。
- */
-/**
- * 動きの取り決め（stepMs: 1 段の長さ ms＝1 秒 20 段）。pulse: 大きさが脈打つ（錨を軸に maxScale 倍）。
+ *
+ * stepMs: 1 段の長さ ms（1 秒 20 段）。pulse: 大きさが脈打つ（錨を軸に maxScale 倍）。
  * bounce: 上へ跳ねて休む（周期の前半だけ動く）。ripple: 足元から輪が広がる（半径・太さは画面の px。
  * casingColor・casingWidth: 色の線の下に同じ不透明度で描く縁取り。still: 動きを減らす設定のとき残す止まった輪）。
  */

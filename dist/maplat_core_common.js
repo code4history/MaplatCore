@@ -2293,9 +2293,9 @@ const yA = "maplat-app", fi = "maplat-ui", YC = [
   // 地図の帰属表記の欄へ、地図のもの以外の表記を足せる（setExtraAttributions）
   "attribution-extras": { core: !0, "core-pro": !0 },
   // 地図の上に文字だけを置く口（setTextLayer ほか 5 つのメソッド・clickText・state.hideTextLayer）
-  "text-layer": { core: !0, "core-pro": !1 },
+  "text-layer": { core: !0, "core-pro": !0 },
   // POI・POI のレイヤーの iconAnimation（pulse・ripple・bounce）。メソッド・イベント・状態は足さない
-  "icon-animation": { core: !0, "core-pro": !1 }
+  "icon-animation": { core: !0, "core-pro": !0 }
 }, br = Object.keys(ut);
 function hi(A) {
   const g = {};

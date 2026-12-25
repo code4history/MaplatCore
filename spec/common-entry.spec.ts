@@ -418,8 +418,8 @@ describe("@maplat/core/common の公開物", () => {
       "icon-animation": true
     });
     expect(common.featuresOf("core-pro")["attribution-extras"]).toBe(true);
-    expect(common.featuresOf("core-pro")["text-layer"]).toBe(false);
-    expect(common.featuresOf("core-pro")["icon-animation"]).toBe(false);
+    expect(common.featuresOf("core-pro")["text-layer"]).toBe(true);
+    expect(common.featuresOf("core-pro")["icon-animation"]).toBe(true);
     expect(common.LAYER_A_FEATURE_METHODS.map(d => d.method)).toEqual([
       "setDisplayMode",
       "getDisplayMode",

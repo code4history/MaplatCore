@@ -327,7 +327,7 @@ before calling.
 |---|---|---|---|
 | `setDisplayMode`, `getDisplayMode` | `display-mode` | no | yes |
 | `setExtraAttributions` | `attribution-extras` | yes | yes |
-| `setTextLayer`, `removeTextLayer`, `showTextLayer`, `hideTextLayer`, `listTextLayers` | `text-layer` | yes | no |
+| `setTextLayer`, `removeTextLayer`, `showTextLayer`, `hideTextLayer`, `listTextLayers` | `text-layer` | yes | yes |
 
 - `setExtraAttributions(owner: string, attributions: readonly string[]): void` (feature `attribution-extras`)
   - Adds attributions other than the maps' own (for example those of a
@@ -402,7 +402,8 @@ event.
   - Position uses the same rule as POIs: inside the foreground map's paper it goes
     on the foreground map; outside it goes on the background map (or on the
     foreground when that is a mercator map), and `hide-outside-pois` hides those.
-    `x`/`y` outside the paper are not drawn.
+    `x`/`y` outside the paper are not drawn. An implementation without outside POIs (the
+    commercial edition) does not draw texts outside the paper.
   - Overlapping texts are always thinned: a text added earlier wins (earlier layer,
     then earlier in `items`). The box is the plate (see below). Pins are not part of
     this. Texts stay horizontal when the map rotates, and sit above lines/polygons
@@ -480,8 +481,8 @@ event.
 
 A POI and a POI layer take one more key, `iconAnimation`. The pin keeps its image; Maplat
 moves it. There is no new method, event, state key or attribute, and the `MaplatApp` class
-gets nothing. Check `supports("icon-animation")` (`true` on MaplatCore, `false` on
-MaplatCore-Pro for now). An implementation without the feature does not read the key and
+gets nothing. Check `supports("icon-animation")` (`true` on both MaplatCore and
+MaplatCore-Pro). An implementation without the feature does not read the key and
 draws the pin still, as before.
 
 ```jsonc
