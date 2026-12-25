@@ -64,6 +64,7 @@ describe("@maplat/core/common の入口が OpenLayers 等を引き込まない",
       "src/element_base.ts",
       "src/element_contract.ts",
       "src/functions.ts",
+      "src/icon_animation_clock.ts",
       "src/iiif/image.ts",
       "src/iiif/manifest.ts",
       "src/iiif/section.ts",
@@ -413,10 +414,12 @@ describe("@maplat/core/common の公開物", () => {
       "pointer-move": true,
       envelopes: true,
       "attribution-extras": true,
-      "text-layer": true
+      "text-layer": true,
+      "icon-animation": true
     });
     expect(common.featuresOf("core-pro")["attribution-extras"]).toBe(true);
     expect(common.featuresOf("core-pro")["text-layer"]).toBe(false);
+    expect(common.featuresOf("core-pro")["icon-animation"]).toBe(false);
     expect(common.LAYER_A_FEATURE_METHODS.map(d => d.method)).toEqual([
       "setDisplayMode",
       "getDisplayMode",

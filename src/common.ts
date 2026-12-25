@@ -90,6 +90,19 @@ export {
 // 依存は element_contract だけ（描画の部品を引き込まない）
 export { TextLayerRegistry } from "./text_layer_registry";
 export type { TextLayerChange, TextLayerRegistryOptions } from "./text_layer_registry";
+// アニメーションする POI のピン（機能 icon-animation）の、動きの取り決めと、動かしてよいかを決める時計。
+// 時計は止める条件を 1 か所に置くためのもの（Core も有償版も同じものを使う）。依存は element_contract だけ
+export {
+  ICON_ANIMATION,
+  isIconAnimationValue,
+  normalizeIconAnimation,
+  resolveIconAnimation,
+  iconAnimationStep,
+  iconAnimationPose
+} from "./element_contract";
+export type { IconAnimationType, IconAnimationSpec, IconAnimationValue, IconAnimationPose } from "./element_contract";
+export { IconAnimationClock, prefersReducedMotion } from "./icon_animation_clock";
+export type { IconAnimationClockOptions } from "./icon_animation_clock";
 export type {
   MaplatAppEventName,
   ElementOwnEventName,

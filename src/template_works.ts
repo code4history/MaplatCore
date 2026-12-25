@@ -1,6 +1,6 @@
 import Quyuan from "@c4h/quyuan/template";
 import { normalizeArg } from "./functions";
-import type { MaplatPoi } from "./element_contract";
+import { resolveIconAnimation, type MaplatPoi } from "./element_contract";
 
 // poiTemplate・iconTemplate は Nunjucks の記法（Quyuan の @c4h/quyuan/template）で評価する。
 // 1.2 までの旧い記法（<% %>・<%= %>・<%- %>・${ }）は 1.3.0 から評価しない（#93）。
@@ -145,7 +145,10 @@ function renderTemplate(key: TemplateKey, src: string, data: object): string | u
 }
 
 /** iconTemplate を評価して JSON のオブジェクトにする。失敗なら undefined（その段の iconTemplate は無いものとみなす） */
-function renderIconTemplate(src: string, data: object): { icon?: unknown; selectedIcon?: unknown } | undefined {
+function renderIconTemplate(
+  src: string,
+  data: object
+): { icon?: unknown; selectedIcon?: unknown; iconAnimation?: unknown } | undefined {
   const out = renderTemplate("iconTemplate", src, data);
   if (out === undefined) return undefined;
   let parsed: unknown;
@@ -159,7 +162,7 @@ function renderIconTemplate(src: string, data: object): { icon?: unknown; select
     warnRenderError(src, new Error("iconTemplate did not produce a JSON object"));
     return undefined;
   }
-  return parsed as { icon?: unknown; selectedIcon?: unknown };
+  return parsed as { icon?: unknown; selectedIcon?: unknown; iconAnimation?: unknown };
 }
 
 /**
@@ -178,12 +181,14 @@ export interface PoiTemplateLevel {
   /** iconTemplate が無い・使えないときに使うマーカーの画像 */
   icon?: unknown;
   selectedIcon?: unknown;
+  /** POI のレイヤー（祖先の先頭）のときだけ読む。POI 自身・iconTemplate の出力より弱い */
+  iconAnimation?: unknown;
   // テンプレートを持たない段（pois だけの層など）も受けるための索引の型（無いと弱い型の検査で弾かれる）
   [key: string]: unknown;
 }
 
 /** 評価が POI に補うキー（MaplatPoi の同名のキー） */
-export type PoiTemplateFields = Pick<MaplatPoi, "icon" | "selectedIcon" | "html" | "poiStyle">;
+export type PoiTemplateFields = Pick<MaplatPoi, "icon" | "selectedIcon" | "html" | "poiStyle" | "iconAnimation">;
 
 /**
  * POI の複製に、祖先の iconTemplate・icon から icon・selectedIcon を補って返す。
@@ -195,24 +200,40 @@ export type PoiTemplateFields = Pick<MaplatPoi, "icon" | "selectedIcon" | "html"
  */
 export function createIconSet<T extends object>(data: T, ...ancestors: PoiTemplateLevel[]): T & PoiTemplateFields {
   const dataCopy = normalizeArg(Object.assign({}, data));
-  if (dataCopy.icon) return dataCopy as T & PoiTemplateFields;
-  const fromAncestor = ancestors.reduce<{ icon?: unknown; selectedIcon?: unknown } | undefined>((prev, curr) => {
-    if (prev) return prev;
-    const iconTemplate = curr.iconTemplate as string | undefined;
-    const fromTemplate = iconTemplate ? renderIconTemplate(iconTemplate, dataCopy) : undefined;
-    if (fromTemplate) {
-      return fromTemplate;
-    } else if (curr.icon) {
-      return {
-        icon: curr.icon,
-        selectedIcon: curr.selectedIcon
-      };
+  let fromTemplate: unknown;
+  if (!dataCopy.icon) {
+    const fromAncestor = ancestors.reduce<{ icon?: unknown; selectedIcon?: unknown; iconAnimation?: unknown } | undefined>(
+      (prev, curr) => {
+        if (prev) return prev;
+        const iconTemplate = curr.iconTemplate as string | undefined;
+        const rendered = iconTemplate ? renderIconTemplate(iconTemplate, dataCopy) : undefined;
+        if (rendered) {
+          return rendered;
+        } else if (curr.icon) {
+          return {
+            icon: curr.icon,
+            selectedIcon: curr.selectedIcon
+          };
+        }
+      },
+      undefined
+    );
+    if (fromAncestor) {
+      dataCopy.icon = fromAncestor.icon;
+      dataCopy.selectedIcon = fromAncestor.selectedIcon;
+      fromTemplate = fromAncestor.iconAnimation;
     }
-  }, undefined);
-  if (fromAncestor) {
-    dataCopy.icon = fromAncestor.icon;
-    dataCopy.selectedIcon = fromAncestor.selectedIcon;
   }
+  // iconAnimation の決まり方（POI 自身 → iconTemplate の出力 → POI のレイヤー）は、ここ 1 か所（Pro も同じ関数を通る）
+  let layerValue: unknown;
+  try {
+    layerValue = ancestors[0]?.iconAnimation;
+  } catch {
+    layerValue = undefined;
+  }
+  const animation = resolveIconAnimation(dataCopy.iconAnimation, fromTemplate, layerValue);
+  if (animation === undefined) delete dataCopy.iconAnimation;
+  else dataCopy.iconAnimation = animation;
   return dataCopy as T & PoiTemplateFields;
 }
 

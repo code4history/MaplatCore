@@ -15,6 +15,7 @@
 // 本体の束は外部化されている）
 import { MaplatApp, defaultPinIcon, mercToLngLat, type ElementImplementationInternals } from "./index";
 import { ownEntry } from "./own-lookup";
+import { prefersReducedMotion } from "./icon_animation_clock";
 import type { AttributionDisplay, ProviderAttribution } from "./attribution";
 import type { TextLayerDisplay } from "./text_layer";
 import { TextLayerRegistry, type TextLayerChange } from "./text_layer_registry";
@@ -75,11 +76,6 @@ export type MaplatMapListItem = MapListItem;
 const isFiniteXY = (c: unknown): c is [number, number] =>
   Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]);
 
-/** 「動きを減らす」設定（prefers-reduced-motion: reduce）なら true。matchMedia の無い環境（テスト・SSR）では false。 */
-function prefersReducedMotion(): boolean {
-  if (typeof matchMedia !== "function") return false;
-  return matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 export class MaplatAppElement
   extends MaplatAppElementBase

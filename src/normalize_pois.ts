@@ -1,5 +1,6 @@
 // Async initializer 6: Load pois setting
 import type { FeatureCollection } from "geojson";
+import { isIconAnimationValue } from "./element_contract";
 
 export async function nodesLoader(
   nodes: string | Record<string, unknown>
@@ -20,7 +21,7 @@ export async function nodesLoader(
 
 // --- pois layer ref (wrapper) support ---
 // 許可キー方式（hide / title / icon / selectedIcon のみ）。判定の規則はこのファイルの判定表が正本
-const OVERRIDE_KEYS = ["hide", "title", "icon", "selectedIcon"] as const;
+const OVERRIDE_KEYS = ["hide", "title", "icon", "selectedIcon", "iconAnimation"] as const;
 const COORD_KEYS = [
   "lnglat",
   "lng",
@@ -85,6 +86,8 @@ function applyLayerOverrides(
     const v = overrides[key];
     if (typeof v === "string" && v !== "") cluster[key] = v;
   }
+  // iconAnimation は有効な形の値だけ上書きする（false は「動かさない」という値）
+  if (isIconAnimationValue(overrides.iconAnimation)) cluster.iconAnimation = overrides.iconAnimation;
   return cluster;
 }
 

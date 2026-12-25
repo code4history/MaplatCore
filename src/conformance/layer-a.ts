@@ -37,6 +37,10 @@ import {
   TEXT_LAYER_DEFAULTS,
   TEXT_LAYER_LIMITS,
   TEXT_LAYER_STYLE,
+  ICON_ANIMATION,
+  iconAnimationPose,
+  iconAnimationStep,
+  normalizeIconAnimation,
   type AttrDef,
   type MaplatAppElement
 } from "../element_contract";
@@ -1095,6 +1099,142 @@ export function createLayerAConformanceCases(options: LayerAConformanceOptions):
     el.setExtraAttributions("conformance-2", []);
     el.setExtraAttributions("conformance-none", []);
   });
+
+  // ---- アニメーションする POI のピン（supports("icon-animation") が偽なら、どれも何もせず通す）----
+  // 画素・時間・描き直しの回数は見ない（各実装の e2e で見る）。見るのは、鍵の保ち方・決まり方・形の合わない値・契約の式・押せること
+  const hasIconAnimation = () => (document.createElement(tag) as El).supports("icon-animation");
+  const poiOf = (el: El, layerId: string, name: string) => {
+    const poi = el.getPoiLayer(layerId)?.pois.find((p: { name?: unknown }) => p.name === name);
+    assert(poi, `the POI ${name} is not in ${layerId}`);
+    return poi as { namespaceID: string };
+  };
+
+  add("A-メソッド", "iconAnimation: addPoiLayer の値をレイヤーが保ち、その POI の getMarker() に載る", async ctx => {
+    if (!hasIconAnimation()) return;
+    const el = await ctx.mountReady();
+    const vp = await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
+    const at: [number, number] = [vp.longitude, vp.latitude];
+    el.addPoiLayer("anim-a", { name: "anim-a", icon: CONFORMANCE_ICON, iconAnimation: "pulse", pois: [] });
+    el.addMarker({ lnglat: at, name: "a1" }, "anim-a");
+    const layer = el.listPoiLayers().find(l => l.namespaceID === "anim-a");
+    assert(layer && isPoiLayer(layer), `the layer is not a PoiLayer: ${JSON.stringify(layer && { ...layer, pois: layer.pois.length })}`);
+    same(layer.iconAnimation, "pulse", "iconAnimation of the layer");
+    const marker = el.getMarker(poiOf(el, "anim-a", "a1").namespaceID);
+    assert(isMaplatPoi(marker), `getMarker() has a wrong shape: ${JSON.stringify(marker)}`);
+    same(marker.iconAnimation, "pulse", "getMarker().iconAnimation (from the layer)");
+    el.addPoiLayer("anim-b", { name: "anim-b", iconAnimation: { type: "ripple", when: "selected", color: "#336699" }, pois: [] });
+    el.addMarker({ lnglat: at, name: "b1" }, "anim-b");
+    same(
+      el.getMarker(poiOf(el, "anim-b", "b1").namespaceID)?.iconAnimation,
+      { type: "ripple", when: "selected", color: "#336699" },
+      "an object value is carried as written"
+    );
+    // 鍵の無い設定では、getMarker() に iconAnimation のキーは増えない
+    el.addMarker({ lnglat: at, name: "plain" }, "main");
+    assert(!("iconAnimation" in (el.getMarker(poiOf(el, "main", "plain").namespaceID) ?? {})), "an iconAnimation key appeared without any setting");
+  });
+
+  add("A-メソッド", "iconAnimation の決まり方: POI 自身（false も値）が POI のレイヤーより強い。icon を持つ POI にもレイヤーの値が届く", async ctx => {
+    if (!hasIconAnimation()) return;
+    const el = await ctx.mountReady();
+    const vp = await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
+    const at: [number, number] = [vp.longitude, vp.latitude];
+    el.addPoiLayer("anim-c", { name: "anim-c", iconAnimation: "pulse", pois: [] });
+    el.addMarker({ lnglat: at, name: "inherit" }, "anim-c");
+    el.addMarker({ lnglat: at, name: "own", iconAnimation: "ripple" }, "anim-c");
+    el.addMarker({ lnglat: at, name: "off", iconAnimation: false }, "anim-c");
+    el.addMarker({ lnglat: at, name: "own-icon", icon: CONFORMANCE_ICON }, "anim-c");
+    el.addMarker({ lnglat: at, name: "detail", iconAnimation: { type: "bounce", when: "selected" } }, "anim-c");
+    const anim = (name: string) => el.getMarker(poiOf(el, "anim-c", name).namespaceID)?.iconAnimation;
+    same(anim("inherit"), "pulse", "a POI without its own value");
+    same(anim("own"), "ripple", "a POI with its own value");
+    same(anim("off"), false, "false cancels the layer's value");
+    same(anim("own-icon"), "pulse", "a POI that has its own icon");
+    same(anim("detail"), { type: "bounce", when: "selected" }, "an object value of a POI");
+    // 実装がテンプレートを評価するなら、iconTemplate の出力はレイヤーの値より強い（模擬には iconTemplate が無いので、ここでは見ない。Core の単体の試験で見る）
+  });
+
+  add("A-メソッド", "iconAnimation: 形の合わない値は例外にならず（getMarker() は返り、PoiLayer・MaplatPoi の形を保つ）、normalizeIconAnimation() は undefined", async ctx => {
+    if (!hasIconAnimation()) return;
+    const el = await ctx.mountReady();
+    const vp = await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
+    const at: [number, number] = [vp.longitude, vp.latitude];
+    const throwing = { get type(): string { throw new Error("conformance getter"); } };
+    const bad: unknown[] = [5, "", "sprite", { type: 5 }, { type: "nope" }, [], null, throwing];
+    for (const value of bad) {
+      assert(normalizeIconAnimation(value) === undefined, `normalizeIconAnimation(${typeof value}) is not undefined`);
+    }
+    el.addPoiLayer("anim-d", { name: "anim-d", iconAnimation: 5, pois: [] });
+    bad.forEach((value, i) => el.addMarker({ lnglat: at, name: `bad${i}`, iconAnimation: value }, "anim-d"));
+    for (let i = 0; i < bad.length; i++) {
+      const marker = el.getMarker(poiOf(el, "anim-d", `bad${i}`).namespaceID);
+      assert(marker && isMaplatPoi(marker), `getMarker() for the bad value #${i}: ${JSON.stringify(marker)}`);
+    }
+    assert(normalizeIconAnimation("pulse")?.type === "pulse", "normalizeIconAnimation(pulse)");
+  });
+
+  add("A-メソッド", "iconAnimation: 契約の式は、どの効果・どの段でも有限の数で、still のときは段によらず同じ", async () => {
+    if (!hasIconAnimation()) return;
+    same(iconAnimationStep(0), 0, "step at 0 ms");
+    same(iconAnimationStep(ICON_ANIMATION.stepMs * 7 + 1), 7, "step at 7 steps");
+    for (const type of ["pulse", "ripple", "bounce"] as const) {
+      const animation = normalizeIconAnimation(type)!;
+      const stillPose = JSON.stringify(iconAnimationPose(animation, 0, true));
+      for (let step = 0; step < 100; step++) {
+        const pose = iconAnimationPose(animation, step);
+        const numbers = [pose.scale, pose.lift, pose.ring?.radius ?? 0, pose.ring?.opacity ?? 0];
+        assert(numbers.every(Number.isFinite), `${type} step ${step}: not finite: ${JSON.stringify(pose)}`);
+        same(JSON.stringify(iconAnimationPose(animation, step, true)), stillPose, `${type} still pose at step ${step}`);
+        if (type === "pulse") assert(pose.scale >= 1 && pose.scale <= 1.15 + 1e-9, `pulse scale ${pose.scale}`);
+        if (type === "bounce") assert(pose.lift >= 0 && pose.lift <= 12 + 1e-9, `bounce lift ${pose.lift}`);
+        if (type === "ripple") assert(pose.ring && pose.ring.radius >= 4 && pose.ring.radius <= 24, `ripple radius ${pose.ring?.radius}`);
+      }
+    }
+  });
+
+  if (layout) {
+    add("A-イベント", "動くピン（bounce）を押すと clickMarker が 1 回出て、clickMap は出ない。選択・選択解除は例外にならない", async ctx => {
+      if (!(document.createElement(tag) as El).supports("icon-animation")) return;
+      const el = await ctx.mountReady();
+      await waitFor(() => el.getViewpoint(), timeout, "a viewpoint");
+      await sleep(400); // 起動時の動きを落ち着かせる
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const center = await el.clientPointToLngLat(cx, cy);
+      assert(center, "clientPointToLngLat(center) is null");
+      el.addMarker({ lnglat: [center.longitude, center.latitude], name: "conformance-bounce", iconAnimation: "bounce" }, "main");
+      let markers = 0;
+      let maps = 0;
+      let marker: unknown;
+      const onMarker = (e: Event) => {
+        markers++;
+        marker = (e as CustomEvent).detail;
+      };
+      const onMap = () => maps++;
+      el.addEventListener("clickMarker", onMarker);
+      el.addEventListener("clickMap", onMap);
+      ctx.onCleanup(() => {
+        el.removeEventListener("clickMarker", onMarker);
+        el.removeEventListener("clickMap", onMap);
+      });
+      // 跳ねている間も、ピンの胴（地点から 24 px 上）は常にピンの中。描画の済むまで押し直す
+      for (let i = 0; i < 15 && markers === 0; i++) {
+        tapAt(cx, cy - 24);
+        await sleep(400);
+      }
+      await sleep(300);
+      same(markers, 1, "clickMarker count");
+      same(maps, 0, "clickMap count");
+      assert(isMaplatPoi(marker), `clickMarker detail: ${JSON.stringify(marker)}`);
+      same((marker as { iconAnimation?: unknown }).iconAnimation, "bounce", "detail.iconAnimation");
+      const id = (marker as { namespaceID: string }).namespaceID;
+      el.selectMarker(id);
+      await sleep(300);
+      el.unselectMarker();
+      await sleep(300);
+    });
+  }
 
   // ---- 文字のレイヤー（supports("text-layer") が偽なら、どれも何もせず通す）----
   const textItems = (n: number, prefix = "t") =>

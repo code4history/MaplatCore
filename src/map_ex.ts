@@ -5,6 +5,7 @@ import { Group, Tile, Vector as layerVector } from "ol/layer";
 import { Vector as sourceVector } from "ol/source";
 import { Circle, LineString, Point, Polygon } from "ol/geom";
 import { Fill, Icon, Stroke, Style } from "ol/style";
+import type { StyleFunction } from "ol/style/Style";
 import { MapboxMap } from "./source/mapboxmap";
 import { MapLibreMap } from "./source/maplibremap";
 import { GoogleMap } from "./source/googlemap";
@@ -12,6 +13,8 @@ import { NowMap } from "./source/nowmap";
 import { MapboxLayer } from "./layer_mapbox";
 import { MapLibreLayer } from "./layer_maplibre";
 import { normalizeArg } from "./functions";
+import type { IconAnimationSpec } from "./element_contract";
+import { animatedMarkerStyle, type IconAnimationState } from "./icon_animation";
 import { TEXT_LAYER_NAME, textFeatureStyle, textRenderOrder } from "./text_layer_style";
 
 // @ts-ignore
@@ -66,10 +69,16 @@ const markerDefaultStyle = new Style({
  * ピンの Style を icon（画像の URL・Icon の設定・Style）から作る。
  * 前面と背面でピンの見た目を 1 つの規則に保つため、setMarker と範囲外の描画が共有する。
  */
-export function markerStyleFrom(icon: any): Style {
+export function markerStyleFrom(
+  icon: any,
+  animation?: Required<IconAnimationSpec>,
+  state?: IconAnimationState
+): Style | StyleFunction {
   if (!icon) return markerDefaultStyle;
-  if (icon instanceof Style) return icon;
+  if (icon instanceof Style || typeof icon == "function") return icon;
   if (typeof icon == "string") {
+    // 動くピン（画像の URL だけが動かせる）: 段ごとの Style を返す関数。画像が同じ止まったピンの描き方は変えない
+    if (animation && state) return animatedMarkerStyle(icon, animation, state);
     return new Style({
       image: new Icon({
         anchor: [0.5, 1.0],

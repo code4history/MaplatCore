@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 設定ファイル・地図の設定・タイルはページ起点の相対パスで読まれるので、基点を公開ルートにそろえる -->
+  <base href="../">
+  <title>maplat-app 動くピンの見本</title>
+  <style>
+    :root { --fg: #1a2744; --line: #d5d9e2; --muted: #5b6478; --accent: #e8f0fe; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.5 system-ui, sans-serif; color: var(--fg); }
+    header { padding: 8px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+    header h1 { font-size: 16px; margin: 0; }
+    #status { color: var(--muted); }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; height: calc(100vh - 42px); }
+    maplat-app { height: 100%; }
+    aside { border-left: 1px solid var(--line); padding: 8px 12px; overflow-y: auto; }
+    section { border-top: 1px solid #eef0f4; padding: 8px 0; }
+    section h2 { font-size: 12px; margin: 0 0 6px; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+    button { font: inherit; padding: 3px 8px; border: 1px solid #b8c0d0; border-radius: 4px; background: #f8f9fb; color: var(--fg); }
+    button:hover { background: var(--accent); }
+    table { border-collapse: collapse; font-size: 12px; }
+    td, th { border: 1px solid var(--line); padding: 2px 8px; text-align: center; }
+    code { font-size: 11px; }
+    @media (max-width: 720px) {
+      main { display: block; height: auto; }
+      maplat-app { height: 55vh; }
+      aside { border-left: 0; border-top: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>&lt;maplat-app&gt; 動くピンの見本（<code>iconAnimation</code>）</h1>
+    <span id="status" data-testid="status">読み込み中…</span>
+  </header>
+  <main>
+    <maplat-app id="app" app-id="morioka" map-id="morioka_ndl"></maplat-app>
+    <aside>
+      <section>
+        <h2>効果 3 つ ×（いつも・選んだときだけ）</h2>
+        <p>地図の中央に 3 × 2 の見本を並べます。上の段は<b>いつも</b>、下の段は<b>選んだときだけ</b>（押すと動く）です。</p>
+        <table>
+          <tr><th></th><th>pulse</th><th>ripple</th><th>bounce</th></tr>
+          <tr><th>いつも</th><td>脈打つ</td><td>広がる輪</td><td>弾む</td></tr>
+          <tr><th>選んだとき</th><td>押すと動く</td><td>押すと動く</td><td>押すと動く</td></tr>
+        </table>
+        <div class="row" style="margin-top:6px">
+          <button id="samples" data-testid="samples">見本を並べる</button>
+          <button id="clear">消す</button>
+        </div>
+      </section>
+      <section>
+        <h2>動きを減らす</h2>
+        <p>OS の「視差効果を減らす」「アニメーションを減らす」を入れると、<code>pulse</code>・<code>bounce</code> は止まったピン、<code>ripple</code> は止まった輪 1 つになります（切り替えにその場で従います）。</p>
+      </section>
+      <section>
+        <h2>400 件</h2>
+        <div class="row">
+          <button id="many" data-testid="many">400 件を全部動かす（pulse）</button>
+          <button id="many-clear">消す</button>
+        </div>
+        <div>描き直しの回数（直近 1 秒）: <code id="rate" data-testid="rate">-</code></div>
+        <div>動くピンが画面に無い・ページが隠れている・動きを減らす設定のときは、描き直しは 0 回です。</div>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="./icon-animation-demo.ts"></script>
+</body>
+</html>
