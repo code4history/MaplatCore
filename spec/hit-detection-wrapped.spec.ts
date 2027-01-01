@@ -4,7 +4,7 @@ import { MaplatMap } from "../src/map_ex";
 
 /**
  * OpenLayers の当たり判定は、層の wrapX とは別に、既定で世界 1 周ぶん左右も調べる（checkWrapped）。
- * MaplatMap の層は世界をくり返して描かないので、既定のままだと、何も描いていない所で当たる。
+ * MaplatMap のピン・線・面の層は世界をくり返して描かないので、既定のままだと、何も描いていない所で当たる。
  */
 describe("MaplatMap の当たり判定は、描いていない隣の世界を見ない", () => {
   const map = Object.create(MaplatMap.prototype) as MaplatMap;
@@ -27,6 +27,16 @@ describe("MaplatMap の当たり判定は、描いていない隣の世界を見
     expect(each.mock.calls[2][2]).toEqual({ layerFilter, checkWrapped: false });
     expect(has.mock.calls[0]).toEqual([[1, 2], { checkWrapped: false }]);
     expect(has.mock.calls[1][1]).toEqual({ layerFilter, checkWrapped: false });
+  });
+
+  it("checkWrapped に undefined を書いても、既定の偽になる", () => {
+    const each = vi.spyOn(OlMap.prototype, "forEachFeatureAtPixel").mockReturnValue(undefined);
+    const has = vi.spyOn(OlMap.prototype, "hasFeatureAtPixel").mockReturnValue(false);
+
+    map.forEachFeatureAtPixel([1, 2], () => undefined, { checkWrapped: undefined });
+    map.hasFeatureAtPixel([1, 2], { checkWrapped: undefined });
+    expect(each.mock.calls[0][2]).toEqual({ checkWrapped: false });
+    expect(has.mock.calls[0][1]).toEqual({ checkWrapped: false });
   });
 
   it("呼び手が checkWrapped を書いたときは、それに従い、戻り値もそのまま返す", () => {
