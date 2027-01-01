@@ -203,6 +203,20 @@ export class MaplatMap extends Map {
       }
     });
   }
+  // 当たり判定の既定を、層の描き方に合わせる。OpenLayers は、層の wrapX とは別に、既定で世界 1 周ぶん
+  // 左右も調べる（checkWrapped）。この地図の層はどれも wrapX: false で隣の世界には描かないので、既定のままだと、
+  // 何も描いていない所でピンに当たる（古地図の座標も同じ投影に載るので、紙のすぐ右や左で起きる）。
+  // 呼び手が checkWrapped を書いたときは、それに従う。getFeaturesAtPixel は forEachFeatureAtPixel を通る。
+  forEachFeatureAtPixel<T>(
+    pixel: Parameters<Map["hasFeatureAtPixel"]>[0],
+    callback: Parameters<typeof Map.prototype.forEachFeatureAtPixel<T>>[1],
+    options?: Parameters<Map["hasFeatureAtPixel"]>[1]
+  ): T | undefined {
+    return super.forEachFeatureAtPixel(pixel, callback, { checkWrapped: false, ...options });
+  }
+  hasFeatureAtPixel(...[pixel, options]: Parameters<Map["hasFeatureAtPixel"]>): boolean {
+    return super.hasFeatureAtPixel(pixel, { checkWrapped: false, ...options });
+  }
   // WMTS-like tile sources start their tile grid at source.minZoom. Rendering
   // them at view zooms far below that makes OpenLayers enumerate the whole
   // viewport in z=minZoom tiles (4^minZoom times the viewport), freezing the
