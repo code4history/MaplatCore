@@ -2,7 +2,7 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
-## [Unreleased]
+## [1.4.0-rc.2] - 2027-01-01
 
 ### Fixed
 - 何も描いていない所でピン・線・面に当たることがある誤りを直した。OpenLayers の当たり判定は、層の `wrapX` とは別に、既定で世界 1 周ぶん左右も調べる（`checkWrapped`）ため、古地図のピンが、紙の右や左に 1 周ぶん離れた所でも押せていた。地図のオブジェクト（`MaplatMap`）の `forEachFeatureAtPixel`・`getFeaturesAtPixel`・`hasFeatureAtPixel` の `checkWrapped` の既定を `false` にした（`true` を渡せば従来どおり。`wrapX: true` の層を自分で足しているときは `true` を渡す）
