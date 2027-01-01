@@ -165,6 +165,8 @@ interface AppData {
   /** @deprecated 全体の最大・最小ズームは非推奨。レイヤ単位の設定（各ソースの maxZoom）へ寄せる。2.0 で削除 */
   maxZoom?: number;
   appName?: string;
+  /** 「この地図について」の本文とリンク（読んで見せるのは層 B。読み方は @maplat/core/about） */
+  about?: MaplatAbout;
   fakeGps?: Coordinate;
   fakeRadius?: number;
   noRotate?: boolean;
@@ -3049,6 +3051,7 @@ MaplatApp.createObject = function (option: any): Promise<MaplatApp> {
 
 
 import { assets } from "./assets";
+import type { MaplatAbout } from "./about";
 export { assets };
 
 // For backward compatibility - Maplat namespace

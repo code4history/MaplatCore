@@ -12,6 +12,7 @@ import { Coordinate } from 'ol/coordinate';
 import { default as BaseEvent } from 'ol/events/Event';
 import { MapMeta } from './element_contract';
 import { assets } from './assets';
+import { MaplatAbout } from './about';
 export { sanitizeHtml, escapeAttr, toPlainText, buildSlideAttrs } from './sanitize';
 /** EPSG:3857 → 経緯度。経度は ±180 に巻き戻す（ol の toLonLat と同じ規則）。
  *  <maplat-app> の getMapEnvelope・getViewExtent が使う（旧クラスは transform のまま）。 */
@@ -30,6 +31,8 @@ interface AppData {
     /** @deprecated 全体の最大・最小ズームは非推奨。レイヤ単位の設定（各ソースの maxZoom）へ寄せる。2.0 で削除 */
     maxZoom?: number;
     appName?: string;
+    /** 「この地図について」の本文とリンク（読んで見せるのは層 B。読み方は @maplat/core/about） */
+    about?: MaplatAbout;
     fakeGps?: Coordinate;
     fakeRadius?: number;
     noRotate?: boolean;

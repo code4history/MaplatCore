@@ -933,6 +933,67 @@ second time next to the copy inside `@maplat/core`.
 - Templates are evaluated in the page (Nunjucks is not a sandbox), so the same
   trust rules as for setting files apply.
 
+## `@maplat/core/about` — "About this map"
+
+An app setting can carry an introduction and a list of links as `about`. Both
+parts are optional. The short introduction stays in `description`.
+`<maplat-app>` itself shows nothing; showing it is up to the UI.
+
+```json
+{
+  "appName": { "ja": "見本町古地図", "en": "Sample Town Old Maps" },
+  "lang": "ja",
+  "description": "Walk the town with old maps laid over today's map.",
+  "about": {
+    "body": { "en": "## Maps in this app\n\n- Castle town map\n- City map\n\n![Castle town map](imgs/castle.jpg)" },
+    "links": [{ "label": { "ja": "問い合わせ", "en": "Contact" }, "url": "mailto:info@example.com" }]
+  }
+}
+```
+
+`body` and `label` are a string or one string per language. When the shown
+language has no value, the setting's `lang`, then `en`, then the first value is
+used. `url` is a single string.
+
+The body is a subset of Markdown:
+
+| Written as | Shown as |
+| --- | --- |
+| `## Heading`, `### Subheading` | heading |
+| text separated by an empty line | paragraph; line breaks inside it are kept |
+| `- item` | list (no nesting) |
+| `[text](destination)` | link |
+| `![description](image)` | image |
+
+Anything else (`#`, `**`, numbered lists, ...) and HTML are shown as the text
+that was written. A link may go to an `http:`, `https:`, `mailto:` or `tel:` URL
+or a relative one (not one starting with `//`). An image must be a relative URL,
+that is, a file delivered with the app, so that it also shows offline. Where the
+destination is not allowed, only the text is left. A destination cannot contain
+a space (write `%20`).
+
+`@maplat/core/about` (`dist/maplat_core_about.js`) holds only the functions that
+read this and make HTML from it. It imports nothing and uses no DOM, so it runs
+in Node tools and on a server as well as in the browser. The same functions are
+exported from `@maplat/core/common`.
+
+```js
+import { resolveAbout, renderAboutHtml } from "@maplat/core/about";
+
+const about = resolveAbout(setting, { lang: "en" }); // null without a body or a link
+if (about) page.innerHTML = renderAboutHtml(about);
+```
+
+| Function | What it does |
+| --- | --- |
+| `resolveAbout(appData, { lang?, resolveImage? })` | `{ title, description, body, links }` in one language, or `null` when there is neither a body nor a usable link (also with only a `description`). `resolveImage(src)` turns the written image value into a URL; returning `undefined` leaves it to the rules above. Its result is used without a check, so return only URLs you made yourself |
+| `renderAboutHtml(about, { titleLevel?, newTab? })` | An HTML string with every value escaped. `titleLevel` is the heading level of the title (default 1; 0 leaves the title out) and `newTab` opens links in a new tab (default `true`). Classes: `about-title`, `about-description`, `about-links` |
+| `parseAboutBody(text, { resolveImage? })` | Reads only the body (`AboutBlock[]`) |
+| `safeAboutLink(url)`, `safeAboutImage(url)` | The value if the rules above allow it, otherwise `undefined` |
+
+Up to `ABOUT_BODY_MAX` (50,000) characters per language and `ABOUT_LINKS_MAX`
+(100) links are read.
+
 ## `@maplat/core/conformance` — conformance tests for layer A
 
 `@maplat/core/conformance` (`dist/maplat_core_conformance.js`) runs the shared

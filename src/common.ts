@@ -20,6 +20,14 @@ export { normalizeArg } from "./functions";
 export { META_KEYS, META_KEYS_OPTION } from "./meta_keys";
 export { sanitizeIiifHtml } from "./sanitize";
 
+// アプリの「この地図について」（設定の about）。@maplat/core/about と同じ物
+export {
+  ABOUT_BODY_MAX, ABOUT_LINKS_MAX, parseAboutBody, renderAboutHtml, resolveAbout, safeAboutImage, safeAboutLink
+} from "./about";
+export type {
+  AboutBlock, AboutInline, AboutLocalized, MaplatAbout, RenderAboutOptions, ResolveAboutOptions, ResolvedAbout
+} from "./about";
+
 // IIIF の画像の配信と書誌（地図の実装に依らない部分）
 export {
   IIIF_TILE_SIZE, IiifDeliveryError, parseIiifImageInfo, checkIiifDelivery, iiifMinZoom, iiifTileUrl,
