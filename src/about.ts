@@ -120,7 +120,7 @@ function matchParens(text: string): Map<number, number> {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (c === "(") open.push(i);
-    else if (c === "\n") open = []; // 行き先は行をまたがない
+    else if (c === "\n" || c === "\r") open = []; // 行き先は行をまたがない
     else if (c === ")" && open.length) pairs.set(open.pop()!, i);
   }
   return pairs;
@@ -134,7 +134,7 @@ function readBracket(
   parens: Map<number, number>
 ): { label: string; url: string; end: number } | null {
   let close = open + 1;
-  while (close < text.length && !"[]\n".includes(text[close])) close++;
+  while (close < text.length && !"[]\r\n".includes(text[close])) close++;
   if (text[close] !== "]" || text[close + 1] !== "(" || close - open - 1 > LABEL_MAX) return null;
   const end = parens.get(close + 1);
   if (end === undefined) return null;
@@ -192,7 +192,7 @@ function parseInline(text: string, opts: ResolveAboutOptions): AboutInline[] {
 }
 
 /**
- * 本文の中の画像の行き先だけを替える（リンクの行き先や、ふつうの文字は触らない）。
+ * 本文の中の画像の行き先だけを替える（リンクの行き先や、ふつうの文字は触らない）。ABOUT_BODY_MAX より後ろの画像も替える。
  * replace には書いたままの行き先が渡り、undefined を返すとそのまま残る。画像を別の置き場へ移す道具のためのもの。
  */
 export function mapAboutImages(source: string, replace: (src: string) => string | undefined): string {

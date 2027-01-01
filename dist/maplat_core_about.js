@@ -38,13 +38,13 @@ function _(t) {
   for (let e = 0; e < t.length; e++) {
     const i = t[e];
     i === "(" ? r.push(e) : i === `
-` ? r = [] : i === ")" && r.length && n.set(r.pop(), e);
+` || i === "\r" ? r = [] : i === ")" && r.length && n.set(r.pop(), e);
   }
   return n;
 }
 function v(t, n, r) {
   let e = n + 1;
-  for (; e < t.length && !`[]
+  for (; e < t.length && !`[]\r
 `.includes(t[e]); ) e++;
   if (t[e] !== "]" || t[e + 1] !== "(" || e - n - 1 > 500) return null;
   const i = r.get(e + 1);

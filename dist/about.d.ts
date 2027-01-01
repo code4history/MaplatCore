@@ -71,7 +71,7 @@ export declare function safeAboutLink(value: unknown): string | undefined;
 /** 画像の場所として使えるなら、その値。アプリと一緒に配る物（相対の URL）だけを通す */
 export declare function safeAboutImage(value: unknown): string | undefined;
 /**
- * 本文の中の画像の行き先だけを替える（リンクの行き先や、ふつうの文字は触らない）。
+ * 本文の中の画像の行き先だけを替える（リンクの行き先や、ふつうの文字は触らない）。ABOUT_BODY_MAX より後ろの画像も替える。
  * replace には書いたままの行き先が渡り、undefined を返すとそのまま残る。画像を別の置き場へ移す道具のためのもの。
  */
 export declare function mapAboutImages(source: string, replace: (src: string) => string | undefined): string;

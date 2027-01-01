@@ -126,6 +126,9 @@ describe("mapAboutImages", () => {
     parseAboutBody(body, { resolveImage: s => void shown.push(s) });
     expect(seen).toEqual(["x(1).png", "z.png", "w .png", "v.png"]);
     expect(shown).toEqual(seen);
+    // 行き先は行をまたがない（CR だけの改行でも同じ）
+    for (const nl of ["\n", "\r\n", "\r"])
+      expect(mapAboutImages(`[a](foo${nl}![x](imgs/a.png))`, swap)).toBe(`[a](foo${nl}![x](maplat-asset:1))`);
   });
 });
 
