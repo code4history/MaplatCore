@@ -970,7 +970,8 @@ that was written. A link may go to an `http:`, `https:`, `mailto:` or `tel:` URL
 or a relative one (not one starting with `//`). An image must be a relative URL,
 that is, a file delivered with the app, so that it also shows offline. Where the
 destination is not allowed, only the text is left. A destination cannot contain
-a space (write `%20`).
+a space (write `%20`). A link or an image is written on one line and cannot be
+nested (there is no linked image).
 
 `@maplat/core/about` (`dist/maplat_core_about.js`) holds only the functions that
 read this and make HTML from it. It imports nothing and uses no DOM, so it runs
@@ -991,8 +992,13 @@ if (about) page.innerHTML = renderAboutHtml(about);
 | `parseAboutBody(text, { resolveImage? })` | Reads only the body (`AboutBlock[]`) |
 | `safeAboutLink(url)`, `safeAboutImage(url)` | The value if the rules above allow it, otherwise `undefined` |
 
+Pass only the result of `resolveAbout` to `renderAboutHtml`. It escapes every
+text but does not check the destinations again; for a stored value or one from
+outside, run the original setting through `resolveAbout` again.
+
 Up to `ABOUT_BODY_MAX` (50,000) characters per language and `ABOUT_LINKS_MAX`
-(100) links are read.
+(100) entries of `about.links` are read (links inside the body are not counted).
+A `[text]` may have 500 characters and a destination 2,048.
 
 ## `@maplat/core/conformance` — conformance tests for layer A
 

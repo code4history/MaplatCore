@@ -29,7 +29,7 @@ export type AboutBlock =
   | { type: "paragraph"; children: AboutInline[] }
   | { type: "list"; items: AboutInline[][] };
 
-/** 1 つの言語に決めて、使える物だけを残した中身 */
+/** 1 つの言語に決めて、使える物だけを残した中身（resolveAbout が作る。自分で組み立てた値を renderAboutHtml に渡さない） */
 export interface ResolvedAbout {
   /** アプリの題（appName）。無ければ空 */
   title: string;
@@ -52,20 +52,20 @@ export interface ResolveAboutOptions {
 
 export interface RenderAboutOptions {
   /** 題（h1〜h6）の段。0 なら題を出さない（画面の枠が題を持つとき）。本文の見出しは、この段の次から始まる。既定 1 */
-  titleLevel?: number;
+  titleLevel?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   /** リンクを新しいタブで開く。既定 true */
   newTab?: boolean;
 }
 
 /** これより長い本文は、読むのをここで止める（1 言語あたりの文字数） */
 export const ABOUT_BODY_MAX = 50000;
-/** 使うリンクの数の上限 */
+/** about.links から使うリンクの数の上限（本文の中のリンクは数えない） */
 export const ABOUT_LINKS_MAX = 100;
 const LABEL_MAX = 500;
 const URL_MAX = 2048;
 
 // eslint-disable-next-line no-control-regex -- 制御文字を断つ検査そのもの
-const URL_FORBIDDEN = /[\u0000-\u0020\u007f-\u00a0\u2028\u2029"<>`\\]/;
+const URL_FORBIDDEN = /[\u0000-\u0020\u007f-\u009f\s"<>`\\]/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -83,7 +83,13 @@ export function safeAboutLink(value: unknown): string | undefined {
   const url = value.trim();
   if (isRelativeUrl(url)) return url;
   if (url.length > URL_MAX || URL_FORBIDDEN.test(url) || !SCHEME.test(url)) return undefined;
-  return /^(?:https?:\/\/[^/]|mailto:.|tel:.)/i.test(url) ? url : undefined;
+  if (!/^(?:https?:\/\/[^/]|mailto:.|tel:.)/i.test(url)) return undefined;
+  try {
+    new URL(url); // ホストの無い物・範囲の外のポートなど、URL として成り立たない物を落とす
+    return url;
+  } catch {
+    return undefined;
+  }
 }
 
 /** 画像の場所として使えるなら、その値。アプリと一緒に配る物（相対の URL）だけを通す */
@@ -107,27 +113,37 @@ function pick(value: unknown, lang: string | undefined, defaultLang: string | un
   return "";
 }
 
-// "[" の位置から [文字](行き先) を読む。形に合わなければ null。長さに上限があるので、前へ進む手間も限られる
-function readBracket(text: string, open: number): { label: string; url: string; end: number } | null {
-  const close = text.slice(open + 1, open + 2 + LABEL_MAX).indexOf("]");
-  if (close < 0) return null;
-  const labelEnd = open + 1 + close;
-  if (text[labelEnd + 1] !== "(") return null;
-  const start = labelEnd + 2;
-  let depth = 0;
-  for (let i = start; i < text.length && i - start <= URL_MAX; i++) {
+/** "(" の位置 → 対になる ")" の位置。1 回の走査で作る（[ のたびに先まで読み直すと、括弧の多い本文で遅くなる） */
+function matchParens(text: string): Map<number, number> {
+  const pairs = new Map<number, number>();
+  let open: number[] = [];
+  for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (c === "(") depth++;
-    else if (c === ")") {
-      if (depth === 0) return { label: text.slice(open + 1, labelEnd), url: text.slice(start, i), end: i + 1 };
-      depth--;
-    }
+    if (c === "(") open.push(i);
+    else if (c === "\n") open = []; // 行き先は行をまたがない
+    else if (c === ")" && open.length) pairs.set(open.pop()!, i);
   }
-  return null;
+  return pairs;
+}
+
+// "[" の位置から [文字](行き先) を読む。形に合わなければ null。
+// 文字の中に改行や別の "[" があれば、ここは始まりではない（閉じ忘れた "[" に、後ろのリンクを巻き込ませない）
+function readBracket(
+  text: string,
+  open: number,
+  parens: Map<number, number>
+): { label: string; url: string; end: number } | null {
+  let close = open + 1;
+  while (close < text.length && !"[]\n".includes(text[close])) close++;
+  if (text[close] !== "]" || text[close + 1] !== "(" || close - open - 1 > LABEL_MAX) return null;
+  const end = parens.get(close + 1);
+  if (end === undefined) return null;
+  return { label: text.slice(open + 1, close), url: text.slice(close + 2, end), end: end + 1 };
 }
 
 function parseInline(text: string, opts: ResolveAboutOptions): AboutInline[] {
   const out: AboutInline[] = [];
+  const parens = matchParens(text);
   let plain = "";
   const flush = () => {
     if (plain) out.push({ type: "text", text: plain });
@@ -144,7 +160,7 @@ function parseInline(text: string, opts: ResolveAboutOptions): AboutInline[] {
     }
     const image = c === "!" && text[i + 1] === "[";
     if (image || c === "[") {
-      const hit = readBracket(text, image ? i + 1 : i);
+      const hit = readBracket(text, image ? i + 1 : i, parens);
       if (hit) {
         const label = hit.label.replace(/\s+/g, " ").trim();
         if (image) {
@@ -188,7 +204,9 @@ export function parseAboutBody(source: string, opts: ResolveAboutOptions = {}): 
     if (items.length) blocks.push({ type: "list", items });
     items = [];
   };
-  for (const raw of source.slice(0, ABOUT_BODY_MAX).split(/\r\n|\r|\n/)) {
+  // 上限で切るとき、2 つで 1 字の文字の片割れを残さない
+  const body = source.slice(0, ABOUT_BODY_MAX).replace(/[\ud800-\udbff]$/, "");
+  for (const raw of body.split(/\r\n|\r|\n/)) {
     const line = raw.trim();
     const mark = /^(###?|-)(?:[ \t\u3000]|$)/.exec(line)?.[1];
     if (line === "" || mark) endParagraph();
@@ -234,9 +252,14 @@ const esc = (text: string) => text.replace(/[&<>"']/g, c => ESCAPES[c]);
 /**
  * 中身を HTML の文字列にする。出る要素は h1〜h6・p・ul・li・a・img・br だけで、
  * class は about-title・about-description・about-links の 3 つ。
+ *
+ * 渡すのは resolveAbout の結果だけにすること。文字はすべてエスケープするが、href・src の行き先はここでは
+ * 確かめ直さない（resolveImage が返した URL をそのまま使うため）。保存しておいた値や外から来た値は、
+ * 元の設定を resolveAbout に通し直す。
  */
 export function renderAboutHtml(about: ResolvedAbout, opts: RenderAboutOptions = {}): string {
-  const level = opts.titleLevel ?? 1;
+  const wanted = opts.titleLevel as unknown;
+  const level = Number.isInteger(wanted) && (wanted as number) >= 0 && (wanted as number) <= 6 ? (wanted as number) : 1;
   const target = opts.newTab === false ? "" : ' target="_blank" rel="noopener noreferrer"';
   const link = (href: string, text: string) => `<a href="${esc(href)}"${target}>${esc(text)}</a>`;
   const inline = (children: AboutInline[]) =>

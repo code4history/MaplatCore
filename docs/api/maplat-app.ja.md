@@ -816,7 +816,8 @@ import せず、何も登録しません。Nunjucks（Quyuan の `@c4h/quyuan/te
 ほかの記号（`#`・`**`・番号つきの箇条書きなど）と HTML は、書いた文字のまま出ます。リンクの行き先は
 `http:`・`https:`・`mailto:`・`tel:` と相対の URL だけです（`//` で始まる URL は使えません）。画像は、
 オフラインでも出るように、相対の URL（アプリと一緒に配る物）だけです。使えない行き先では、文字だけが残ります。
-行き先の中に空白は書けません（`%20` と書きます）。
+行き先の中に空白は書けません（`%20` と書きます）。リンクと画像は 1 行の中に書き、入れ子にはできません
+（画像をリンクにする書き方は無い）。
 
 `@maplat/core/about`（`dist/maplat_core_about.js`）は、これを読んで HTML にする関数だけの入口です。何も
 import せず、DOM も使わないので、ブラウザのほか、Node の道具やサーバーでも動きます。`@maplat/core/common`
@@ -836,7 +837,11 @@ if (about) page.innerHTML = renderAboutHtml(about);
 | `parseAboutBody(text, { resolveImage? })` | 本文だけを読む（`AboutBlock[]`） |
 | `safeAboutLink(url)`・`safeAboutImage(url)` | 上の決まりを通れば値、通らなければ `undefined` |
 
-本文は 1 言語あたり `ABOUT_BODY_MAX`（50,000 字）まで、リンクは `ABOUT_LINKS_MAX`（100 件）まで読みます。
+`renderAboutHtml` に渡すのは `resolveAbout` の結果だけにしてください。文字はエスケープしますが、行き先は
+確かめ直しません。保存しておいた値や外から来た値は、元の設定を `resolveAbout` に通し直します。
+
+本文は 1 言語あたり `ABOUT_BODY_MAX`（50,000 字）まで、`about.links` は `ABOUT_LINKS_MAX`（100 件）まで読みます
+（本文の中のリンクは数えません）。`[文字]` は 500 字、行き先は 2,048 字までです。
 
 ## `@maplat/core/conformance` — 層 A の適合テスト
 

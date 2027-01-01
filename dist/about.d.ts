@@ -34,7 +34,7 @@ export type AboutBlock = {
     type: "list";
     items: AboutInline[][];
 };
-/** 1 つの言語に決めて、使える物だけを残した中身 */
+/** 1 つの言語に決めて、使える物だけを残した中身（resolveAbout が作る。自分で組み立てた値を renderAboutHtml に渡さない） */
 export interface ResolvedAbout {
     /** アプリの題（appName）。無ければ空 */
     title: string;
@@ -58,13 +58,13 @@ export interface ResolveAboutOptions {
 }
 export interface RenderAboutOptions {
     /** 題（h1〜h6）の段。0 なら題を出さない（画面の枠が題を持つとき）。本文の見出しは、この段の次から始まる。既定 1 */
-    titleLevel?: number;
+    titleLevel?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
     /** リンクを新しいタブで開く。既定 true */
     newTab?: boolean;
 }
 /** これより長い本文は、読むのをここで止める（1 言語あたりの文字数） */
 export declare const ABOUT_BODY_MAX = 50000;
-/** 使うリンクの数の上限 */
+/** about.links から使うリンクの数の上限（本文の中のリンクは数えない） */
 export declare const ABOUT_LINKS_MAX = 100;
 /** リンクの行き先として使えるなら、その値。使えなければ undefined（http・https・mailto・tel・相対だけ） */
 export declare function safeAboutLink(value: unknown): string | undefined;
@@ -80,5 +80,9 @@ export declare function resolveAbout(appData: unknown, opts?: ResolveAboutOption
 /**
  * 中身を HTML の文字列にする。出る要素は h1〜h6・p・ul・li・a・img・br だけで、
  * class は about-title・about-description・about-links の 3 つ。
+ *
+ * 渡すのは resolveAbout の結果だけにすること。文字はすべてエスケープするが、href・src の行き先はここでは
+ * 確かめ直さない（resolveImage が返した URL をそのまま使うため）。保存しておいた値や外から来た値は、
+ * 元の設定を resolveAbout に通し直す。
  */
 export declare function renderAboutHtml(about: ResolvedAbout, opts?: RenderAboutOptions): string;

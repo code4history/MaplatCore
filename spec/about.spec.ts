@@ -91,6 +91,20 @@ describe("本文の書き方", () => {
       expect(html(text)).toBe(`<p>${text}</p>`);
   });
 
+  it("閉じない [ は字のまま残り、後ろのリンクや画像を巻き込まない", () => {
+    expect(html("本文 [\n次の [地図](a)", {})).toBe(
+      '<p>本文 [<br>次の <a href="a" target="_blank" rel="noopener noreferrer">地図</a></p>'
+    );
+    expect(html("[![城](a.png)](b.html)")).toBe('<p>[<img src="a.png" alt="城" loading="lazy">](b.html)</p>');
+    expect(html("[a](b\nc)")).toBe("<p>[a](b<br>c)</p>");
+    expect(html(`[${"a".repeat(501)}](b)`)).toBe(`<p>[${"a".repeat(501)}](b)</p>`);
+  });
+
+  it("上限で切っても、2 つで 1 字の文字の片割れを残さない", () => {
+    const out = html(`${"a".repeat(ABOUT_BODY_MAX - 1)  }😀`)!;
+    expect(out).toBe(`<p>${"a".repeat(ABOUT_BODY_MAX - 1)}</p>`);
+  });
+
   it("改行は CRLF・CR でも同じ", () => {
     expect(html("a\r\nb\r\rc")).toBe(html("a\nb\n\nc"));
   });
@@ -122,6 +136,7 @@ describe("安全", () => {
       expect(safeAboutLink(ok), ok).toBe(ok);
     for (const bad of [
       "javascript:alert(1)", "JaVaScRiPt:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "\u0001javascript:alert(1)",
+      "https://?q", "http://#x", "https://bad:port", "https://a:99999", "https://[", "a\u3000b", "a\u2009b", "a\ufeffb",
       "data:text/html,x", "vbscript:x", "blob:x", "file:///etc/passwd", "//evil.example/", "/\\evil.example/", "\\\\evil", "https:evil",
       "https:///x", "a b", 'a"b', "a<b", "", " ", "mailto:", "a:b", "javascript&colon;alert(1):", null, 5, {}, "a".repeat(3000)
     ])
@@ -150,8 +165,9 @@ describe("安全", () => {
 
   it("長い本文・閉じない括弧の繰り返しでも、すぐ終わる", () => {
     const started = performance.now();
-    for (const unit of ["[", "![", "[a](", "[a](b", "]("]) parseAboutBody(unit.repeat(ABOUT_BODY_MAX));
-    expect(performance.now() - started).toBeLessThan(5000);
+    for (const unit of ["[", "![", "[a](", "[](", "[a](b", "](", "(", `${"[".repeat(500)  }](`])
+      parseAboutBody(unit.repeat(Math.ceil(ABOUT_BODY_MAX / unit.length)));
+    expect(performance.now() - started).toBeLessThan(1000);
     const [block] = parseAboutBody("a".repeat(ABOUT_BODY_MAX + 10));
     expect(block).toEqual({ type: "paragraph", children: [{ type: "text", text: "a".repeat(ABOUT_BODY_MAX) }] });
   });
@@ -163,6 +179,10 @@ describe("renderAboutHtml の段とタブ", () => {
     expect(renderAboutHtml(got, { titleLevel: 2 })).toMatch(/^<h2 class="about-title">題<\/h2>\n<h3>見出し<\/h3>\n<h4>小見出し<\/h4>/);
     expect(renderAboutHtml(got, { titleLevel: 0 })).toMatch(/^<h2>見出し<\/h2>\n<h3>小見出し<\/h3>/);
     expect(renderAboutHtml(got, { titleLevel: 6 })).toContain("<h6>小見出し</h6>");
+  });
+  it("決まりの外の titleLevel は 1 とみなす", () => {
+    for (const titleLevel of [7, -1, 1.5, NaN, "2"] as any[])
+      expect(renderAboutHtml(got, { titleLevel })).toBe(renderAboutHtml(got));
   });
   it("newTab: false なら同じタブで開く", () => {
     expect(renderAboutHtml(got, { newTab: false })).toContain('<ul class="about-links"><li><a href="a/">a</a></li></ul>');
