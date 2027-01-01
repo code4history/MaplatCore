@@ -4,7 +4,7 @@ export { assets } from './assets';
 export { normalizeArg } from './functions';
 export { META_KEYS, META_KEYS_OPTION } from './meta_keys';
 export { sanitizeIiifHtml } from './sanitize';
-export { ABOUT_BODY_MAX, ABOUT_LINKS_MAX, parseAboutBody, renderAboutHtml, resolveAbout, safeAboutImage, safeAboutLink } from './about';
+export { ABOUT_BODY_MAX, ABOUT_LINKS_MAX, mapAboutImages, parseAboutBody, renderAboutHtml, resolveAbout, safeAboutImage, safeAboutLink } from './about';
 export type { AboutBlock, AboutInline, AboutLocalized, MaplatAbout, RenderAboutOptions, ResolveAboutOptions, ResolvedAbout } from './about';
 export { IIIF_TILE_SIZE, IiifDeliveryError, parseIiifImageInfo, checkIiifDelivery, iiifMinZoom, iiifTileUrl, resolveIiifDelivery, prepareIiifDelivery, wantsIiifDelivery, isIiifDelivery } from './iiif/image';
 export type { IiifDeliveryReason, IiifDeliveryCheck, IiifImageService, ResolvedIiifDelivery } from './iiif/image';

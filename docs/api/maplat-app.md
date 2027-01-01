@@ -990,6 +990,7 @@ if (about) page.innerHTML = renderAboutHtml(about);
 | `resolveAbout(appData, { lang?, resolveImage? })` | `{ title, description, body, links }` in one language, or `null` when there is neither a body nor a usable link (also with only a `description`). `resolveImage(src)` turns the written image value into a URL; returning `undefined` leaves it to the rules above. Its result is used without a check, so return only URLs you made yourself |
 | `renderAboutHtml(about, { titleLevel?, newTab? })` | An HTML string with every value escaped. `titleLevel` is the heading level of the title (default 1; 0 leaves the title out) and `newTab` opens links in a new tab (default `true`). Classes: `about-title`, `about-description`, `about-links` |
 | `parseAboutBody(text, { resolveImage? })` | Reads only the body (`AboutBlock[]`) |
+| `mapAboutImages(text, replace)` | The text with only the image destinations replaced by `replace(src)` (`undefined` keeps one as it is). Links and plain text are not touched. For tools that move images elsewhere |
 | `safeAboutLink(url)`, `safeAboutImage(url)` | The value if the rules above allow it, otherwise `undefined` |
 
 Pass only the result of `resolveAbout` to `renderAboutHtml`. It escapes every

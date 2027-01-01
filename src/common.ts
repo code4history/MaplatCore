@@ -22,7 +22,7 @@ export { sanitizeIiifHtml } from "./sanitize";
 
 // アプリの「この地図について」（設定の about）。@maplat/core/about と同じ物
 export {
-  ABOUT_BODY_MAX, ABOUT_LINKS_MAX, parseAboutBody, renderAboutHtml, resolveAbout, safeAboutImage, safeAboutLink
+  ABOUT_BODY_MAX, ABOUT_LINKS_MAX, mapAboutImages, parseAboutBody, renderAboutHtml, resolveAbout, safeAboutImage, safeAboutLink
 } from "./about";
 export type {
   AboutBlock, AboutInline, AboutLocalized, MaplatAbout, RenderAboutOptions, ResolveAboutOptions, ResolvedAbout
