@@ -2,6 +2,12 @@
 
 このプロジェクトの主な変更を記録します。版数は [Semantic Versioning](https://semver.org/) に従います。
 
+## [Unreleased]
+
+### Fixed
+- 何も描いていない所でピン・線・面に当たることがある誤りを直した。OpenLayers の当たり判定は、層の `wrapX` とは別に、既定で世界 1 周ぶん左右も調べる（`checkWrapped`）ため、古地図のピンが、紙の右や左に 1 周ぶん離れた所でも押せていた。地図のオブジェクト（`MaplatMap`）の `forEachFeatureAtPixel`・`getFeaturesAtPixel`・`hasFeatureAtPixel` の `checkWrapped` の既定を `false` にした（`true` を渡せば従来どおり。`wrapX: true` の層を自分で足しているときは `true` を渡す）
+- Fixed pins, lines and polygons reacting to the pointer where nothing is drawn. Apart from a layer's `wrapX`, OpenLayers also checks one world width to the left and right by default (`checkWrapped`), so a pin on an old map could be pressed one world away from it, beside the paper. `forEachFeatureAtPixel`, `getFeaturesAtPixel` and `hasFeatureAtPixel` of the map object (`MaplatMap`) now default `checkWrapped` to `false` (pass `true` for the previous behaviour, for example when you add your own layer with `wrapX: true`)
+
 ## [1.4.0-rc.1] - 2026-12-24
 
 ### Added

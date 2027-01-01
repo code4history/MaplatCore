@@ -9613,6 +9613,17 @@ class Ke extends cu {
       this.getSource();
     });
   }
+  // 当たり判定の既定を、層の描き方に合わせる。OpenLayers は、層の wrapX とは別に、既定で世界 1 周ぶん
+  // 左右も調べる（checkWrapped）。この地図のピン・線・面の層はどれも wrapX: false で隣の世界には描かないので、既定のままだと、
+  // 何も描いていない所でピンに当たる（古地図の座標も同じ投影に載るので、紙のすぐ右や左で起きる）。
+  // 呼び手が checkWrapped を書いたときは、それに従う（wrapX: true の層を自分で足したときは true を渡す）。
+  // getFeaturesAtPixel は forEachFeatureAtPixel を通る。
+  forEachFeatureAtPixel(t, n, i) {
+    return super.forEachFeatureAtPixel(t, n, { ...i, checkWrapped: i?.checkWrapped ?? !1 });
+  }
+  hasFeatureAtPixel(...[t, n]) {
+    return super.hasFeatureAtPixel(t, { ...n, checkWrapped: n?.checkWrapped ?? !1 });
+  }
   // WMTS-like tile sources start their tile grid at source.minZoom. Rendering
   // them at view zooms far below that makes OpenLayers enumerate the whole
   // viewport in z=minZoom tiles (4^minZoom times the viewport), freezing the
