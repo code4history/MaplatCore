@@ -835,6 +835,7 @@ if (about) page.innerHTML = renderAboutHtml(about);
 | `resolveAbout(appData, { lang?, resolveImage? })` | 1 つの言語に決めた `{ title, description, body, links }`。本文も使えるリンクも無ければ `null`（`description` だけでも `null`）。`resolveImage(src)` は画像の書いた値を URL に替える（`undefined` を返すと上の決まりで読む。返した値は検査せずに使うので、自分で作った URL だけを返すこと） |
 | `renderAboutHtml(about, { titleLevel?, newTab? })` | HTML の文字列。値はすべてエスケープ済み。`titleLevel` は題の見出しの段（既定 1。0 なら題を出さない）、`newTab` はリンクを新しいタブで開くか（既定 `true`）。class は `about-title`・`about-description`・`about-links` |
 | `parseAboutBody(text, { resolveImage? })` | 本文だけを読む（`AboutBlock[]`） |
+| `mapAboutImages(text, replace)` | 本文の画像の行き先だけを `replace(src)` の値に替えた文（`undefined` を返すとそのまま）。リンクとふつうの文字は触らない。画像を別の置き場へ移す道具のためのもの |
 | `safeAboutLink(url)`・`safeAboutImage(url)` | 上の決まりを通れば値、通らなければ `undefined` |
 
 `renderAboutHtml` に渡すのは `resolveAbout` の結果だけにしてください。文字はエスケープしますが、行き先は

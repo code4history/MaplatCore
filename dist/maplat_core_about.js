@@ -1,143 +1,153 @@
-const B = 5e4, O = 100;
-const y = /[\u0000-\u0020\u007f-\u009f\s"<>`\\]/, A = /^[a-z][a-z0-9+.-]*:/i, p = (t) => !!t && typeof t == "object" && !Array.isArray(t);
-function b(t) {
-  return t === "" || t.length > 2048 || y.test(t) || t.startsWith("//") ? !1 : !/^[^/?#]*:/.test(t);
+const O = 5e4, U = 100;
+const m = /[\u0000-\u0020\u007f-\u009f\s"<>`\\]/, k = /^[a-z][a-z0-9+.-]*:/i, h = (t) => !!t && typeof t == "object" && !Array.isArray(t);
+function y(t) {
+  return t === "" || t.length > 2048 || m.test(t) || t.startsWith("//") ? !1 : !/^[^/?#]*:/.test(t);
 }
-function m(t) {
+function b(t) {
   if (typeof t != "string") return;
-  const e = t.trim();
-  if (b(e)) return e;
-  if (!(e.length > 2048 || y.test(e) || !A.test(e)) && /^(?:https?:\/\/[^/]|mailto:.|tel:.)/i.test(e))
+  const n = t.trim();
+  if (y(n)) return n;
+  if (!(n.length > 2048 || m.test(n) || !k.test(n)) && /^(?:https?:\/\/[^/]|mailto:.|tel:.)/i.test(n))
     try {
-      return new URL(e), e;
+      return new URL(n), n;
     } catch {
       return;
     }
 }
-function k(t) {
+function $(t) {
   if (typeof t != "string") return;
-  const e = t.trim();
-  return b(e) ? e : void 0;
+  const n = t.trim();
+  return y(n) ? n : void 0;
 }
-function $(t, e, s) {
+function L(t, n, r) {
   if (typeof t == "string") return t.trim();
-  if (!p(t)) return "";
-  const n = (i) => {
-    const l = i !== void 0 && Object.prototype.hasOwnProperty.call(t, i) ? t[i] : void 0;
-    return typeof l == "string" ? l.trim() : "";
+  if (!h(t)) return "";
+  const e = (i) => {
+    const s = i !== void 0 && Object.prototype.hasOwnProperty.call(t, i) ? t[i] : void 0;
+    return typeof s == "string" ? s.trim() : "";
   };
-  for (const i of [e, s, "en", ...Object.keys(t)]) {
-    const l = n(i);
-    if (l) return l;
+  for (const i of [n, r, "en", ...Object.keys(t)]) {
+    const s = e(i);
+    if (s) return s;
   }
   return "";
 }
-function L(t) {
-  const e = /* @__PURE__ */ new Map();
-  let s = [];
-  for (let n = 0; n < t.length; n++) {
-    const i = t[n];
-    i === "(" ? s.push(n) : i === `
-` ? s = [] : i === ")" && s.length && e.set(s.pop(), n);
+function _(t) {
+  const n = /* @__PURE__ */ new Map();
+  let r = [];
+  for (let e = 0; e < t.length; e++) {
+    const i = t[e];
+    i === "(" ? r.push(e) : i === `
+` || i === "\r" ? r = [] : i === ")" && r.length && n.set(r.pop(), e);
   }
-  return e;
+  return n;
 }
-function _(t, e, s) {
-  let n = e + 1;
-  for (; n < t.length && !`[]
-`.includes(t[n]); ) n++;
-  if (t[n] !== "]" || t[n + 1] !== "(" || n - e - 1 > 500) return null;
-  const i = s.get(n + 1);
-  return i === void 0 ? null : { label: t.slice(e + 1, n), url: t.slice(n + 2, i), end: i + 1 };
+function v(t, n, r) {
+  let e = n + 1;
+  for (; e < t.length && !`[]\r
+`.includes(t[e]); ) e++;
+  if (t[e] !== "]" || t[e + 1] !== "(" || e - n - 1 > 500) return null;
+  const i = r.get(e + 1);
+  return i === void 0 ? null : { label: t.slice(n + 1, e), url: t.slice(e + 2, i), end: i + 1 };
 }
-function d(t, e) {
-  const s = [], n = L(t);
-  let i = "";
-  const l = () => {
-    i && s.push({ type: "text", text: i }), i = "";
+function A(t) {
+  const n = [], r = _(t);
+  let e = 0;
+  for (; e < t.length; ) {
+    const i = t[e] === "!" && t[e + 1] === "[", s = i || t[e] === "[" ? v(t, i ? e + 1 : e, r) : null;
+    s && n.push({ start: e, end: s.end, image: i, label: s.label, url: s.url }), e = s ? s.end : e + 1;
+  }
+  return n;
+}
+function d(t, n) {
+  const r = [];
+  let e = "";
+  const i = () => {
+    e.split(`
+`).forEach((l, u) => {
+      u > 0 && r.push({ type: "break" }), l && r.push({ type: "text", text: l });
+    }), e = "";
   };
-  let c = 0;
-  for (; c < t.length; ) {
-    const u = t[c];
-    if (u === `
-`) {
-      l(), s.push({ type: "break" }), c++;
-      continue;
+  let s = 0;
+  for (const l of A(t)) {
+    e += t.slice(s, l.start), s = l.end;
+    const u = l.label.replace(/\s+/g, " ").trim();
+    if (l.image) {
+      const o = n.resolveImage?.(l.url.trim()) ?? $(l.url);
+      o !== void 0 ? (i(), r.push({ type: "image", alt: u, src: o })) : e += u;
+    } else {
+      const o = b(l.url);
+      o !== void 0 && u ? (i(), r.push({ type: "link", text: u, href: o })) : e += u || (o ?? "");
     }
-    const o = u === "!" && t[c + 1] === "[";
-    if (o || u === "[") {
-      const r = _(t, o ? c + 1 : c, n);
-      if (r) {
-        const f = r.label.replace(/\s+/g, " ").trim();
-        if (o) {
-          const a = e.resolveImage?.(r.url.trim()) ?? k(r.url);
-          a !== void 0 ? (l(), s.push({ type: "image", alt: f, src: a })) : i += f;
-        } else {
-          const a = m(r.url);
-          a !== void 0 && f ? (l(), s.push({ type: "link", text: f, href: a })) : i += f || (a ?? "");
-        }
-        c = r.end;
-        continue;
-      }
-    }
-    i += u, c++;
   }
-  return l(), s;
+  return e += t.slice(s), i(), r;
 }
-const g = (t) => t.some((e) => e.type === "image" || (e.type === "text" || e.type === "link") && e.text.trim() !== "");
-function M(t, e = {}) {
-  const s = [];
-  let n = [], i = [];
-  const l = () => {
-    const o = n.length ? d(n.join(`
-`), e) : [];
-    g(o) && s.push({ type: "paragraph", children: o }), n = [];
-  }, c = () => {
-    i.length && s.push({ type: "list", items: i }), i = [];
+function X(t, n) {
+  let r = "", e = 0;
+  for (const i of A(t)) {
+    if (!i.image) continue;
+    const s = n(i.url.trim());
+    if (s === void 0) continue;
+    const l = i.end - 1 - i.url.length;
+    r += t.slice(e, l) + s, e = i.end - 1;
+  }
+  return r + t.slice(e);
+}
+const g = (t) => t.some((n) => n.type === "image" || (n.type === "text" || n.type === "link") && n.text.trim() !== "");
+function M(t, n = {}) {
+  const r = [];
+  let e = [], i = [];
+  const s = () => {
+    const o = e.length ? d(e.join(`
+`), n) : [];
+    g(o) && r.push({ type: "paragraph", children: o }), e = [];
+  }, l = () => {
+    i.length && r.push({ type: "list", items: i }), i = [];
   }, u = t.slice(0, 5e4).replace(/[\ud800-\udbff]$/, "");
   for (const o of u.split(/\r\n|\r|\n/)) {
-    const r = o.trim(), f = /^(###?|-)(?:[ \t\u3000]|$)/.exec(r)?.[1];
-    if ((r === "" || f) && l(), f !== "-" && c(), !f) {
-      r !== "" && n.push(r);
+    const c = o.trim(), a = /^(###?|-)(?:[ \t\u3000]|$)/.exec(c)?.[1];
+    if ((c === "" || a) && s(), a !== "-" && l(), !a) {
+      c !== "" && e.push(c);
       continue;
     }
-    const a = d(r.slice(f.length).trim(), e);
-    g(a) && (f === "-" ? i.push(a) : s.push({ type: "heading", level: f === "##" ? 2 : 3, children: a }));
+    const p = d(c.slice(a.length).trim(), n);
+    g(p) && (a === "-" ? i.push(p) : r.push({ type: "heading", level: a === "##" ? 2 : 3, children: p }));
   }
-  return l(), c(), s;
+  return s(), l(), r;
 }
-function U(t, e = {}) {
-  if (!p(t) || !p(t.about)) return null;
-  const s = typeof t.lang == "string" ? t.lang : void 0, n = (c) => $(c, e.lang, s), i = M(n(t.about.body), e), l = [];
-  for (const c of Array.isArray(t.about.links) ? t.about.links : []) {
-    if (l.length >= 100) break;
-    if (!p(c)) continue;
-    const u = m(c.url), o = n(c.label);
-    u !== void 0 && o && l.push({ label: o, href: u });
+function j(t, n = {}) {
+  if (!h(t) || !h(t.about)) return null;
+  const r = typeof t.lang == "string" ? t.lang : void 0, e = (l) => L(l, n.lang, r), i = M(e(t.about.body), n), s = [];
+  for (const l of Array.isArray(t.about.links) ? t.about.links : []) {
+    if (s.length >= 100) break;
+    if (!h(l)) continue;
+    const u = b(l.url), o = e(l.label);
+    u !== void 0 && o && s.push({ label: o, href: u });
   }
-  return i.length === 0 && l.length === 0 ? null : { title: n(t.appName), description: n(t.description), body: i, links: l };
+  return i.length === 0 && s.length === 0 ? null : { title: e(t.appName), description: e(t.description), body: i, links: s };
 }
-const v = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }, h = (t) => t.replace(/[&<>"']/g, (e) => v[e]);
-function X(t, e = {}) {
-  const s = e.titleLevel, n = Number.isInteger(s) && s >= 0 && s <= 6 ? s : 1, i = e.newTab === !1 ? "" : ' target="_blank" rel="noopener noreferrer"', l = (o, r) => `<a href="${h(o)}"${i}>${h(r)}</a>`, c = (o) => o.map((r) => r.type === "text" ? h(r.text) : r.type === "break" ? "<br>" : r.type === "link" ? l(r.href, r.text) : `<img src="${h(r.src)}" alt="${h(r.alt)}" loading="lazy">`).join(""), u = [];
-  n > 0 && t.title && u.push(`<h${n} class="about-title">${h(t.title)}</h${n}>`), t.description && u.push(`<p class="about-description">${h(t.description).replace(/\r\n|\r|\n/g, "<br>")}</p>`);
+const B = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }, f = (t) => t.replace(/[&<>"']/g, (n) => B[n]);
+function w(t, n = {}) {
+  const r = n.titleLevel, e = Number.isInteger(r) && r >= 0 && r <= 6 ? r : 1, i = n.newTab === !1 ? "" : ' target="_blank" rel="noopener noreferrer"', s = (o, c) => `<a href="${f(o)}"${i}>${f(c)}</a>`, l = (o) => o.map((c) => c.type === "text" ? f(c.text) : c.type === "break" ? "<br>" : c.type === "link" ? s(c.href, c.text) : `<img src="${f(c.src)}" alt="${f(c.alt)}" loading="lazy">`).join(""), u = [];
+  e > 0 && t.title && u.push(`<h${e} class="about-title">${f(t.title)}</h${e}>`), t.description && u.push(`<p class="about-description">${f(t.description).replace(/\r\n|\r|\n/g, "<br>")}</p>`);
   for (const o of t.body)
-    if (o.type === "paragraph") u.push(`<p>${c(o.children)}</p>`);
-    else if (o.type === "list") u.push(`<ul>${o.items.map((r) => `<li>${c(r)}</li>`).join("")}</ul>`);
+    if (o.type === "paragraph") u.push(`<p>${l(o.children)}</p>`);
+    else if (o.type === "list") u.push(`<ul>${o.items.map((c) => `<li>${l(c)}</li>`).join("")}</ul>`);
     else {
-      const r = `h${Math.min(6, Math.max(1, n) + o.level - 1)}`;
-      u.push(`<${r}>${c(o.children)}</${r}>`);
+      const c = `h${Math.min(6, Math.max(1, e) + o.level - 1)}`;
+      u.push(`<${c}>${l(o.children)}</${c}>`);
     }
-  return t.links.length && u.push(`<ul class="about-links">${t.links.map((o) => `<li>${l(o.href, o.label)}</li>`).join("")}</ul>`), u.join(`
+  return t.links.length && u.push(`<ul class="about-links">${t.links.map((o) => `<li>${s(o.href, o.label)}</li>`).join("")}</ul>`), u.join(`
 `);
 }
 export {
-  B as ABOUT_BODY_MAX,
-  O as ABOUT_LINKS_MAX,
+  O as ABOUT_BODY_MAX,
+  U as ABOUT_LINKS_MAX,
+  X as mapAboutImages,
   M as parseAboutBody,
-  X as renderAboutHtml,
-  U as resolveAbout,
-  k as safeAboutImage,
-  m as safeAboutLink
+  w as renderAboutHtml,
+  j as resolveAbout,
+  $ as safeAboutImage,
+  b as safeAboutLink
 };
 //# sourceMappingURL=maplat_core_about.js.map

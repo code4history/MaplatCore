@@ -120,7 +120,7 @@ function matchParens(text: string): Map<number, number> {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (c === "(") open.push(i);
-    else if (c === "\n") open = []; // 行き先は行をまたがない
+    else if (c === "\n" || c === "\r") open = []; // 行き先は行をまたがない
     else if (c === ")" && open.length) pairs.set(open.pop()!, i);
   }
   return pairs;
@@ -134,57 +134,80 @@ function readBracket(
   parens: Map<number, number>
 ): { label: string; url: string; end: number } | null {
   let close = open + 1;
-  while (close < text.length && !"[]\n".includes(text[close])) close++;
+  while (close < text.length && !"[]\r\n".includes(text[close])) close++;
   if (text[close] !== "]" || text[close + 1] !== "(" || close - open - 1 > LABEL_MAX) return null;
   const end = parens.get(close + 1);
   if (end === undefined) return null;
   return { label: text.slice(open + 1, close), url: text.slice(close + 2, end), end: end + 1 };
 }
 
-function parseInline(text: string, opts: ResolveAboutOptions): AboutInline[] {
-  const out: AboutInline[] = [];
+type Token = { start: number; end: number; image: boolean; label: string; url: string };
+
+/** 文の中のリンクと画像を、前から順に拾う（読む側と、画像の行き先を替える側の共通の規則） */
+function findTokens(text: string): Token[] {
+  const out: Token[] = [];
   const parens = matchParens(text);
-  let plain = "";
-  const flush = () => {
-    if (plain) out.push({ type: "text", text: plain });
-    plain = "";
-  };
   let i = 0;
   while (i < text.length) {
-    const c = text[i];
-    if (c === "\n") {
-      flush();
-      out.push({ type: "break" });
-      i++;
-      continue;
-    }
-    const image = c === "!" && text[i + 1] === "[";
-    if (image || c === "[") {
-      const hit = readBracket(text, image ? i + 1 : i, parens);
-      if (hit) {
-        const label = hit.label.replace(/\s+/g, " ").trim();
-        if (image) {
-          const src = opts.resolveImage?.(hit.url.trim()) ?? safeAboutImage(hit.url);
-          if (src !== undefined) {
-            flush();
-            out.push({ type: "image", alt: label, src });
-          } else plain += label; // 読めない画像は、説明の文字だけを残す
-        } else {
-          const href = safeAboutLink(hit.url);
-          if (href !== undefined && label) {
-            flush();
-            out.push({ type: "link", text: label, href });
-          } else plain += label || (href ?? "");
-        }
-        i = hit.end;
-        continue;
-      }
-    }
-    plain += c;
-    i++;
+    const image = text[i] === "!" && text[i + 1] === "[";
+    const hit = image || text[i] === "[" ? readBracket(text, image ? i + 1 : i, parens) : null;
+    if (hit) out.push({ start: i, end: hit.end, image, label: hit.label, url: hit.url });
+    i = hit ? hit.end : i + 1;
   }
+  return out;
+}
+
+function parseInline(text: string, opts: ResolveAboutOptions): AboutInline[] {
+  const out: AboutInline[] = [];
+  let plain = "";
+  const flush = () => {
+    plain.split("\n").forEach((line, i) => {
+      if (i > 0) out.push({ type: "break" });
+      if (line) out.push({ type: "text", text: line });
+    });
+    plain = "";
+  };
+  let last = 0;
+  for (const token of findTokens(text)) {
+    plain += text.slice(last, token.start);
+    last = token.end;
+    const label = token.label.replace(/\s+/g, " ").trim();
+    if (token.image) {
+      const src = opts.resolveImage?.(token.url.trim()) ?? safeAboutImage(token.url);
+      if (src !== undefined) {
+        flush();
+        out.push({ type: "image", alt: label, src });
+      } else plain += label; // 読めない画像は、説明の文字だけを残す
+    } else {
+      const href = safeAboutLink(token.url);
+      if (href !== undefined && label) {
+        flush();
+        out.push({ type: "link", text: label, href });
+      } else plain += label || (href ?? "");
+    }
+  }
+  plain += text.slice(last);
   flush();
   return out;
+}
+
+/**
+ * 本文の中の画像の行き先だけを替える（リンクの行き先や、ふつうの文字は触らない）。ABOUT_BODY_MAX より後ろの画像も替える。
+ * replace には書いたままの行き先が渡り、undefined を返すとそのまま残る。画像を別の置き場へ移す道具のためのもの。
+ */
+export function mapAboutImages(source: string, replace: (src: string) => string | undefined): string {
+  let out = "";
+  let last = 0;
+  for (const token of findTokens(source)) {
+    if (!token.image) continue;
+    const next = replace(token.url.trim());
+    if (next === undefined) continue;
+    // 行き先は token の末尾の "url)" にある
+    const urlStart = token.end - 1 - token.url.length;
+    out += source.slice(last, urlStart) + next;
+    last = token.end - 1;
+  }
+  return out + source.slice(last);
 }
 
 const hasContent = (children: AboutInline[]) =>

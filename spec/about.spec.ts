@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import {
-  ABOUT_BODY_MAX, ABOUT_LINKS_MAX, parseAboutBody, renderAboutHtml, resolveAbout, safeAboutImage, safeAboutLink
+  ABOUT_BODY_MAX, ABOUT_LINKS_MAX, mapAboutImages, parseAboutBody, renderAboutHtml, resolveAbout, safeAboutImage, safeAboutLink
 } from "../src/about";
 import * as about from "../src/about";
 import * as common from "../src/common";
@@ -107,6 +107,28 @@ describe("本文の書き方", () => {
 
   it("改行は CRLF・CR でも同じ", () => {
     expect(html("a\r\nb\r\rc")).toBe(html("a\nb\n\nc"));
+  });
+});
+
+describe("mapAboutImages", () => {
+  const swap = (s: string) => (s === "imgs/a.png" ? "maplat-asset:1" : undefined);
+  it("画像の行き先だけを替え、文字・リンク・ほかの画像は触らない", () => {
+    expect(
+      mapAboutImages("## ![城]( imgs/a.png ) と imgs/a.png\r\n- [資料](https://example.org/imgs/a.png)![](imgs/b.png)\n[ ![x](imgs/a.png)", swap)
+    ).toBe("## ![城](maplat-asset:1) と imgs/a.png\r\n- [資料](https://example.org/imgs/a.png)![](imgs/b.png)\n[ ![x](maplat-asset:1)");
+    expect(mapAboutImages("[![a](imgs/a.png)](imgs/a.png)", swap)).toBe("[![a](maplat-asset:1)](imgs/a.png)");
+  });
+  it("拾う画像は、表示で読む画像と同じ", () => {
+    const body = "a ![1](x(1).png) ![2\n](y.png)\n- ![3](z.png)\n\n![4](w .png) [![5](v.png)](u)\n## ![6](t.png";
+    const seen: string[] = [];
+    mapAboutImages(body, s => void seen.push(s));
+    const shown: string[] = [];
+    parseAboutBody(body, { resolveImage: s => void shown.push(s) });
+    expect(seen).toEqual(["x(1).png", "z.png", "w .png", "v.png"]);
+    expect(shown).toEqual(seen);
+    // 行き先は行をまたがない（CR だけの改行でも同じ）
+    for (const nl of ["\n", "\r\n", "\r"])
+      expect(mapAboutImages(`[a](foo${nl}![x](imgs/a.png))`, swap)).toBe(`[a](foo${nl}![x](maplat-asset:1))`);
   });
 });
 
