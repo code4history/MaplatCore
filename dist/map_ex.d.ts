@@ -19,6 +19,8 @@ export declare class MaplatMap extends Map {
     alwaysGpsOn: boolean;
     private __ignore_first_move;
     constructor(optOptions: any);
+    forEachFeatureAtPixel<T>(pixel: Parameters<Map["hasFeatureAtPixel"]>[0], callback: Parameters<typeof Map.prototype.forEachFeatureAtPixel<T>>[1], options?: Parameters<Map["hasFeatureAtPixel"]>[1]): T | undefined;
+    hasFeatureAtPixel(...[pixel, options]: Parameters<Map["hasFeatureAtPixel"]>): boolean;
     static applyWmtsZoomGate(layer: any, source: any): void;
     static spawnLayer(layer: any, source: any, container: any): any;
     getLayer(name?: string): any;
