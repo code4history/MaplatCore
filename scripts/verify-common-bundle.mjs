@@ -111,7 +111,9 @@ for (const [file, allowedImports, wantNunjucks] of [
   ["maplat_core_common.js", [], false],
   ["maplat_core_conformance.js", ["./maplat_core_common.js"], false],
   // POI テンプレートの評価だけの入口。Nunjucks を同梱し、外部の import は持たない
-  ["maplat_core_template.js", [], true]
+  ["maplat_core_template.js", [], true],
+  // 「この地図について」だけの入口。依存なし
+  ["maplat_core_about.js", [], false]
 ]) {
   const r = inspect(file);
   if (!r) continue;

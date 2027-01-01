@@ -21,12 +21,15 @@ const isConformanceBuild = process.env.BUILD_MODE === "conformance";
 // ごと 1 本に出す。Nunjucks を common に入れると、common を import する element の利用者すべてで
 // 本体（maplat_core.js）の Nunjucks と 2 重に載るので、別の入口に分ける。
 const isTemplateBuild = process.env.BUILD_MODE === "template";
+// @maplat/core/about（src/about.ts）。「この地図について」を HTML にする処理だけを、依存なしの 1 本に出す
+// （地図も DOM も無い所＝書き出しの道具やサーバーでも読めるように、common とは別の入口にする）。
+const isAboutBuild = process.env.BUILD_MODE === "about";
 const coreEntry = resolve(__dirname, "src/index.ts");
 const commonModules = ["src/common", "src/element_base", "src/element_contract"].map(p => resolve(__dirname, p));
 const isCommonModule = (id: string) => commonModules.some(base => id === base || id === `${base}.ts`);
 const commonOutput = "./maplat_core_common.js";
 // sourcemap の sources に build した機械の置き場所を残さない（scripts/sourcemap-paths.mjs）。
-// 配布物を出す 5 つの build すべての output に入れる（scripts/verify-dist-paths.mjs が確かめる）
+// 配布物を出す 6 つの build すべての output に入れる（scripts/verify-dist-paths.mjs が確かめる）
 const sourcemapOutput = stableSourcemapOutput(__dirname);
 
 // デモ限定: Weiwudi の Service Worker を 1 本にまとめて /weiwudi-sw.js として配る（複製を追跡しない）。
@@ -135,6 +138,16 @@ export default defineConfig({
     sourcemap: true,
     copyPublicDir: false,
     emptyOutDir: false
+  } : isAboutBuild ? {
+    lib: {
+      entry: resolve(__dirname, "src/about.ts"),
+      formats: ["es"],
+      fileName: () => "maplat_core_about.js"
+    },
+    rollupOptions: { output: sourcemapOutput },
+    sourcemap: true,
+    copyPublicDir: false,
+    emptyOutDir: false
   } : isPackageBuild ? {
     lib: {
       entry: resolve(__dirname, "src/index.ts"),
@@ -196,7 +209,7 @@ export default defineConfig({
       }
     }
   },
-  plugins: isElementBuild || isCommonBuild || isConformanceBuild || isTemplateBuild ? [] : [
+  plugins: isElementBuild || isCommonBuild || isConformanceBuild || isTemplateBuild || isAboutBuild ? [] : [
     ...(isPackageBuild ? [] : [demoWeiwudiSw()]),
     dts({
       outDir: "dist",

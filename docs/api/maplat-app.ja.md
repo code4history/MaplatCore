@@ -783,6 +783,66 @@ import せず、何も登録しません。Nunjucks（Quyuan の `@c4h/quyuan/te
 - 旧い記法のテンプレート・評価できないテンプレートの警告は、写しごとに 1 回です（「POI テンプレートの記法」）。
 - テンプレートはページの権限で評価されるので（Nunjucks はサンドボックスではない）、設定ファイルと同じ信頼の扱いです。
 
+## `@maplat/core/about` — 「この地図について」
+
+アプリの設定に、紹介の本文と案内のリンクを `about` として書けます。どちらも省けます。短い紹介文は、
+今までどおり `description` に書きます。`<maplat-app>` 自身は何も出しません（見せるのは UI の側です）。
+
+```json
+{
+  "appName": { "ja": "見本町古地図", "en": "Sample Town Old Maps" },
+  "lang": "ja",
+  "description": "見本町の古地図を、いまの地図と重ねて歩けます。",
+  "about": {
+    "body": { "ja": "## 収めた地図\n\n- 城下絵図\n- 市街図\n\n![城下絵図](imgs/castle.jpg)" },
+    "links": [{ "label": { "ja": "問い合わせ", "en": "Contact" }, "url": "mailto:info@example.com" }]
+  }
+}
+```
+
+`body` と `label` は、文字列か、言語ごとの文字列です。見せる言語の値が無ければ、設定の `lang` → `en` →
+最初の値の順に使います。`url` は 1 つの文字列です。
+
+本文は Markdown の一部だけを読みます。
+
+| 書き方 | 出る物 |
+| --- | --- |
+| `## 見出し`・`### 小見出し` | 見出し |
+| 空の行で区切った文 | 段落。中の改行は残る |
+| `- 項目` | 箇条書き（入れ子は無い） |
+| `[文字](行き先)` | リンク |
+| `![説明](画像)` | 画像 |
+
+ほかの記号（`#`・`**`・番号つきの箇条書きなど）と HTML は、書いた文字のまま出ます。リンクの行き先は
+`http:`・`https:`・`mailto:`・`tel:` と相対の URL だけです（`//` で始まる URL は使えません）。画像は、
+オフラインでも出るように、相対の URL（アプリと一緒に配る物）だけです。使えない行き先では、文字だけが残ります。
+行き先の中に空白は書けません（`%20` と書きます）。リンクと画像は 1 行の中に書き、入れ子にはできません
+（画像をリンクにする書き方は無い）。
+
+`@maplat/core/about`（`dist/maplat_core_about.js`）は、これを読んで HTML にする関数だけの入口です。何も
+import せず、DOM も使わないので、ブラウザのほか、Node の道具やサーバーでも動きます。`@maplat/core/common`
+からも同じ関数が出ます。
+
+```js
+import { resolveAbout, renderAboutHtml } from "@maplat/core/about";
+
+const about = resolveAbout(setting, { lang: "ja" }); // 本文もリンクも無ければ null
+if (about) page.innerHTML = renderAboutHtml(about);
+```
+
+| 関数 | 働き |
+| --- | --- |
+| `resolveAbout(appData, { lang?, resolveImage? })` | 1 つの言語に決めた `{ title, description, body, links }`。本文も使えるリンクも無ければ `null`（`description` だけでも `null`）。`resolveImage(src)` は画像の書いた値を URL に替える（`undefined` を返すと上の決まりで読む。返した値は検査せずに使うので、自分で作った URL だけを返すこと） |
+| `renderAboutHtml(about, { titleLevel?, newTab? })` | HTML の文字列。値はすべてエスケープ済み。`titleLevel` は題の見出しの段（既定 1。0 なら題を出さない）、`newTab` はリンクを新しいタブで開くか（既定 `true`）。class は `about-title`・`about-description`・`about-links` |
+| `parseAboutBody(text, { resolveImage? })` | 本文だけを読む（`AboutBlock[]`） |
+| `safeAboutLink(url)`・`safeAboutImage(url)` | 上の決まりを通れば値、通らなければ `undefined` |
+
+`renderAboutHtml` に渡すのは `resolveAbout` の結果だけにしてください。文字はエスケープしますが、行き先は
+確かめ直しません。保存しておいた値や外から来た値は、元の設定を `resolveAbout` に通し直します。
+
+本文は 1 言語あたり `ABOUT_BODY_MAX`（50,000 字）まで、`about.links` は `ABOUT_LINKS_MAX`（100 件）まで読みます
+（本文の中のリンクは数えません）。`[文字]` は 500 字、行き先は 2,048 字までです。
+
 ## `@maplat/core/conformance` — 層 A の適合テスト
 
 `@maplat/core/conformance`（`dist/maplat_core_conformance.js`）は、層 A の共通のテスト群を

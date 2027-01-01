@@ -10,7 +10,8 @@ beforeAll(() => {
 // Clean up after each test
 afterEach(() => {
   // Clean up DOM or any other test artifacts
-  document.body.innerHTML = "";
+  // DOM の無い環境（@vitest-environment node）の試験では何もしない
+  if (typeof document !== "undefined") document.body.innerHTML = "";
 });
 
 // Global teardown
